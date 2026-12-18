@@ -32,7 +32,8 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 .w{color:#fff;text-shadow:0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
 .b{color:#1a1a1a;text-shadow:0 1px 0 rgba(255,255,255,.35)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.row button{flex:1}
+.row button,.row .btn{flex:1}
+.btn{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;background:#25d366;color:#04331a;font-weight:600;text-decoration:none}
 #online{display:none;background:var(--card);border-radius:10px;padding:12px;margin-bottom:10px}
 #online.show{display:block}
 #online p{margin:0 0 8px}
@@ -60,6 +61,10 @@ details ul{margin:8px 0 4px;padding-left:20px}
   <div id="netInfo" style="display:none">
     <p id="netText"></p>
     <div id="code"></div>
+    <div class="row" id="invite" style="display:none">
+      <a id="waLink" class="btn" target="_blank" rel="noopener">Per WhatsApp einladen</a>
+      <button id="copyLink">Link kopieren</button>
+    </div>
   </div>
 </div>
 <div id="status">Weiß ist am Zug</div>
@@ -200,6 +205,7 @@ function draw(){
 }
 
 /* ---------- Online (PeerJS) ---------- */
+let hostOpened=false, myCode=null, started=false, joinUntil=0, retryT=null;
 function validState(x){
   if(!x||typeof x!=='object'||!Array.isArray(x.b)||x.b.length!==N)return false;
   const okP=p=>p===null||(typeof p==='string'&&/^[KQRNPkqrnp]$/.test(p));
@@ -211,61 +217,114 @@ function validState(x){
   return true;
 }
 function send(){if(conn&&conn.open)conn.send({t:'state',S});}
-function netMsg(text,code){
+function netMsg(text,code,invite){
   $('netStart').style.display='none'; $('netInfo').style.display='block';
   $('netText').textContent=text; $('code').textContent=code||'';
+  $('invite').style.display=invite?'flex':'none';
+}
+const linkFor=code=>location.origin+location.pathname+'#'+code;
+function setInvite(code){
+  const url=linkFor(code);
+  $('waLink').href='https://wa.me/?text='+encodeURIComponent('Spiel Mini-Schach mit mir! Einfach den Link öffnen: '+url);
 }
 function netReset(){
+  clearTimeout(retryT);
   try{conn&&conn.close();}catch(e){}
   try{peer&&peer.destroy();}catch(e){}
-  peer=null;conn=null;myColor=null;isHost=false;
+  peer=null;conn=null;myColor=null;isHost=false;myCode=null;started=false;hostOpened=false;
   $('netStart').style.display='block'; $('netInfo').style.display='none';
 }
 function wire(c){
-  conn=c;
   c.on('open',()=>{
-    netMsg(isHost?'Verbunden! Du spielst Weiß.':'Verbunden! Du spielst Schwarz.');
-    if(isHost){S=fresh('net');hist=[];send();}
+    if(conn&&conn!==c){try{conn.close();}catch(e){}}
+    conn=c; clearTimeout(retryT);
+    if(isHost){
+      if(!started){S=fresh('net');hist=[];started=true;}
+      send();
+      netMsg('Verbunden! Du spielst Weiß.');
+    }else netMsg('Verbunden! Du spielst Schwarz.');
     draw();
   });
   c.on('data',d=>{
+    if(c!==conn)return;
     if(!d||d.t!=='state'||!validState(d.S))return;
-    S={...d.S,mode:'net'}; sel=null; moves=[]; draw();
+    S={...d.S,mode:'net'}; started=true; sel=null; moves=[]; draw();
   });
-  c.on('close',()=>{netMsg('Verbindung getrennt. Tippe auf „Online“, um neu zu starten.');conn=null;draw();});
-  c.on('error',()=>{netMsg('Verbindungsfehler.');draw();});
+  c.on('close',()=>{
+    if(c!==conn)return;
+    conn=null; draw();
+    if(isHost)netMsg('Gegner getrennt – warte, bis er zurückkommt …',myCode,true);
+    else{netMsg('Verbindung unterbrochen – verbinde neu …');joinUntil=Date.now()+120000;tryJoin();}
+  });
 }
 function needPeer(){
-  if(typeof Peer==='undefined'){netMsg('Online-Modus nicht verfügbar: Keine Internetverbindung oder die Datei wurde nur lokal geöffnet.');return false;}
+  if(typeof Peer==='undefined'){netMsg('Online-Modus nicht verfügbar: Keine Internetverbindung.');return false;}
   return true;
 }
+/* Gastgeber */
 const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function hostGame(tries=0){
+function startHostPeer(tries=0){
+  peer=new Peer(PREFIX+myCode);
+  peer.on('open',()=>{hostOpened=true;if(!(conn&&conn.open))netMsg('Schick den Code oder den Link an deinen Gegner. Du kannst dafür ruhig zu WhatsApp wechseln:',myCode,true);});
+  peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>c.close());return;}wire(c);});
+  peer.on('disconnected',()=>{if(document.visibilityState==='visible')setTimeout(()=>{if(peer&&peer.disconnected&&!peer.destroyed)peer.reconnect();},1000);});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){
+      if(hostOpened||started||tries>=3){setTimeout(()=>{try{peer.destroy();}catch(_){}startHostPeer(tries+1);},3000);return;}
+      try{peer.destroy();}catch(_){}
+      myCode=newCode();setInvite(myCode);startHostPeer(tries+1);return;
+    }
+    if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'||e.type==='socket-closed')return; // wird bei Rückkehr neu verbunden
+    if(e.type==='peer-unavailable')return;
+    netMsg('Fehler beim Online-Server. Bitte nochmal versuchen.');
+  });
+}
+const newCode=()=>Array.from({length:5},()=>CH[Math.floor(Math.random()*CH.length)]).join('');
+function hostGame(){
   if(!needPeer())return;
-  netReset(); isHost=true; myColor='w';
-  const code=Array.from({length:5},()=>CH[Math.floor(Math.random()*CH.length)]).join('');
+  netReset(); isHost=true; myColor='w'; myCode=newCode(); setInvite(myCode);
   netMsg('Verbinde …');
-  peer=new Peer(PREFIX+code);
-  peer.on('open',()=>netMsg('Schick diesen Code an deinen Gegner und warte, bis er beitritt:',code));
-  peer.on('connection',c=>{if(conn&&conn.open){c.close();return;}wire(c);});
-  peer.on('error',e=>{
-    if(e.type==='unavailable-id'&&tries<3){hostGame(tries+1);return;}
-    netMsg('Fehler: Online-Server nicht erreichbar. Bitte später nochmal versuchen.');
-  });
+  startHostPeer();
 }
-function joinGame(){
+/* Gast */
+function tryJoin(){
+  clearTimeout(retryT);
+  if(conn&&conn.open)return;
+  if(Date.now()>joinUntil){netMsg('Spiel '+myCode+' nicht erreichbar. Ist der Gegner auf der Seite? Code prüfen und nochmal beitreten.');setTimeout(()=>{if(!(conn&&conn.open)){const c=myCode;netReset();$('codeIn').value=c;}},4000);return;}
+  if(!peer||peer.destroyed){
+    peer=new Peer();
+    peer.on('open',()=>tryJoin());
+    peer.on('disconnected',()=>{if(document.visibilityState==='visible')setTimeout(()=>{if(peer&&peer.disconnected&&!peer.destroyed)peer.reconnect();},1000);});
+    peer.on('error',e=>{
+      if(e.type==='peer-unavailable'){netMsg('Warte auf Spiel '+myCode+' … (Gegner muss die Seite offen haben)');retryT=setTimeout(tryJoin,3000);return;}
+      if(e.type==='network'||e.type==='socket-error'||e.type==='socket-closed'||e.type==='server-error'){retryT=setTimeout(tryJoin,3000);return;}
+    });
+    return;
+  }
+  if(peer.disconnected){peer.reconnect();retryT=setTimeout(tryJoin,3000);return;}
+  if(!peer.open){retryT=setTimeout(tryJoin,1000);return;}
+  wire(peer.connect(PREFIX+myCode,{reliable:true}));
+  retryT=setTimeout(()=>{if(!(conn&&conn.open)){
+    if(Date.now()>joinUntil-100000&&!started)netMsg('Verbindung klappt nicht. Vielleicht blockiert das Netzwerk direkte Verbindungen (z. B. Firmen-WLAN). Probier es mit mobilen Daten.');
+    tryJoin();}},8000);
+}
+function joinGame(codeArg){
   if(!needPeer())return;
-  const code=$('codeIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const code=(codeArg||$('codeIn').value).trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length!==5){$('codeIn').focus();return;}
-  netReset(); isHost=false; myColor='b';
+  netReset(); isHost=false; myColor='b'; myCode=code;
+  joinUntil=Date.now()+120000;
   netMsg('Verbinde mit Spiel '+code+' …');
-  peer=new Peer();
-  peer.on('open',()=>{wire(peer.connect(PREFIX+code,{reliable:true}));setTimeout(()=>{if(!conn||!conn.open)netMsg('Verbindung klappt nicht. Vielleicht blockiert das Netzwerk direkte Verbindungen (z. B. Firmen-WLAN). Probier es mit mobilen Daten oder einem anderen WLAN.');},20000);});
-  peer.on('error',e=>{
-    netMsg(e.type==='peer-unavailable'?'Spiel '+code+' nicht gefunden. Code prüfen.':'Fehler: Online-Server nicht erreichbar.');
-    setTimeout(()=>{if(!conn||!conn.open)netReset();},2500);
-  });
+  tryJoin();
 }
+/* Zurück aus dem Hintergrund (z. B. nach WhatsApp) */
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible'||S.mode!=='net'||!myCode)return;
+  if(isHost){
+    if(!peer||peer.destroyed)startHostPeer();
+    else if(peer.disconnected)peer.reconnect();
+  }else if(!(conn&&conn.open)){joinUntil=Math.max(joinUntil,Date.now()+60000);tryJoin();}
+});
 
 /* ---------- Bedienung ---------- */
 $('board').addEventListener('click',e=>{const t=e.target.closest('.sq');if(t)tap(+t.dataset.r,+t.dataset.c);});
@@ -286,9 +345,16 @@ $('mAi').addEventListener('click',()=>setMode('ai'));
 $('mTwo').addEventListener('click',()=>setMode('two'));
 $('mNet').addEventListener('click',()=>setMode('net'));
 $('hostBtn').addEventListener('click',()=>hostGame());
-$('joinBtn').addEventListener('click',joinGame);
+$('joinBtn').addEventListener('click',()=>joinGame());
 $('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinGame();});
+$('copyLink').addEventListener('click',async()=>{
+  const t=linkFor(myCode);
+  try{await navigator.clipboard.writeText(t);$('copyLink').textContent='Kopiert ✓';}catch(e){$('copyLink').textContent=t;}
+  setTimeout(()=>{$('copyLink').textContent='Link kopieren';},2500);
+});
 S=fresh('ai'); draw();
+const hc=location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g,'');
+if(hc.length===5){history.replaceState(null,'',location.pathname);setMode('net');joinGame(hc);}
 }
 </script>
 </body>
