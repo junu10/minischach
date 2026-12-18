@@ -95,7 +95,7 @@ const V={P:100,N:300,R:500,Q:900,K:20000};
 const N=6, START=['rnqknr','pppppp','......','......','PPPPPP','RNQKNR'];
 const PREFIX='mg-minischach6-';
 let S, hist=[], sel=null, moves=[], busy=false;
-let client=null, myColor=null, isHost=false;
+let clients=[], myColor=null, isHost=false;
 const $=i=>document.getElementById(i);
 const isW=p=>p&&p===p.toUpperCase();
 const fresh=mode=>({b:START.map(r=>r.split('').map(c=>c==='.'?null:c)),turn:'w',mode,win:null,last:null,capW:[],capB:[]});
@@ -192,7 +192,7 @@ function draw(){
   else if(busy)t='Computer denkt …';
   else if(S.mode==='net'){
     if(!started)t='Online: noch nicht verbunden';
-    else if(!(client&&client.connected))t='Verbindung wird wiederhergestellt …';
+    else if(!anyUp())t='Verbindung wird wiederhergestellt …';
     else t=S.turn===myColor?'Du bist am Zug':'Gegner ist am Zug …';
   }else t=(S.turn==='w'?'Weiß':'Schwarz')+' ist am Zug';
   st.textContent=t;
@@ -206,11 +206,12 @@ function draw(){
 }
 
 /* ---------- Online (MQTT-Relay) ---------- */
-const BROKER='wss://broker.hivemq.com:8884/mqtt';
+const BROKERS=[['wss://public.cloud.shiftr.io',{username:'public',password:'public'}],['wss://broker.hivemq.com:8884/mqtt',{}]];
+const anyUp=()=>clients.some(c=>c.connected);
 const myId=Math.random().toString(36).slice(2,10);
 let myCode=null, started=false, seq=0, foeSeen=0, helloT=null;
 const base=()=>'mg-minischach6/'+myCode;
-const netReady=()=>started&&client&&client.connected;
+const netReady=()=>started&&anyUp();
 function validState(x){
   if(!x||typeof x!=='object'||!Array.isArray(x.b)||x.b.length!==N)return false;
   const okP=p=>p===null||(typeof p==='string'&&/^[KQRNPkqrnp]$/.test(p));
@@ -221,7 +222,7 @@ function validState(x){
   if(x.last!==null&&!(Array.isArray(x.last)&&x.last.length===4&&x.last.every(n=>Number.isInteger(n)&&n>=0&&n<N)))return false;
   return true;
 }
-function pub(sub,obj,retain){if(client)client.publish(base()+'/'+sub,JSON.stringify({...obj,from:myId}),{qos:1,retain:!!retain});}
+function pub(sub,obj,retain){const m=JSON.stringify({...obj,from:myId});clients.forEach(c=>{if(c.connected)c.publish(base()+'/'+sub,m,{qos:1,retain:!!retain});});}
 function send(){seq++;pub('state',{seq,S},true);}
 function netMsg(text,code,invite){
   $('netStart').style.display='none'; $('netInfo').style.display='block';
@@ -240,8 +241,8 @@ function infoText(){
 }
 function netReset(){
   clearInterval(helloT);
-  try{client&&client.end(true);}catch(e){}
-  client=null;myColor=null;isHost=false;myCode=null;started=false;seq=0;foeSeen=0;
+  clients.forEach(c=>{try{c.end(true);}catch(e){}});
+  clients=[];myColor=null;isHost=false;myCode=null;started=false;seq=0;foeSeen=0;
   $('netStart').style.display='block'; $('netInfo').style.display='none';
 }
 function onMsg(topic,buf){
@@ -264,14 +265,21 @@ function onMsg(topic,buf){
 }
 function connect(onReady){
   if(typeof mqtt==='undefined'){netMsg('Online-Modus nicht verfügbar.');return;}
-  client=mqtt.connect(BROKER,{clientId:'mgms6_'+myId+'_'+Math.random().toString(36).slice(2,6),clean:true,reconnectPeriod:2000,connectTimeout:10000,keepalive:30});
   let first=true;
-  client.on('connect',()=>{
-    client.subscribe(base()+'/#',{qos:1},()=>{if(first){first=false;onReady();}else pub('hello',{});draw();});
-  });
-  client.on('message',onMsg);
-  client.on('offline',draw);
-  client.on('close',draw);
+  for(const [url,opt] of BROKERS){
+    let c;
+    try{c=mqtt.connect(url,{...opt,clientId:'mgms6_'+myId+'_'+Math.random().toString(36).slice(2,6),clean:true,reconnectPeriod:3000,connectTimeout:10000,keepalive:30});}catch(e){continue;}
+    clients.push(c);
+    c.on('connect',()=>{
+      c.subscribe(base()+'/#',{qos:1},()=>{
+        if(first){first=false;onReady();}else{pub('hello',{});setTimeout(()=>{if(started&&seq>0&&c.connected)c.publish(base()+'/state',JSON.stringify({seq,S,from:myId}),{qos:1,retain:true});},2500);}
+        draw();
+      });
+    });
+    c.on('message',onMsg);
+    c.on('offline',draw);
+    c.on('close',draw);
+  }
   setTimeout(()=>{if(first)netMsg('Server nicht erreichbar. Prüfe die Internetverbindung – es wird weiter versucht …',isHost?myCode:'',false);},12000);
 }
 /* Gastgeber */
@@ -299,8 +307,8 @@ function joinGame(codeArg){
 }
 /* Zurück aus dem Hintergrund (z. B. nach WhatsApp) */
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState!=='visible'||S.mode!=='net'||!client)return;
-  if(!client.connected)client.reconnect();
+  if(document.visibilityState!=='visible'||S.mode!=='net'||!clients.length)return;
+  clients.forEach(c=>{if(!c.connected)c.reconnect();});
   draw();
 });
 
