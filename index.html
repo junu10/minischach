@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Mini-Schach 6×6</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter Tight";font-weight:700;font-display:swap;src:url(fonts/inter-tight-latin-700-normal.woff2) format("woff2")}
 :root{color-scheme:light dark;--bg:light-dark(#00463c,#0b2420);--ink:#fff;--soft:#e6f5c8;--acc:#ff6f59;--lt:#f0d9b5;--dk:#b58863;--sel:#f6f669;--card:light-dark(#0a5a4e,#123530)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
@@ -80,7 +82,7 @@ details ul{margin:8px 0 4px;padding-left:20px}
 </ul>
 </details>
 </main>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/peerjs.min.js"></script>
 <script>
 {
 const G={K:'\u265A',Q:'\u265B',R:'\u265C',N:'\u265E',P:'\u265F'};
