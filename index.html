@@ -258,7 +258,7 @@ function joinGame(){
   netReset(); isHost=false; myColor='b';
   netMsg('Verbinde mit Spiel '+code+' …');
   peer=new Peer();
-  peer.on('open',()=>wire(peer.connect(PREFIX+code,{reliable:true})));
+  peer.on('open',()=>{wire(peer.connect(PREFIX+code,{reliable:true}));setTimeout(()=>{if(!conn||!conn.open)netMsg('Verbindung klappt nicht. Vielleicht blockiert das Netzwerk direkte Verbindungen (z. B. Firmen-WLAN). Probier es mit mobilen Daten oder einem anderen WLAN.');},20000);});
   peer.on('error',e=>{
     netMsg(e.type==='peer-unavailable'?'Spiel '+code+' nicht gefunden. Code prüfen.':'Fehler: Online-Server nicht erreichbar.');
     setTimeout(()=>{if(!conn||!conn.open)netReset();},2500);
