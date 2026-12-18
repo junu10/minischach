@@ -87,7 +87,7 @@ details ul{margin:8px 0 4px;padding-left:20px}
 </ul>
 </details>
 </main>
-<script src="js/peerjs.min.js"></script>
+<script src="js/mqtt.min.js"></script>
 <script>
 {
 const G={K:'\u265A',Q:'\u265B',R:'\u265C',N:'\u265E',P:'\u265F'};
@@ -95,7 +95,7 @@ const V={P:100,N:300,R:500,Q:900,K:20000};
 const N=6, START=['rnqknr','pppppp','......','......','PPPPPP','RNQKNR'];
 const PREFIX='mg-minischach6-';
 let S, hist=[], sel=null, moves=[], busy=false;
-let peer=null, conn=null, myColor=null, isHost=false;
+let client=null, myColor=null, isHost=false;
 const $=i=>document.getElementById(i);
 const isW=p=>p&&p===p.toUpperCase();
 const fresh=mode=>({b:START.map(r=>r.split('').map(c=>c==='.'?null:c)),turn:'w',mode,win:null,last:null,capW:[],capB:[]});
@@ -165,7 +165,7 @@ function doMove(m){
 function tap(r,c){
   if(S.win||busy)return;
   if(S.mode==='ai'&&S.turn==='b')return;
-  if(S.mode==='net'&&(!conn||!conn.open||S.turn!==myColor))return;
+  if(S.mode==='net'&&(!netReady()||S.turn!==myColor))return;
   const m=moves.find(x=>x[2]===r&&x[3]===c);
   if(sel&&m){doMove(m);return;}
   const p=S.b[r][c];
@@ -191,7 +191,8 @@ function draw(){
   if(S.win)t=`${S.win} gewinnt – König geschlagen!`;
   else if(busy)t='Computer denkt …';
   else if(S.mode==='net'){
-    if(!conn||!conn.open)t='Online: noch nicht verbunden';
+    if(!started)t='Online: noch nicht verbunden';
+    else if(!(client&&client.connected))t='Verbindung wird wiederhergestellt …';
     else t=S.turn===myColor?'Du bist am Zug':'Gegner ist am Zug …';
   }else t=(S.turn==='w'?'Weiß':'Schwarz')+' ist am Zug';
   st.textContent=t;
@@ -201,11 +202,15 @@ function draw(){
   $('mAi').classList.toggle('on',S.mode==='ai'); $('mTwo').classList.toggle('on',S.mode==='two'); $('mNet').classList.toggle('on',S.mode==='net');
   $('online').classList.toggle('show',S.mode==='net');
   $('undo').disabled=!hist.length||busy||S.mode==='net';
-  $('new').disabled=busy||(S.mode==='net'&&!(conn&&conn.open));
+  $('new').disabled=busy||(S.mode==='net'&&!netReady());
 }
 
-/* ---------- Online (PeerJS) ---------- */
-let hostOpened=false, myCode=null, started=false, joinUntil=0, retryT=null;
+/* ---------- Online (MQTT-Relay) ---------- */
+const BROKER='wss://broker.hivemq.com:8884/mqtt';
+const myId=Math.random().toString(36).slice(2,10);
+let myCode=null, started=false, seq=0, foeSeen=0, helloT=null;
+const base=()=>'mg-minischach6/'+myCode;
+const netReady=()=>started&&client&&client.connected;
 function validState(x){
   if(!x||typeof x!=='object'||!Array.isArray(x.b)||x.b.length!==N)return false;
   const okP=p=>p===null||(typeof p==='string'&&/^[KQRNPkqrnp]$/.test(p));
@@ -216,7 +221,8 @@ function validState(x){
   if(x.last!==null&&!(Array.isArray(x.last)&&x.last.length===4&&x.last.every(n=>Number.isInteger(n)&&n>=0&&n<N)))return false;
   return true;
 }
-function send(){if(conn&&conn.open)conn.send({t:'state',S});}
+function pub(sub,obj,retain){if(client)client.publish(base()+'/'+sub,JSON.stringify({...obj,from:myId}),{qos:1,retain:!!retain});}
+function send(){seq++;pub('state',{seq,S},true);}
 function netMsg(text,code,invite){
   $('netStart').style.display='none'; $('netInfo').style.display='block';
   $('netText').textContent=text; $('code').textContent=code||'';
@@ -224,113 +230,85 @@ function netMsg(text,code,invite){
 }
 const linkFor=code=>location.origin+location.pathname+'#'+code;
 function setInvite(code){
-  const url=linkFor(code);
-  $('waLink').href='https://wa.me/?text='+encodeURIComponent('Spiel Mini-Schach mit mir! Einfach den Link öffnen: '+url);
+  $('waLink').href='https://wa.me/?text='+encodeURIComponent('Spiel Mini-Schach mit mir! Einfach den Link öffnen: '+linkFor(code));
+}
+function infoText(){
+  if(!started)return;
+  const foe=Date.now()-foeSeen<120000;
+  if(isHost)netMsg(foe?'Gegner ist da! Du spielst Weiß.':'Du spielst Weiß. Lade deinen Gegner ein – du kannst ruhig zu WhatsApp wechseln:',foe?'':myCode,!foe);
+  else netMsg('Verbunden! Du spielst Schwarz.');
 }
 function netReset(){
-  clearTimeout(retryT);
-  try{conn&&conn.close();}catch(e){}
-  try{peer&&peer.destroy();}catch(e){}
-  peer=null;conn=null;myColor=null;isHost=false;myCode=null;started=false;hostOpened=false;
+  clearInterval(helloT);
+  try{client&&client.end(true);}catch(e){}
+  client=null;myColor=null;isHost=false;myCode=null;started=false;seq=0;foeSeen=0;
   $('netStart').style.display='block'; $('netInfo').style.display='none';
 }
-function wire(c){
-  c.on('open',()=>{
-    if(conn&&conn!==c){try{conn.close();}catch(e){}}
-    conn=c; clearTimeout(retryT);
-    if(isHost){
-      if(!started){S=fresh('net');hist=[];started=true;}
-      send();
-      netMsg('Verbunden! Du spielst Weiß.');
-    }else netMsg('Verbunden! Du spielst Schwarz.');
-    draw();
-  });
-  c.on('data',d=>{
-    if(c!==conn)return;
-    if(!d||d.t!=='state'||!validState(d.S))return;
-    S={...d.S,mode:'net'}; started=true; sel=null; moves=[]; draw();
-  });
-  c.on('close',()=>{
-    if(c!==conn)return;
-    conn=null; draw();
-    if(isHost)netMsg('Gegner getrennt – warte, bis er zurückkommt …',myCode,true);
-    else{netMsg('Verbindung unterbrochen – verbinde neu …');joinUntil=Date.now()+120000;tryJoin();}
-  });
+function onMsg(topic,buf){
+  if(buf.length>4000)return;
+  let d; try{d=JSON.parse(new TextDecoder().decode(buf));}catch(e){return;}
+  if(!d||typeof d!=='object')return;
+  if(d.from!==myId)foeSeen=Date.now();
+  if(topic.endsWith('/hello')){
+    if(d.from!==myId){pub('hi',{});infoText();}
+  }else if(topic.endsWith('/hi')){
+    infoText();
+  }else if(topic.endsWith('/state')){
+    if(!Number.isInteger(d.seq)||!validState(d.S))return;
+    if(d.seq<seq||(d.seq===seq&&started))return;
+    seq=d.seq; S={...d.S,mode:'net'}; sel=null; moves=[];
+    if(!started){started=true;clearInterval(helloT);helloT=setInterval(()=>{if(Date.now()-foeSeen>60000)pub('hello',{});},20000);}
+    infoText();
+  }
+  draw();
 }
-function needPeer(){
-  if(typeof Peer==='undefined'){netMsg('Online-Modus nicht verfügbar: Keine Internetverbindung.');return false;}
-  return true;
+function connect(onReady){
+  if(typeof mqtt==='undefined'){netMsg('Online-Modus nicht verfügbar.');return;}
+  client=mqtt.connect(BROKER,{clientId:'mgms6_'+myId+'_'+Math.random().toString(36).slice(2,6),clean:true,reconnectPeriod:2000,connectTimeout:10000,keepalive:30});
+  let first=true;
+  client.on('connect',()=>{
+    client.subscribe(base()+'/#',{qos:1},()=>{if(first){first=false;onReady();}else pub('hello',{});draw();});
+  });
+  client.on('message',onMsg);
+  client.on('offline',draw);
+  client.on('close',draw);
+  setTimeout(()=>{if(first)netMsg('Server nicht erreichbar. Prüfe die Internetverbindung – es wird weiter versucht …',isHost?myCode:'',false);},12000);
 }
 /* Gastgeber */
 const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function startHostPeer(tries=0){
-  peer=new Peer(PREFIX+myCode);
-  peer.on('open',()=>{hostOpened=true;if(!(conn&&conn.open))netMsg('Schick den Code oder den Link an deinen Gegner. Du kannst dafür ruhig zu WhatsApp wechseln:',myCode,true);});
-  peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>c.close());return;}wire(c);});
-  peer.on('disconnected',()=>{if(document.visibilityState==='visible')setTimeout(()=>{if(peer&&peer.disconnected&&!peer.destroyed)peer.reconnect();},1000);});
-  peer.on('error',e=>{
-    if(e.type==='unavailable-id'){
-      if(hostOpened||started||tries>=3){setTimeout(()=>{try{peer.destroy();}catch(_){}startHostPeer(tries+1);},3000);return;}
-      try{peer.destroy();}catch(_){}
-      myCode=newCode();setInvite(myCode);startHostPeer(tries+1);return;
-    }
-    if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'||e.type==='socket-closed')return; // wird bei Rückkehr neu verbunden
-    if(e.type==='peer-unavailable')return;
-    netMsg('Fehler beim Online-Server. Bitte nochmal versuchen.');
-  });
-}
 const newCode=()=>Array.from({length:5},()=>CH[Math.floor(Math.random()*CH.length)]).join('');
 function hostGame(){
-  if(!needPeer())return;
   netReset(); isHost=true; myColor='w'; myCode=newCode(); setInvite(myCode);
   netMsg('Verbinde …');
-  startHostPeer();
+  connect(()=>{
+    S=fresh('net');hist=[];seq=0;started=true;send();
+    helloT=setInterval(()=>{if(Date.now()-foeSeen>60000)pub('hello',{});},20000);
+    infoText();draw();
+  });
 }
 /* Gast */
-function tryJoin(){
-  clearTimeout(retryT);
-  if(conn&&conn.open)return;
-  if(Date.now()>joinUntil){netMsg('Spiel '+myCode+' nicht erreichbar. Ist der Gegner auf der Seite? Code prüfen und nochmal beitreten.');setTimeout(()=>{if(!(conn&&conn.open)){const c=myCode;netReset();$('codeIn').value=c;}},4000);return;}
-  if(!peer||peer.destroyed){
-    peer=new Peer();
-    peer.on('open',()=>tryJoin());
-    peer.on('disconnected',()=>{if(document.visibilityState==='visible')setTimeout(()=>{if(peer&&peer.disconnected&&!peer.destroyed)peer.reconnect();},1000);});
-    peer.on('error',e=>{
-      if(e.type==='peer-unavailable'){netMsg('Warte auf Spiel '+myCode+' … (Gegner muss die Seite offen haben)');retryT=setTimeout(tryJoin,3000);return;}
-      if(e.type==='network'||e.type==='socket-error'||e.type==='socket-closed'||e.type==='server-error'){retryT=setTimeout(tryJoin,3000);return;}
-    });
-    return;
-  }
-  if(peer.disconnected){peer.reconnect();retryT=setTimeout(tryJoin,3000);return;}
-  if(!peer.open){retryT=setTimeout(tryJoin,1000);return;}
-  wire(peer.connect(PREFIX+myCode,{reliable:true}));
-  retryT=setTimeout(()=>{if(!(conn&&conn.open)){
-    if(Date.now()>joinUntil-100000&&!started)netMsg('Verbindung klappt nicht. Vielleicht blockiert das Netzwerk direkte Verbindungen (z. B. Firmen-WLAN). Probier es mit mobilen Daten.');
-    tryJoin();}},8000);
-}
 function joinGame(codeArg){
-  if(!needPeer())return;
   const code=(codeArg||$('codeIn').value).trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length!==5){$('codeIn').focus();return;}
   netReset(); isHost=false; myColor='b'; myCode=code;
-  joinUntil=Date.now()+120000;
   netMsg('Verbinde mit Spiel '+code+' …');
-  tryJoin();
+  connect(()=>{
+    pub('hello',{});
+    setTimeout(()=>{if(!started)netMsg('Spiel '+code+' nicht gefunden. Code prüfen – oder der Gegner hat noch kein Spiel erstellt. Es wird weiter gewartet …');},6000);
+  });
 }
 /* Zurück aus dem Hintergrund (z. B. nach WhatsApp) */
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState!=='visible'||S.mode!=='net'||!myCode)return;
-  if(isHost){
-    if(!peer||peer.destroyed)startHostPeer();
-    else if(peer.disconnected)peer.reconnect();
-  }else if(!(conn&&conn.open)){joinUntil=Math.max(joinUntil,Date.now()+60000);tryJoin();}
+  if(document.visibilityState!=='visible'||S.mode!=='net'||!client)return;
+  if(!client.connected)client.reconnect();
+  draw();
 });
 
 /* ---------- Bedienung ---------- */
 $('board').addEventListener('click',e=>{const t=e.target.closest('.sq');if(t)tap(+t.dataset.r,+t.dataset.c);});
 $('new').addEventListener('click',()=>{
   if(busy)return;
-  if(S.mode==='net'){if(!(conn&&conn.open))return;S=fresh('net');hist=[];send();}
+  if(S.mode==='net'){if(!netReady())return;S=fresh('net');hist=[];send();}
   else S=fresh(S.mode);
   hist=[];sel=null;moves=[];draw();
 });
