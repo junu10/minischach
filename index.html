@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mini-Schach 6×6</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#00463c,#0b2420);--ink:#fff;--soft:#e6f5c8;--acc:#ff6f59;--lt:#f0d9b5;--dk:#b58863;--sel:#f6f669;--card:light-dark(#0a5a4e,#123530)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input{font:600 16px Inter,system-ui,sans-serif;min-height:44px;border-radius:10px;border:0}
+button{padding:0 14px;cursor:pointer;background:var(--card);color:var(--ink)}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:3px solid var(--soft);outline-offset:2px}
+button.on{background:var(--soft);color:#00463c}
+input{padding:0 12px;background:#fff;color:#14110f;text-transform:uppercase;letter-spacing:3px;width:100%}
+main{max-width:560px;margin:0 auto;padding:16px 12px 24px}
+h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
+#status{font-weight:600;min-height:26px;margin-bottom:8px;color:var(--soft)}
+#status.win{color:var(--acc);font-size:20px}
+.cap{min-height:28px;font-size:22px;line-height:28px;letter-spacing:-2px}
+#board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;max-width:min(100%,calc(100svh - 280px));margin:0 auto;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);border:6px solid #6b4a2b;user-select:none}
+.sq{position:relative;aspect-ratio:1/1;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:min(12vw,64px);line-height:1;cursor:pointer}
+.sq span{display:block;line-height:1;height:1em}
+.l{background:var(--lt)}.d{background:var(--dk)}
+.sq.s{background:var(--sel)}.sq.last{box-shadow:inset 0 0 0 100px rgba(255,220,0,.28)}
+.sq.dot::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(0,0,0,.25)}
+.sq.hit::after{content:"";position:absolute;inset:4%;border-radius:50%;border:4px solid rgba(200,30,30,.6)}
+.w{color:#fff;text-shadow:0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+.b{color:#1a1a1a;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.row button{flex:1}
+#online{display:none;background:var(--card);border-radius:10px;padding:12px;margin-bottom:10px}
+#online.show{display:block}
+#online p{margin:0 0 8px}
+#code{font:700 34px/1 "Inter Tight",Inter,sans-serif;letter-spacing:6px;color:var(--soft)}
+details{margin-top:18px;background:var(--card);border-radius:10px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600}
+details ul{margin:8px 0 4px;padding-left:20px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Mini-Schach 6×6</h1>
+<div class="row" style="margin:0 0 10px">
+  <button id="mAi" class="on">Computer</button>
+  <button id="mTwo">Zu zweit</button>
+  <button id="mNet">Online</button>
+</div>
+<div id="online">
+  <div id="netStart">
+    <p>Ein Spieler erstellt das Spiel und schickt den Code, der andere tritt bei.</p>
+    <div class="row" style="margin-top:0"><button id="hostBtn">Spiel erstellen</button></div>
+    <div class="row"><input id="codeIn" maxlength="5" placeholder="Code" autocomplete="off"><button id="joinBtn">Beitreten</button></div>
+  </div>
+  <div id="netInfo" style="display:none">
+    <p id="netText"></p>
+    <div id="code"></div>
+  </div>
+</div>
+<div id="status">Weiß ist am Zug</div>
+<div class="cap" id="capTop"></div>
+<div id="board"></div>
+<div class="cap" id="capBot"></div>
+<div class="row">
+  <button id="undo">↶ Zurück</button>
+  <button id="new">Neues Spiel</button>
+</div>
+<details>
+<summary>Vereinfachte Regeln</summary>
+<ul>
+<li>Kleines 6×6-Brett, ohne Läufer.</li>
+<li>Figuren ziehen wie im normalen Schach, Bauern nur einen Schritt.</li>
+<li>Kein Schach/Schachmatt: Wer den <b>König schlägt</b>, gewinnt.</li>
+<li>Keine Rochade, kein En-passant.</li>
+<li>Bauern werden am Ende automatisch zur Dame.</li>
+<li>Online: Wer das Spiel erstellt, spielt Weiß.</li>
+</ul>
+</details>
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const G={K:'\u265A',Q:'\u265B',R:'\u265C',N:'\u265E',P:'\u265F'};
+const V={P:100,N:300,R:500,Q:900,K:20000};
+const N=6, START=['rnqknr','pppppp','......','......','PPPPPP','RNQKNR'];
+const PREFIX='mg-minischach6-';
+let S, hist=[], sel=null, moves=[], busy=false;
+let peer=null, conn=null, myColor=null, isHost=false;
+const $=i=>document.getElementById(i);
+const isW=p=>p&&p===p.toUpperCase();
+const fresh=mode=>({b:START.map(r=>r.split('').map(c=>c==='.'?null:c)),turn:'w',mode,win:null,last:null,capW:[],capB:[]});
+
+function gen(b,side){
+  const out=[];
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const p=b[r][c]; if(!p||(side==='w')!==isW(p))continue;
+    const t=p.toUpperCase(), add=(r2,c2)=>{
+      if(r2<0||r2>=N||c2<0||c2>=N)return false;
+      const q=b[r2][c2]; if(q&&isW(q)===isW(p))return false;
+      out.push([r,c,r2,c2]); return !q;
+    };
+    if(t==='P'){
+      const d=isW(p)?-1:1;
+      if(r+d>=0&&r+d<N&&!b[r+d][c])out.push([r,c,r+d,c]);
+      for(const dc of[-1,1]){const r2=r+d,c2=c+dc;if(r2>=0&&r2<N&&c2>=0&&c2<N){const q=b[r2][c2];if(q&&isW(q)!==isW(p))out.push([r,c,r2,c2]);}}
+    }else if(t==='N'||t==='K'){
+      const D=t==='N'?[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]:[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+      for(const[a,e]of D)add(r+a,c+e);
+    }else{
+      const D=[];if(t!=='B')D.push([1,0],[-1,0],[0,1],[0,-1]);if(t!=='R')D.push([1,1],[1,-1],[-1,1],[-1,-1]);
+      for(const[a,e]of D){let r2=r+a,c2=c+e;while(add(r2,c2)){r2+=a;c2+=e;}}
+    }
+  }
+  return out;
+}
+function apply(b,[r,c,r2,c2]){
+  const n=b.map(x=>x.slice()); let p=n[r][c]; const cap=n[r2][c2];
+  if(p==='P'&&r2===0)p='Q'; if(p==='p'&&r2===N-1)p='q';
+  n[r2][c2]=p; n[r][c]=null; return {n,cap};
+}
+function evalB(b){
+  let s=0;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const p=b[r][c];if(!p)continue;
+    const t=p.toUpperCase(); let v=V[t];
+    if(t!=='K')v+=(2.5-Math.abs(2.5-c))*5+(2.5-Math.abs(2.5-r))*5;
+    if(t==='P')v+=(isW(p)?4-r:r-1)*12;
+    s+=isW(p)?v:-v;}
+  return s;
+}
+function search(b,side,depth,a,bt){
+  if(depth===0)return evalB(b);
+  const ms=gen(b,side); if(!ms.length)return evalB(b);
+  ms.sort((x,y)=>(b[y[2]][y[3]]?V[b[y[2]][y[3]].toUpperCase()]:0)-(b[x[2]][x[3]]?V[b[x[2]][x[3]].toUpperCase()]:0));
+  if(side==='w'){let best=-1e9;for(const m of ms){const{n,cap}=apply(b,m);const v=cap&&cap.toUpperCase()==='K'?1e6+depth:search(n,'b',depth-1,a,bt);if(v>best)best=v;if(best>a)a=best;if(a>=bt)break;}return best;}
+  let best=1e9;for(const m of ms){const{n,cap}=apply(b,m);const v=cap&&cap.toUpperCase()==='K'?-1e6-depth:search(n,'w',depth-1,a,bt);if(v<best)best=v;if(best<bt)bt=best;if(a>=bt)break;}return best;
+}
+function aiMove(){
+  const ms=gen(S.b,'b'); let best=1e9, pick=ms[0];
+  for(const m of ms){const{n,cap}=apply(S.b,m);
+    const v=cap&&cap.toUpperCase()==='K'?-1e7:search(n,'w',3,-1e9,1e9)+Math.random()*6;
+    if(v<best){best=v;pick=m;}}
+  return pick;
+}
+function doMove(m){
+  hist.push(JSON.stringify(S));
+  const{n,cap}=apply(S.b,m); S.b=n; S.last=m;
+  if(cap){(isW(cap)?S.capB:S.capW).push(cap);
+    if(cap.toUpperCase()==='K')S.win=isW(cap)?'Schwarz':'Weiß';}
+  S.turn=S.turn==='w'?'b':'w'; sel=null; moves=[];
+  if(S.mode==='net')send();
+  draw();
+  if(!S.win&&S.mode==='ai'&&S.turn==='b'){busy=true;draw();
+    setTimeout(()=>{doMove(aiMove());busy=false;draw();},250);}
+}
+function tap(r,c){
+  if(S.win||busy)return;
+  if(S.mode==='ai'&&S.turn==='b')return;
+  if(S.mode==='net'&&(!conn||!conn.open||S.turn!==myColor))return;
+  const m=moves.find(x=>x[2]===r&&x[3]===c);
+  if(sel&&m){doMove(m);return;}
+  const p=S.b[r][c];
+  if(p&&(S.turn==='w')===isW(p)){sel=[r,c];moves=gen(S.b,S.turn).filter(x=>x[0]===r&&x[1]===c);}
+  else{sel=null;moves=[];}
+  draw();
+}
+const piece=p=>`<span class="${isW(p)?'w':'b'}">${G[p.toUpperCase()]||''}\uFE0E</span>`;
+function draw(){
+  const flip=S.mode==='net'&&myColor==='b';
+  let h='';
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+    const r=flip?N-1-i:i, c=flip?N-1-j:j;
+    const p=S.b[r][c], cls=['sq',(r+c)%2?'d':'l'];
+    if(sel&&sel[0]===r&&sel[1]===c)cls.push('s');
+    if(S.last&&((S.last[0]===r&&S.last[1]===c)||(S.last[2]===r&&S.last[3]===c)))cls.push('last');
+    if(moves.some(x=>x[2]===r&&x[3]===c))cls.push(p?'hit':'dot');
+    h+=`<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}">${p?piece(p):''}</div>`;
+  }
+  $('board').innerHTML=h;
+  const st=$('status'); st.className=S.win?'win':'';
+  let t;
+  if(S.win)t=`${S.win} gewinnt – König geschlagen!`;
+  else if(busy)t='Computer denkt …';
+  else if(S.mode==='net'){
+    if(!conn||!conn.open)t='Online: noch nicht verbunden';
+    else t=S.turn===myColor?'Du bist am Zug':'Gegner ist am Zug …';
+  }else t=(S.turn==='w'?'Weiß':'Schwarz')+' ist am Zug';
+  st.textContent=t;
+  const cp=a=>a.slice().sort((x,y)=>V[y.toUpperCase()]-V[x.toUpperCase()]).map(piece).join('');
+  $(flip?'capBot':'capTop').innerHTML=cp(S.capB);
+  $(flip?'capTop':'capBot').innerHTML=cp(S.capW);
+  $('mAi').classList.toggle('on',S.mode==='ai'); $('mTwo').classList.toggle('on',S.mode==='two'); $('mNet').classList.toggle('on',S.mode==='net');
+  $('online').classList.toggle('show',S.mode==='net');
+  $('undo').disabled=!hist.length||busy||S.mode==='net';
+  $('new').disabled=busy||(S.mode==='net'&&!(conn&&conn.open));
+}
+
+/* ---------- Online (PeerJS) ---------- */
+function validState(x){
+  if(!x||typeof x!=='object'||!Array.isArray(x.b)||x.b.length!==N)return false;
+  const okP=p=>p===null||(typeof p==='string'&&/^[KQRNPkqrnp]$/.test(p));
+  if(!x.b.every(r=>Array.isArray(r)&&r.length===N&&r.every(okP)))return false;
+  if(x.turn!=='w'&&x.turn!=='b')return false;
+  if(x.win!==null&&x.win!=='Weiß'&&x.win!=='Schwarz')return false;
+  if(!Array.isArray(x.capW)||!Array.isArray(x.capB)||![...x.capW,...x.capB].every(p=>okP(p)&&p))return false;
+  if(x.last!==null&&!(Array.isArray(x.last)&&x.last.length===4&&x.last.every(n=>Number.isInteger(n)&&n>=0&&n<N)))return false;
+  return true;
+}
+function send(){if(conn&&conn.open)conn.send({t:'state',S});}
+function netMsg(text,code){
+  $('netStart').style.display='none'; $('netInfo').style.display='block';
+  $('netText').textContent=text; $('code').textContent=code||'';
+}
+function netReset(){
+  try{conn&&conn.close();}catch(e){}
+  try{peer&&peer.destroy();}catch(e){}
+  peer=null;conn=null;myColor=null;isHost=false;
+  $('netStart').style.display='block'; $('netInfo').style.display='none';
+}
+function wire(c){
+  conn=c;
+  c.on('open',()=>{
+    netMsg(isHost?'Verbunden! Du spielst Weiß.':'Verbunden! Du spielst Schwarz.');
+    if(isHost){S=fresh('net');hist=[];send();}
+    draw();
+  });
+  c.on('data',d=>{
+    if(!d||d.t!=='state'||!validState(d.S))return;
+    S={...d.S,mode:'net'}; sel=null; moves=[]; draw();
+  });
+  c.on('close',()=>{netMsg('Verbindung getrennt. Tippe auf „Online“, um neu zu starten.');conn=null;draw();});
+  c.on('error',()=>{netMsg('Verbindungsfehler.');draw();});
+}
+function needPeer(){
+  if(typeof Peer==='undefined'){netMsg('Online-Modus nicht verfügbar: Keine Internetverbindung oder die Datei wurde nur lokal geöffnet.');return false;}
+  return true;
+}
+const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function hostGame(tries=0){
+  if(!needPeer())return;
+  netReset(); isHost=true; myColor='w';
+  const code=Array.from({length:5},()=>CH[Math.floor(Math.random()*CH.length)]).join('');
+  netMsg('Verbinde …');
+  peer=new Peer(PREFIX+code);
+  peer.on('open',()=>netMsg('Schick diesen Code an deinen Gegner und warte, bis er beitritt:',code));
+  peer.on('connection',c=>{if(conn&&conn.open){c.close();return;}wire(c);});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'&&tries<3){hostGame(tries+1);return;}
+    netMsg('Fehler: Online-Server nicht erreichbar. Bitte später nochmal versuchen.');
+  });
+}
+function joinGame(){
+  if(!needPeer())return;
+  const code=$('codeIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length!==5){$('codeIn').focus();return;}
+  netReset(); isHost=false; myColor='b';
+  netMsg('Verbinde mit Spiel '+code+' …');
+  peer=new Peer();
+  peer.on('open',()=>wire(peer.connect(PREFIX+code,{reliable:true})));
+  peer.on('error',e=>{
+    netMsg(e.type==='peer-unavailable'?'Spiel '+code+' nicht gefunden. Code prüfen.':'Fehler: Online-Server nicht erreichbar.');
+    setTimeout(()=>{if(!conn||!conn.open)netReset();},2500);
+  });
+}
+
+/* ---------- Bedienung ---------- */
+$('board').addEventListener('click',e=>{const t=e.target.closest('.sq');if(t)tap(+t.dataset.r,+t.dataset.c);});
+$('new').addEventListener('click',()=>{
+  if(busy)return;
+  if(S.mode==='net'){if(!(conn&&conn.open))return;S=fresh('net');hist=[];send();}
+  else S=fresh(S.mode);
+  hist=[];sel=null;moves=[];draw();
+});
+$('undo').addEventListener('click',()=>{
+  if(busy||!hist.length||S.mode==='net')return;
+  S=JSON.parse(hist.pop());
+  if(S.mode==='ai'&&S.turn==='b'&&hist.length)S=JSON.parse(hist.pop());
+  sel=null;moves=[];draw();
+});
+const setMode=m=>{if(busy)return;if(m!=='net'||S.mode==='net')netReset();S=fresh(m);hist=[];sel=null;moves=[];draw();};
+$('mAi').addEventListener('click',()=>setMode('ai'));
+$('mTwo').addEventListener('click',()=>setMode('two'));
+$('mNet').addEventListener('click',()=>setMode('net'));
+$('hostBtn').addEventListener('click',()=>hostGame());
+$('joinBtn').addEventListener('click',joinGame);
+$('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinGame();});
+S=fresh('ai'); draw();
+}
+</script>
+</body>
+</html>
