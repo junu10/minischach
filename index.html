@@ -361,7 +361,17 @@ function updAudioBtns(){
   $('sfxBtn').textContent='Geräusche: '+(AU.sfx?'an':'aus');$('sfxBtn').setAttribute('aria-pressed',AU.sfx);$('sfxBtn').classList.toggle('on',AU.sfx);
   $('musBtn').textContent='Musik: '+(AU.music?'an':'aus');$('musBtn').setAttribute('aria-pressed',AU.music);$('musBtn').classList.toggle('on',AU.music);
 }
-addEventListener('pointerdown',()=>{if(AU.sfx)ac();},{once:true,capture:true});
+/* Handy-Browser erlauben Ton erst nach einem echten Tippen (click/touchend, nicht pointerdown) */
+const UNLOCK_EV=['click','touchend','keydown'];
+function unlockAudio(e){
+  if(e&&e.target&&e.target.closest&&e.target.closest('#musBtn,#sfxBtn'))return; // diese Knöpfe regeln es selbst
+  if(AU.sfx)ac();
+  if(AU.music&&musicEl().paused){
+    const p=AU.el.play();
+    if(p&&p.then)p.then(()=>{if(!AU.sfx||AU.ctx)UNLOCK_EV.forEach(n=>removeEventListener(n,unlockAudio,true));}).catch(()=>{});
+  }else if(!AU.sfx||AU.ctx)UNLOCK_EV.forEach(n=>removeEventListener(n,unlockAudio,true));
+}
+UNLOCK_EV.forEach(n=>addEventListener(n,unlockAudio,true));
 function moveSound(prev,next){
   if(next.win&&!prev.win){
     const mine=S.mode==='ai'?'Weiß':S.mode==='net'?(myColor==='w'?'Weiß':'Schwarz'):next.win;
@@ -393,9 +403,9 @@ $('mTwo').addEventListener('click',()=>setMode('two'));
 $('mNet').addEventListener('click',()=>setMode('net'));
 $('hostBtn').addEventListener('click',()=>hostGame());
 $('sfxBtn').addEventListener('click',()=>{AU.sfx=!AU.sfx;saveAudio();updAudioBtns();if(AU.sfx)sfx('select');});
-$('musBtn').addEventListener('click',()=>setMusic(!AU.music));
+$('musBtn').addEventListener('click',()=>{if(AU.music&&(!AU.el||AU.el.paused))setMusic(true);else setMusic(!AU.music);});
 updAudioBtns();
-if(AU.music){const go=()=>{setMusic(true);removeEventListener('pointerdown',go,true);};addEventListener('pointerdown',go,true);}
+
 $('joinBtn').addEventListener('click',()=>joinGame());
 $('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinGame();});
 $('copyLink').addEventListener('click',async()=>{
