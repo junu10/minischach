@@ -322,7 +322,7 @@ document.addEventListener('visibilitychange',()=>{
 
 /* ---------- Klang (eigene Aufnahmen aus audio/, selbst erzeugt) ---------- */
 const AU={ctx:null,sfx:true,music:false,buf:{},loading:null,el:null};
-try{const p=JSON.parse(localStorage.getItem('ms6-audio')||'{}');if(typeof p.sfx==='boolean')AU.sfx=p.sfx;if(typeof p.music==='boolean')AU.music=p.music;}catch(e){}
+try{const p=JSON.parse(localStorage.getItem('ms6-audio')||'{}');if(typeof p.sfx==='boolean')AU.sfx=p.sfx;}catch(e){}
 function saveAudio(){try{localStorage.setItem('ms6-audio',JSON.stringify({sfx:AU.sfx,music:AU.music}));}catch(e){}}
 const SFX_FILES=['select','place1','place2','place3','capture','promote','join','win','lose'];
 function ac(){
