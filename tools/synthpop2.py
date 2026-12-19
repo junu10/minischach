@@ -30,7 +30,7 @@ for bar in range(BARS):
     if bar>=4 and not breakdown:
         for e in range(8):
             s.add('music',pluck(ch[e%3],s.bt*0.4,1800,350,'saw',0.08),s.T(bar,e/2),0.18,0.35 if e%2 else -0.35)
-    if 8<=bar<16 or bar>=24:
+    if False:  # Lead-Melodie entfernt (gefiel nicht)
         for m,st,d in lead[bar%4]:
             x=supersaw([m],d*s.bt*0.95,1500,(-8,0,8),0.01,0.2,0.75,30)
             s.add('fx',x,s.T(bar,st),0.75)
