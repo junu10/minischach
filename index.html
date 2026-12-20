@@ -52,6 +52,11 @@ details ul{margin:8px 0 4px;padding-left:20px}
   <button id="mTwo">Zu zweit</button>
   <button id="mNet">Online</button>
 </div>
+<div class="row" id="lvlRow" style="margin:0 0 10px">
+  <button id="lvl-easy">Leicht</button>
+  <button id="lvl-mid" class="on">Mittel</button>
+  <button id="lvl-hard">Schwer</button>
+</div>
 <div id="online">
   <div id="netStart">
     <p>Ein Spieler erstellt das Spiel und schickt den Code, der andere tritt bei.</p>
@@ -141,20 +146,45 @@ function evalB(b){
     s+=isW(p)?v:-v;}
   return s;
 }
+const LEVELS={easy:{depth:1,noise:140,rand:0.3,q:false},mid:{depth:2,noise:25,rand:0,q:false},hard:{depth:3,noise:6,rand:0,q:true}};
+let level='mid';
+try{const l=localStorage.getItem('ms6-level');if(LEVELS[l])level=l;}catch(e){}
+let useQ=false;
+const capVal=(b,m)=>b[m[2]][m[3]]?V[b[m[2]][m[3]].toUpperCase()]:0;
+function quies(b,side,a,bt,qd){
+  const stand=evalB(b);
+  if(side==='w'){if(stand>=bt||qd===0)return stand;if(stand>a)a=stand;}
+  else{if(stand<=a||qd===0)return stand;if(stand<bt)bt=stand;}
+  const ms=gen(b,side).filter(m=>b[m[2]][m[3]]).sort((x,y)=>capVal(b,y)-capVal(b,x));
+  for(const m of ms){
+    const{n,cap}=apply(b,m);
+    if(cap.toUpperCase()==='K')return side==='w'?1e6:-1e6;
+    const v=quies(n,side==='w'?'b':'w',a,bt,qd-1);
+    if(side==='w'){if(v>a)a=v;}else{if(v<bt)bt=v;}
+    if(a>=bt)break;
+  }
+  return side==='w'?a:bt;
+}
 function search(b,side,depth,a,bt){
-  if(depth===0)return evalB(b);
+  if(depth===0)return useQ?quies(b,side,a,bt,4):evalB(b);
   const ms=gen(b,side); if(!ms.length)return evalB(b);
   ms.sort((x,y)=>(b[y[2]][y[3]]?V[b[y[2]][y[3]].toUpperCase()]:0)-(b[x[2]][x[3]]?V[b[x[2]][x[3]].toUpperCase()]:0));
   if(side==='w'){let best=-1e9;for(const m of ms){const{n,cap}=apply(b,m);const v=cap&&cap.toUpperCase()==='K'?1e6+depth:search(n,'b',depth-1,a,bt);if(v>best)best=v;if(best>a)a=best;if(a>=bt)break;}return best;}
   let best=1e9;for(const m of ms){const{n,cap}=apply(b,m);const v=cap&&cap.toUpperCase()==='K'?-1e6-depth:search(n,'w',depth-1,a,bt);if(v<best)best=v;if(best<bt)bt=best;if(a>=bt)break;}return best;
 }
 function aiMove(){
-  const ms=gen(S.b,'b'); let best=1e9, pick=ms[0];
-  for(const m of ms){const{n,cap}=apply(S.b,m);
-    const v=cap&&cap.toUpperCase()==='K'?-1e7:search(n,'w',3,-1e9,1e9)+Math.random()*6;
+  const L=LEVELS[level]; useQ=L.q;
+  const ms=gen(S.b,'b');
+  const kc=ms.find(m=>S.b[m[2]][m[3]]&&S.b[m[2]][m[3]].toUpperCase()==='K');
+  if(kc)return kc;
+  if(L.rand&&Math.random()<L.rand)return ms[Math.floor(Math.random()*ms.length)];
+  let best=1e9, pick=ms[0];
+  for(const m of ms){const{n}=apply(S.b,m);
+    const v=search(n,'w',L.depth,-1e9,1e9)+Math.random()*L.noise;
     if(v<best){best=v;pick=m;}}
   return pick;
 }
+function setLevel(l){level=l;try{localStorage.setItem('ms6-level',l);}catch(e){}draw();}
 function doMove(m){
   hist.push(JSON.stringify(S));
   const prevS=JSON.parse(hist[hist.length-1]);
@@ -207,6 +237,8 @@ function draw(){
   $(flip?'capTop':'capBot').innerHTML=cp(S.capW);
   $('mAi').classList.toggle('on',S.mode==='ai'); $('mTwo').classList.toggle('on',S.mode==='two'); $('mNet').classList.toggle('on',S.mode==='net');
   $('online').classList.toggle('show',S.mode==='net');
+  $('lvlRow').style.display=S.mode==='ai'?'flex':'none';
+  for(const l of ['easy','mid','hard'])$('lvl-'+l).classList.toggle('on',level===l);
   $('undo').disabled=!hist.length||busy||S.mode==='net';
   $('new').disabled=busy||(S.mode==='net'&&!netReady());
 }
@@ -399,6 +431,7 @@ $('undo').addEventListener('click',()=>{
 });
 const setMode=m=>{if(busy)return;if(m!=='net'||S.mode==='net')netReset();S=fresh(m);hist=[];sel=null;moves=[];draw();};
 $('mAi').addEventListener('click',()=>setMode('ai'));
+for(const l of ['easy','mid','hard'])$('lvl-'+l).addEventListener('click',()=>setLevel(l));
 $('mTwo').addEventListener('click',()=>setMode('two'));
 $('mNet').addEventListener('click',()=>setMode('net'));
 $('hostBtn').addEventListener('click',()=>hostGame());
