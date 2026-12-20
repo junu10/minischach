@@ -146,7 +146,7 @@ function evalB(b){
     s+=isW(p)?v:-v;}
   return s;
 }
-const LEVELS={easy:{depth:1,noise:140,rand:0.3,q:false},mid:{depth:2,noise:25,rand:0,q:false},hard:{depth:3,noise:6,rand:0,q:true}};
+const LEVELS={easy:{depth:1,noise:120,rand:0.22,q:false},mid:{depth:2,noise:33,rand:0.03,q:false},hard:{depth:3,noise:6,rand:0,q:true}};
 let level='mid';
 try{const l=localStorage.getItem('ms6-level');if(LEVELS[l])level=l;}catch(e){}
 let useQ=false;
