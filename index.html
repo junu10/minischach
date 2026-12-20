@@ -24,7 +24,10 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 .cap{min-height:28px;font-size:22px;line-height:28px;letter-spacing:-2px}
 #board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;max-width:min(100%,calc(100svh - 280px));margin:0 auto;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);border:6px solid #6b4a2b;user-select:none}
 .sq{position:relative;aspect-ratio:1/1;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:min(12vw,64px);line-height:1;cursor:pointer}
-.sq span{display:block;line-height:1;height:1em}
+.sq span{display:block;line-height:1;height:1em;transition:transform .14s ease-out;will-change:transform}
+.sq.s span{transform:translateY(-6%) scale(1.1)}
+.sq.anim{overflow:visible;z-index:5}
+.ghost{position:absolute;inset:0;display:flex!important;align-items:center;justify-content:center;height:auto!important;pointer-events:none}
 .l{background:var(--lt)}.d{background:var(--dk)}
 .sq.s{background:var(--sel)}.sq.last{box-shadow:inset 0 0 0 100px rgba(255,220,0,.28)}
 .sq.dot::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(0,0,0,.25)}
@@ -185,9 +188,43 @@ function aiMove(){
   return pick;
 }
 function setLevel(l){level=l;try{localStorage.setItem('ms6-level',l);}catch(e){}draw();}
+/* ---------- Zug-Animation ---------- */
+const AD=260; let anim=null;
+function startAnim(prev,m){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  anim={from:[m[0],m[1]],to:[m[2],m[3]],cap:prev.b[m[2]][m[3]],t0:performance.now()};
+}
+function applyAnim(){
+  if(!anim)return;
+  const el=performance.now()-anim.t0;
+  if(el>=AD){anim=null;return;}
+  const rem=1-el/AD, B=$('board');
+  const q=(r,c)=>B.querySelector(`.sq[data-r="${r}"][data-c="${c}"]`);
+  const src=q(...anim.from), dst=q(...anim.to); if(!src||!dst)return;
+  const p=dst.querySelector('span'); if(!p)return;
+  const a=src.getBoundingClientRect(), b=dst.getBoundingClientRect();
+  dst.classList.add('anim');
+  if(anim.cap){
+    const g=document.createElement('span');
+    g.className='ghost '+(isW(anim.cap)?'w':'b'); g.textContent=(G[anim.cap.toUpperCase()]||'')+'\uFE0E';
+    g.style.transition=`opacity ${AD*0.5*rem}ms ease ${AD*0.45*rem}ms, transform ${AD*0.5*rem}ms ease ${AD*0.45*rem}ms`;
+    dst.insertBefore(g,p);
+    requestAnimationFrame(()=>{g.style.opacity='0';g.style.transform='scale(.55)';});
+  }
+  p.style.transition='none';
+  p.style.transform=`translate(${(a.left-b.left)*rem}px,${(a.top-b.top)*rem}px) scale(${1+0.08*rem})`;
+  p.style.position='relative'; p.style.zIndex='2';
+  p.getBoundingClientRect();
+  requestAnimationFrame(()=>{
+    p.style.transition=`transform ${AD*rem}ms cubic-bezier(.25,.75,.3,1)`;
+    p.style.transform='translate(0,0) scale(1)';
+  });
+}
+
 function doMove(m){
   hist.push(JSON.stringify(S));
   const prevS=JSON.parse(hist[hist.length-1]);
+  startAnim(prevS,m);
   const{n,cap}=apply(S.b,m); S.b=n; S.last=m;
   if(cap){(isW(cap)?S.capB:S.capW).push(cap);
     if(cap.toUpperCase()==='K')S.win=isW(cap)?'Schwarz':'Weiß';}
@@ -196,7 +233,7 @@ function doMove(m){
   if(S.mode==='net')send();
   draw();
   if(!S.win&&S.mode==='ai'&&S.turn==='b'){busy=true;draw();
-    setTimeout(()=>{doMove(aiMove());busy=false;draw();},250);}
+    setTimeout(()=>{doMove(aiMove());busy=false;draw();},320);}
 }
 function tap(r,c){
   if(S.win||busy)return;
@@ -222,6 +259,7 @@ function draw(){
     h+=`<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}">${p?piece(p):''}</div>`;
   }
   $('board').innerHTML=h;
+  applyAnim();
   const st=$('status'); st.className=S.win?'win':'';
   let t;
   if(S.win)t=`${S.win} gewinnt – König geschlagen!`;
@@ -297,6 +335,7 @@ function onMsg(topic,buf){
     if(!Number.isInteger(d.seq)||!validState(d.S))return;
     if(d.seq<seq||(d.seq===seq&&started))return;
     const prevS=S; seq=d.seq; S={...d.S,mode:'net'}; sel=null; moves=[];
+    if(started&&d.from!==myId&&S.last&&JSON.stringify(prevS.last)!==JSON.stringify(S.last))startAnim(prevS,S.last);
     if(started&&d.from!==myId&&prevS&&prevS.mode==='net'&&JSON.stringify(prevS.last)!==JSON.stringify(S.last)&&S.last)moveSound(prevS,S);
     if(!started){started=true;clearInterval(helloT);helloT=setInterval(()=>{if(Date.now()-foeSeen>60000)pub('hello',{});},20000);}
     infoText();
