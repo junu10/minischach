@@ -402,7 +402,7 @@ function ac(){
     AU.ctx=new C();
   }
   if(AU.ctx.state==='suspended')AU.ctx.resume();
-  if(!AU.loading)AU.loading=Promise.all(SFX_FILES.map(n=>fetch('audio/'+n+'.mp3').then(r=>r.arrayBuffer())
+  if(!AU.loading)AU.loading=Promise.all(SFX_FILES.map(n=>fetch('audio/'+n+'.mp3?v=2').then(r=>r.arrayBuffer())
     .then(a=>new Promise((ok,no)=>AU.ctx.decodeAudioData(a,ok,no))).then(b=>{AU.buf[n]=b;}).catch(()=>{})));
   return AU.ctx;
 }
