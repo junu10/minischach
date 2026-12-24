@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 const R=(a=1,b)=>b===undefined?(Math.random()*2-1)*a:a+Math.random()*(b-a);
 export const GLOW=new THREE.Color(1.25,1.3,1.1);
-const DUSTW=new THREE.Color(.80,.79,.75),DUSTB=new THREE.Color(.20,.205,.215),EDGE=3.3,TABLE=-.62;
+const DUSTW=new THREE.Color(.80,.79,.75),DUSTB=new THREE.Color(.20,.205,.215),EDGE=3.22,TABLE=-.62;
 export class FX{
   constructor(scene,stone){
     this.scene=scene;this.density=1;

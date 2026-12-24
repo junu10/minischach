@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#00463c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Schach 3D">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="symbol/180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h32v32H0z' fill='%23b58863'/%3E%3Cpath d='M0 0h16v16H0zM16 16h16v16H16z' fill='%23f0d9b5'/%3E%3Cpath d='M16 5a5 5 0 0 1 3 9c0 5 2 6 4 9v3H9v-3c2-3 4-4 4-9a5 5 0 0 1 3-9z' fill='%231a1a1a'/%3E%3C/svg%3E">
 <title>Schach 3D</title>
 <style>
@@ -27,8 +33,9 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 .go{background:var(--soft);color:var(--on)}
 /* Spiel */
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
-#bar{pointer-events:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 10px calc(10px + var(--sb));width:100%;max-width:560px;margin:0 auto}
-#bar button{padding:0 4px}
+#bar{pointer-events:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;padding:8px 10px calc(10px + var(--sb));width:100%;max-width:560px;margin:0 auto}
+#bar button{padding:0 2px;font-size:clamp(13px,3.95vw,16px)}
+#status.not{color:#ff8d7a}
 #top{padding:calc(12px + var(--st)) 14px 0;text-align:center}
 #status{display:inline-block;font-size:clamp(22px,6.2vw,30px);line-height:1.1;text-shadow:0 1px 8px rgba(0,30,26,.7)}
 #sub{font-size:14px;color:var(--soft);min-height:20px;text-shadow:0 1px 6px rgba(0,30,26,.7)}
@@ -72,17 +79,17 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 @media(min-width:760px) and (max-height:560px){#menu{padding-left:20px}#pMain,.sheet{max-width:360px}#hd h1{font-size:44px}#hd p{display:none}#ctl{gap:6px;padding:8px 0 4px}#ctl>button,#ctl .r button,#ctl .go,#pMain.has #go,.sheet button,.sheet .btn{min-height:44px;font-size:16px}.ic button,.ic .btn{min-height:48px}.sheet{padding:10px 0}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}}
 @media(max-height:680px) and (max-width:759px){#hd{padding-top:calc(12px + var(--st))}#hd h1{font-size:46px}#hd p{margin-top:2px;font-size:16px}#ctl{gap:8px;padding-top:20px}#ctl>button,#ctl .r button,#pMain.has #go{min-height:46px}#ctl .go{min-height:50px}.ic button,.ic .btn{min-height:50px}.sheet h2{font-size:34px}}
 /* Handy quer: Text links, Knöpfe rechts, damit das Brett die ganze Höhe bekommt */
-@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-template-columns:116px;align-content:center}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#end h2{font-size:28px}}
+@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{min-height:44px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#end h2{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=7","./pieces.js":"./pieces.js?v=7","./fx.js":"./fx.js?v=7","./frag.js":"./frag.js?v=7","./post.js":"./post.js?v=7","./assets.js":"./assets.js?v=7","./sound.js":"./sound.js?v=7"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=8","./pieces.js":"./pieces.js?v=8","./fx.js":"./fx.js?v=8","./frag.js":"./frag.js?v=8","./post.js":"./post.js?v=8","./assets.js":"./assets.js?v=8","./sound.js":"./sound.js?v=7"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
 <div id="hud" hidden>
   <div id="top"><div id="status" role="status" aria-live="polite"></div><div id="sub"></div></div>
   <div id="bar">
-    <button id="undo">Zurück</button><button id="again">Neu</button><button id="view">Kamera</button><button id="menuBtn">Menü</button>
+    <button id="undo">Zurück</button><button id="tip">Tipp</button><button id="again">Neu</button><button id="view">Kamera</button><button id="menuBtn">Menü</button>
   </div>
 </div>
 <div id="menu">
@@ -121,8 +128,10 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <li>Die Figuren ziehen wie im normalen Schach. Bauern gehen immer nur ein Feld.</li>
       <li>Es gibt kein Schachmatt: <b>Wer den König schlägt, gewinnt.</b></li>
       <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
+      <li>Leuchtet das Feld unter einem König rot, kann er im nächsten Zug geschlagen werden.</li>
       <li>Weiß beginnt. Die Uhr zeigt nur eure Bedenkzeit an, sie läuft nicht ab.</li>
       <li><b>Kamera:</b> mit einem Finger drehen, mit zwei Fingern zoomen. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
+      <li><b>Als App:</b> Wähle im Browser-Menü „Zum Startbildschirm“, dann startet das Spiel im Vollbild.</li>
     </ul>
     <small>Figuren: „Chess Set“ von Riley Queen, Holz: Jenelle van Heerden, beide Poly Haven (CC0)</small>
     <div class="r"><button data-back>Zurück zum Menü</button></div>
@@ -131,6 +140,6 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
-<script type="module" src="main.js?v=7"></script>
+<script type="module" src="main.js?v=8"></script>
 </body>
 </html>

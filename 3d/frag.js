@@ -29,7 +29,8 @@ function cut(T,n,d){
     for(const[a,b,c]of F){const w=(C[b].x-C[a].x)*(C[c].y-C[a].y)-(C[b].y-C[a].y)*(C[c].x-C[a].x);out.push(w>0?[X[a],X[b],X[c],1]:[X[a],X[c],X[b],1]);}}
   return out;
 }
-export function buildFragments(geo,k){
+/* Liefert nach jedem fertigen Brocken kurz die Kontrolle zurück, damit beim Vorbereiten nichts ruckelt */
+export function* brechen(geo,k){
   const P=geo.attributes.position.array,M=geo.attributes.normal.array,U=geo.attributes.uv.array,I=geo.index.array;
   let s=k*7919+I.length;const rnd=()=>((s=(s*16807)%2147483647)/2147483647);
   const V=[];for(let i=0;i<P.length/3;i++){const a=P[i*3],b=P[i*3+1],c=P[i*3+2];V.push([...W(a,b,c),a,b,c,M[i*3],M[i*3+1],M[i*3+2],U[i*2],U[i*2+1]]);}
@@ -45,6 +46,6 @@ export function buildFragments(geo,k){
     const m=T.length*9,p=new Float32Array(m),nn=new Float32Array(m),uv=new Float32Array(T.length*6),q=new Uint8Array(T.length*3),c=new THREE.Vector3();let i=0;
     for(const t of T)for(let j=0;j<3;j++,i++){const v=t[j];p.set([v[3],v[4],v[5]],i*3);nn.set([v[6],v[7],v[8]],i*3);uv.set([v[9],v[10]],i*2);q[i]=t[3];c.x+=v[3];c.y+=v[4];c.z+=v[5];}
     c.divideScalar(i);let rad=0;for(let j=0;j<p.length;j+=3)rad=Math.max(rad,Math.hypot(p[j]-c.x,p[j+1]-c.y,p[j+2]-c.z));if(rad<.05)continue;
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(nn,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('aIn',new THREE.BufferAttribute(q,1));out.push({geo:g,c,rad});}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(nn,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('aIn',new THREE.BufferAttribute(q,1));out.push({geo:g,c,rad});yield;}
   return out;
 }

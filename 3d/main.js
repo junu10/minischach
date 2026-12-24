@@ -18,6 +18,15 @@ try{worker=new Worker(new URL('ai-worker.js',import.meta.url),{type:'module'});
   worker.onerror=()=>{worker=null;for(const f of waitW.values())f(null);waitW.clear();};}catch(e){worker=null;}
 const think=(b,l)=>new Promise(ok=>{if(!worker)return ok(aiMove(b,l));const id=++wid;waitW.set(id,m=>ok(m||aiMove(b,l)));worker.postMessage({id,b,level:l});});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* Steht der König von side auf einem angegriffenen Feld? Dann dieses Feld, sonst null */
+const bedroht=(b,side)=>{const m=gen(b,side==='w'?'b':'w').find(m=>{const q=b[m[2]][m[3]];return q&&q.toUpperCase()==='K';});return m?[m[2],m[3]]:null;};
+/* Tipp: Der Computergegner zieht immer Schwarz – für Weiß wird das Brett dafür umgedreht */
+const drehen=b=>b.map(r=>r.map(p=>p&&(isW(p)?p.toLowerCase():p.toUpperCase())).reverse()).reverse();
+async function tipp(){
+  if(lock||S.win||S.mode==='net'||(S.mode==='ai'&&S.turn!=='w'))return;const g=gid,s=S,w=S.turn==='w';$('tip').disabled=true;
+  const m=await think(w?drehen(S.b):S.b,'hard');$('tip').disabled=false;if(g!==gid||s!==S||lock||!m)return;
+  const z=w?m.map(x=>5-x):m;sel=[z[0],z[1]];moves=[z];sfx('select',{x:z[1]-2.5});marks();$('sub').textContent='Tipp: Tippe auf das markierte Feld';clearTimeout(vt);vt=setTimeout(draw,2600);
+}
 
 /* Aufstellung nur für das Startbild: Springer greift König an */
 const HERO=['......','p.....','.p...p','...k..','..N...','P....P'];
@@ -29,15 +38,16 @@ function draw(){
   else if(S.mode==='ai'){t=S.turn==='w'?'Du bist am Zug':'Computer denkt …';s='Stufe '+{easy:'Leicht',mid:'Mittel',hard:'Schwer'}[level];}
   else if(S.mode==='net'){t=S.turn===me?'Du bist am Zug':'Gegner ist am Zug';s=!netInfo.up?'Verbindung wird wiederhergestellt …':!netInfo.peer?'Warte auf deinen Gegner · Code '+(netInfo.code||''):'Du spielst '+NAME[me];}
   else t=NAME[S.turn]+' ist am Zug';
-  st.textContent=t;st.className=cls;sub.textContent=s;
-  $('undo').disabled=!hist.length||lock||S.mode==='net';
+  const not=!S.win&&!lock&&bedroht(S.b,S.turn),ich=S.mode==='ai'?S.turn==='w':S.mode==='net'?S.turn===me:true;if(not&&ich)t=S.mode==='two'?NAME[S.turn]+': König bedroht!':'Dein König ist bedroht!';
+  st.textContent=t;st.className=cls+(not&&ich?' not':'');sub.textContent=s;
+  $('undo').disabled=!hist.length||lock||S.mode==='net';$('tip').hidden=S.mode==='net';
   $('again').disabled=S.mode==='net'&&!(net&&net.ready());
   $('sfxB').lastElementChild.textContent=audio.on?'Ton an':'Ton aus';$('sfxB').setAttribute('aria-pressed',audio.on);
   $('musB').lastElementChild.textContent=audio.music?'Musik an':'Musik aus';$('musB').setAttribute('aria-pressed',audio.music);
   document.querySelectorAll('[data-lv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lv===level));
   $('pMain').classList.toggle('has',!($('resume').hidden=!(playing||store.get('game')||store.get('net'))));
 }
-const marks=()=>world.mark(sel,moves,S.last,S.b);
+const marks=()=>world.mark(sel,moves,S.last,S.b,S.win||lock?null:bedroht(S.b,S.turn));
 function save(){if(S.mode!=='net')store.set('game',S.win?null:{S,level});}
 const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
 function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0});}
@@ -62,7 +72,7 @@ async function play(m,remote){
   const brain=S.mode==='ai'&&S.turn==='b'&&!S.win?think(S.b,level):null;
   await world.animateMove(m,cap,ch!==p?ch:null);
   if(g!==gid)return;
-  lock=false;marks();world.setTurn(S.win?null:S.turn);
+  lock=false;marks();world.setTurn(S.win?null:S.turn);if(!S.win&&bedroht(S.b,S.turn))sfx('doom',{v:.4,r:1.25});
   if(S.win){end(true);return;}
   if(S.mode==='two')setTimeout(()=>{if(g===gid&&!lock&&!inMenu)side(false);},cap?650:250);
   draw();
@@ -75,13 +85,13 @@ function end(sound){
   if(sound)sfx(w==='draw'?'join':w===mine?'win':'lose');
   $('endT').textContent=w==='draw'?'Unentschieden':NAME[w]+' gewinnt';$('end').className=w;$('end').hidden=inMenu;draw();
 }
-function tap({sq,pc}){
+function tap({sq,pc,sd=1,pd=1}){
   unlock();if(lock||S.win||inMenu)return;
   if(S.mode==='ai'&&S.turn!=='w')return;
   if(S.mode==='net'&&(!net||!net.ready()||S.turn!==me))return;
   const mv=a=>a&&moves.find(m=>m[2]===a[0]&&m[3]===a[1]),own=a=>a&&S.b[a[0]][a[1]]&&(S.turn==='w')===isW(S.b[a[0]][a[1]]);
   // Tippt man eine andere eigene Figur an, wird sie gewählt – kein versehentlicher Zug aufs Feld dahinter
-  const same=pc&&sel&&pc[0]===sel[0]&&pc[1]===sel[1],m=sel&&(mv(pc)||((!own(pc)||same)&&mv(sq)));
+  const same=pc&&sel&&pc[0]===sel[0]&&pc[1]===sel[1],m=sel&&(mv(pc)||((!own(pc)||same||sd<pd)&&mv(sq)));
   if(m){play(m);return;}
   const s=own(pc)?pc:own(sq)?sq:null;
   if(s&&!(sel&&s[0]===sel[0]&&s[1]===sel[1])){sel=s;moves=gen(S.b,S.turn).filter(x=>x[0]===s[0]&&x[1]===s[1]);sfx('select',{r:isW(S.b[s[0]][s[1]])?1.2:.85,x:s[1]-2.5});}
@@ -127,6 +137,7 @@ function init(){
   on('rulesB',()=>show('pRules'));
   on('sfxB',()=>{setSfx(!audio.on);draw();});on('musB',()=>{setMusic(!audio.music);draw();});
   on('menuBtn',()=>show('pMain'));on('view',()=>{const v=world.nextView();side(false);$('sub').textContent='Ansicht: '+['Schräg','Von oben','Flach'][v];clearTimeout(vt);vt=setTimeout(draw,1600);});
+  on('tip',tipp);
   on('undo',()=>{if(lock||!hist.length)return;let s=hist.pop();if(s.mode==='ai'&&s.turn==='b'&&hist.length)s=hist.pop();begin(s,false);});
   const again=()=>{const n=fresh(S.mode);if(S.mode==='net'){if(!net.ready())return;net.send(n);}hist=[];begin(n);};
   on('again',again);on('endB',again);

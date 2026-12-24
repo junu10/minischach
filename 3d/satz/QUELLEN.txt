@@ -4,4 +4,5 @@ Figuren und ihre Oberflaechen: "Chess Set" von Riley Queen, https://polyhaven.co
 Holz: "Oak Veneer 01" von Jenelle van Heerden, https://polyhaven.com/a/oak_veneer_01
 Studiolicht: aus der Sammlung @pmndrs/assets (CC0), Vorlagen von https://polyhaven.com
 
-Umgewandelt mit tools/satz.py: Masse auf Feldgroesse gebracht, Schwarz entfaerbt, Bilder verkleinert.
+Umgewandelt mit tools/satz.py: Koepfe vergroessert, Saeulen gekuerzt, Krone, Auge, Maul und Maehne neu geschnitzt,
+Marmor gesaeubert, Schwarz entfaerbt, Bilder verkleinert.

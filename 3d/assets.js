@@ -1,6 +1,6 @@
 // Lädt Figuren, Oberflächen und Studiolicht (alle Vorlagen CC0, siehe satz/QUELLEN.txt)
 import * as THREE from 'three';
-const url=n=>new URL('./satz/'+n+'?v=7',import.meta.url).href;
+const url=n=>new URL('./satz/'+n+'?v=8',import.meta.url).href;
 const get=async n=>{const r=await fetch(url(n));if(!r.ok)throw Error('Datei fehlt: '+n);return r;};
 const image=n=>new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=()=>no(Error('Bild fehlt: '+n));i.src=url(n);});
 const small=(img,s)=>{if(img.width<=s)return img;const c=document.createElement('canvas');c.width=c.height=s;c.getContext('2d').drawImage(img,0,0,s,s);return c;};
