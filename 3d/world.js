@@ -1,6 +1,6 @@
 // 3D-Welt im CAD-Stil: Zeichenfläche, Brett, Figuren, Kamera, Ablauf der Züge
 import * as THREE from 'three';
-import {linien,linienMat,strich,kanten,gitter,uBild,uMaske,uPx} from './linien.js';
+import {linien,linienMat,strich,kanten,gitter,TRICHTER,trG,uBild,uMaske,uPx} from './linien.js';
 import {buildPieces,flaeche,schattenMat,kantenMat,drahtMat,netzMat,FARBE,HEIGHT,FOOT} from './pieces.js';
 import {Post} from './post.js';
 import {N,isW} from './engine.js';
@@ -46,7 +46,7 @@ export function createWorld(canvas,sfx,A,opt={}){
   /* ---------- Zeichenfläche: das Grün des 2D-Spiels mit Konstruktionsraster ---------- */
   const uBg={value:new THREE.Color('#00463c')};
   const sky=new THREE.Mesh(new THREE.SphereGeometry(120,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uBg},vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform vec3 uBg;varying vec3 vD;void main(){float y=normalize(vD).y;gl_FragColor=vec4(uBg*mix(.62,1.35,smoothstep(0.,.42,y)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-2;scene.add(sky);
+    fragmentShader:'uniform vec3 uBg;varying vec3 vD;void main(){float y=normalize(vD).y;gl_FragColor=vec4(uBg*mix(.62,1.35,smoothstep(0.,.42,y)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-4;scene.add(sky);
   const deskM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.94,metalness:0,envMapIntensity:.7});
   deskM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uBg,uPx});
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=(modelMatrix*vec4(position,1.)).xz;');
@@ -58,21 +58,38 @@ float rd=length(vQ*vec2(1.,.86)),bk=length(max(abs(vQ)-vec2(3.2),0.));vec3 gr=uB
 float ra=max(raster(vQ*5.,.36)*.36,raster(vQ,.5)*.9)*(1.-smoothstep(6.,15.,rd));diffuseColor.rgb=mix(gr,li,ra)*mix(.44,1.,smoothstep(0.,.75,bk));`)
       .replace('#include <aomap_fragment>','reflectedLight.directSpecular=reflectedLight.indirectSpecular=vec3(0.);')
       .replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,uBg*.62,smoothstep(9.,22.,rd));\n#include <opaque_fragment>');};
-  const desk=new THREE.Mesh(new THREE.PlaneGeometry(260,260).rotateX(-Math.PI/2),deskM);desk.position.y=TABLE;desk.receiveShadow=true;scene.add(desk);
+  const desk=new THREE.Mesh(new THREE.PlaneGeometry(260,260).rotateX(-Math.PI/2),deskM);desk.position.y=TABLE;desk.receiveShadow=true;desk.renderOrder=-3;scene.add(desk);
 
   /* ---------- Brett: glatte Körper mit Fasen, Farben wie im 2D-Spiel ---------- */
-  const L_HOLZ='#d9b48c',koerper=(geo,mat,x,y,z,linie=L_HOLZ,ziel=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;m.add(strich(kanten(geo),linie.isMaterial?linie:linienMat({farbe:linie,breite:.9})));ziel.add(m);return m;};
+  const L_HOLZ='#d9b48c',koerper=(geo,mat,x,y,z,linie=L_HOLZ,ziel=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;m.add(strich(kanten(geo),linie.isMaterial?linie:linienMat({farbe:linie,breite:.9})));ziel.add(m);if(ziel===scene)m.renderOrder=m.children[0].renderOrder=-3;return m;};
   /* Quader mit Fase f an allen Kanten, Ursprung in der Mitte */
   const quader=(w,h,d,f)=>{const a=w/2-f,b=d/2-f,s=new THREE.Shape([[-a,-b-f],[a,-b-f],[a+f,-b],[a+f,b],[a,b+f],[-a,b+f],[-a-f,b],[-a-f,-b]].map(([x,y])=>new THREE.Vector2(x,y))),g=new THREE.ExtrudeGeometry(s,{depth:h-2*f,bevelEnabled:true,bevelThickness:f,bevelSize:f,bevelOffset:-f,bevelSegments:1});g.translate(0,0,f-h/2);g.rotateX(-Math.PI/2);return g;};
-  koerper(quader(6.46,.40,6.46,.055),new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.5,metalness:0,envMapIntensity:.8}),0,-.206,0);
-  koerper(quader(5.9,.24,5.9,.03),new THREE.MeshStandardMaterial({color:0x17231f,roughness:.5,envMapIntensity:.8}),0,-.51,0,'#4c6a60');
+  const uTr={value:new THREE.Vector4()},uTs={value:new THREE.Vector2()};
+  // Wo sich der Trichter öffnet, wirft auch das Brett keinen Schatten mehr: Figuren am Hang bleiben im Licht
+  const offen=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});offen.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uTr,uTs});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vW;'+TRICHTER).replace('#include <clipping_planes_fragment>','if(max(abs(vW.x),abs(vW.y))<3.&&trG(vW)*uTr.z>.02)discard;\n#include <clipping_planes_fragment>');};offen.customProgramCacheKey=()=>'offen';
+  koerper(quader(6.46,.40,6.46,.055),new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.5,metalness:0,envMapIntensity:.8}),0,-.206,0).customDepthMaterial=offen;
+  koerper(quader(5.9,.24,5.9,.03),new THREE.MeshStandardMaterial({color:0x17231f,roughness:.5,envMapIntensity:.8}),0,-.51,0,'#4c6a60').customDepthMaterial=offen;
   const cL=new THREE.Color('#f0d9b5'),cD=new THREE.Color('#b58863');
-  const feldM=new THREE.MeshStandardMaterial({roughness:.62,metalness:0,envMapIntensity:.5});
-  feldM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uL:{value:cL},uD:{value:cD},uPx});
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position.xz+3.;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uL,uD;uniform float uPx;varying vec2 vQ;').replace('#include <color_fragment>',`#include <color_fragment>
-vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.rgb=mix(uL,uD,step(.5,mod(zf.x+zf.y,2.)));diffuseColor.rgb=mix(diffuseColor.rgb,uD*.34,1.-smoothstep(.10,.50,min(q.x,q.y)));`);};
-  const felder=new THREE.Mesh(new THREE.PlaneGeometry(6,6).rotateX(-Math.PI/2),feldM);felder.position.y=.0005;felder.receiveShadow=true;scene.add(felder);
+  /* Mit tr=true lässt sich die Spielfläche zu einem Trichter ziehen, das Feldmuster wandert dabei mit in die Tiefe */
+  const feldMat=tr=>{const m=new THREE.MeshStandardMaterial({roughness:.62,metalness:0,envMapIntensity:.5});
+    m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uL:{value:cL},uD:{value:cD},uPx,uTr,uTs});
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;varying float vTf;'+(tr?TRICHTER:'')).replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position.xz+3.;vTf=0.;');
+      if(tr)sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','vec2 tq=position.xz;vec3 tP=trP(tq);vec3 objectNormal=normalize(cross(trP(tq+vec2(0.,.02))-tP,trP(tq+vec2(.02,0.))-tP));')
+        .replace('#include <project_vertex>','vTf=smoothstep(0.,3.,-tP.y);vec4 mvPosition=viewMatrix*vec4(tP+vec3(0.,.0005,0.),1.);gl_Position=projectionMatrix*mvPosition;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uL,uD;uniform float uPx;varying vec2 vQ;varying float vTf;').replace('#include <color_fragment>',`#include <color_fragment>
+vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.rgb=mix(uL,uD,step(.5,mod(zf.x+zf.y,2.)));diffuseColor.rgb=mix(diffuseColor.rgb,uD*.34,1.-smoothstep(.10,.50,min(q.x,q.y)));`)
+        .replace('#include <opaque_fragment>',(tr?'outgoingLight*=mix(1.,.012,pow(clamp(vTf,1e-4,1.),.62));\n':'')+'#include <opaque_fragment>');};
+    m.customProgramCacheKey=()=>'feld'+!!tr;return m;};
+  const felder=new THREE.Mesh(new THREE.PlaneGeometry(6,6).rotateX(-Math.PI/2),feldMat(false));felder.position.y=.0005;felder.receiveShadow=true;scene.add(felder);
+  /* Trichter für den Königsschlag: Erst wird die Tiefe im Umriss der Spielfläche gelöscht (ein Loch im Brett), dann die in die
+     Tiefe gezogene Fläche hineingezeichnet, darüber das Drahtgitter. T: Mitte x, Mitte z, Tiefe, Drall. Die Achse S neigt sich so weit zum Betrachter,
+     dass man auch am vorderen Brettrand noch in den Schlund sieht */
+  const T=uTr.value,S_=uTs.value,trichter=(()=>{const g=new THREE.Group(),li=linienMat({farbe:FARBE.draht.w[0],rand:FARBE.draht.w[1],breite:1.35,misch:true,trichter:{uTr,uTs},vor:.0009}),
+      loch=new THREE.Mesh(new THREE.PlaneGeometry(5.98,5.98).rotateX(-Math.PI/2),new THREE.ShaderMaterial({colorWrite:false,depthFunc:THREE.AlwaysDepth,vertexShader:'void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);p.z=p.w*.99999;gl_Position=p;}',fragmentShader:'void main(){gl_FragColor=vec4(0.);}'})),
+      fl=new THREE.Mesh(new THREE.PlaneGeometry(6,6,120,120).rotateX(-Math.PI/2),feldMat(true)),dr=strich(gitter(3,24,96),li);
+    loch.renderOrder=-2;fl.renderOrder=-1;dr.renderOrder=2;loch.frustumCulled=fl.frustumCulled=false;fl.receiveShadow=true;g.add(loch,fl,dr);g.visible=false;scene.add(g);
+    return{g,netz(a){li.uniforms.uA.value=a;},auf(x,z){T.set(x,z,0,0);g.visible=true;felder.visible=false;},zu(){T.set(0,0,0,0);S_.set(0,0);g.visible=false;felder.visible=true;}};})();
 
   /* ---------- Schachuhr mit Ziffernanzeige ---------- */
   const clock=(()=>{const g=new THREE.Group();rig.add(g);const mk='#6f8f85',grau=new THREE.MeshStandardMaterial({color:0x22302c,roughness:.5,envMapIntensity:1}),taste=[new THREE.MeshStandardMaterial({color:FARBE.w.koerper,roughness:.4}),new THREE.MeshStandardMaterial({color:0x10181a,roughness:.4})];
@@ -98,13 +115,17 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   const _e=new THREE.Euler(0,0,0,'ZXY'),_q=new THREE.Quaternion(),_t=new THREE.Quaternion(),_o=new THREE.Vector3(),_s=new THREE.Vector3(),v3=new THREE.Vector3(),ax=new THREE.Vector3(),_m=new THREE.Matrix4();
   function oblique(){const d=camera.getWorldDirection(_s),h=Math.hypot(d.x,d.z)||1e-6,el=Math.asin(clamp(-d.y,.02,1));ob.x=d.x/h;ob.z=d.z/h;ob.tilt=Math.max(0,el-BLICK);ob.cot=Math.cos(el)/Math.sin(el);ob.a=Math.atan2(ob.x,ob.z);ob.flach=ob.tilt>0?lerp(1,Math.sin(BLICK)/Math.sin(el),.8):1;ob.off=-.21*clamp((el-.75)/.3,0,1);ob.yaw=cam.az*(1-mb*mb*(3-2*mb));ax.set(ob.z,0,-ob.x);}
   function pose(p,x,y,z){const a=ob.tilt*p.k,lift=FOOT[p.type]*Math.sin(a)*p.s*.94,f=ob.off*p.k*p.s-lift*ob.cot;_e.set(p.rx,p.ry+ob.yaw*p.k,p.rz,'ZXY');
-    p.m.matrix.compose(_o.set(x+ob.x*f,y+lift,z+ob.z*f),_q.setFromAxisAngle(ax,a).multiply(_t.setFromEuler(_e)),_s.setScalar(Math.max(.0001,p.s)));p.m.matrixWorldNeedsUpdate=true;p.b.position.x=x+ob.x*ob.off*p.k*p.s;p.b.position.z=z+ob.z*ob.off*p.k*p.s;}
+    _q.setFromAxisAngle(ax,a).multiply(_t.setFromEuler(_e));if(p.kipp)_q.premultiply(p.kipp);p.m.matrix.compose(_o.set(x+ob.x*f,y+lift,z+ob.z*f),_q,_s.setScalar(Math.max(.0001,p.s)));p.m.matrixWorldNeedsUpdate=true;p.b.position.x=x+ob.x*ob.off*p.k*p.s;p.b.position.z=z+ob.z*ob.off*p.k*p.s;}
+  /* Figur am Rand des Trichters: sinkt mit der Fläche ab und neigt sich zur Mitte */
+  function achse(){const a=clamp(T.x*ob.x+T.y*ob.z+3-.32,.12,1.25);S_.set(ob.x,ob.z).multiplyScalar(ob.cot-a/3);}
+  function senke(p){const g=(x,z)=>-T.z*trG(x,z,T.x,T.y),e=.03,a=(g(p.x+e,p.z)-g(p.x-e,p.z))/(2*e),b=(g(p.x,p.z+e)-g(p.x,p.z-e))/(2*e),k=Math.hypot(a,b),w=Math.atan(k);
+    _s.set(-b,0,a).divideScalar(k||1);(p.kipp||(p.kipp=new THREE.Quaternion())).setFromAxisAngle(_s,Math.min(.5,w*.6+.03*T.z));p.b.quaternion.setFromAxisAngle(_s,w).multiply(_t.setFromAxisAngle(_o.set(0,1,0),ob.a));return g(p.x,p.z);}
   function makePiece(ch){const ice=isW(ch),type=ch.toUpperCase(),m=new THREE.Mesh(set.voll[type],flaeche(ice)),k=new THREE.Mesh(set.kante[type],KM[+ice]);m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=k.matrixAutoUpdate=false;m.add(k);
     const b=new THREE.Mesh(blobG,blobM[type]);b.renderOrder=1;scene.add(b);scene.add(m);return{m,l:k,b,ch,ice,type,x:0,y:0,z:0,s:1,r:0,c:0,float:0,lift:0,rx:0,ry:type==='N'?Math.PI-.3:0,rz:0,k:1,grund:0,schnitt:null};}
   /* Aufgeschnittener Zustand: unter der Schnitthöhe fester Körper, darüber Drahtgeflecht. tw: Verdrehung, bx/bz: Biegung des Drahts */
   function schneide(p,voll,draht,tw=0,bx=0,bz=0){
     if(voll===null){if(!p.schnitt)return;const c=p.schnitt;p.schnitt=null;p.m.material=c.m0;p.m.customDepthMaterial=undefined;p.l.material=KM[+p.ice];p.m.remove(p.d);p.d.material.dispose();c.m.dispose();c.t.dispose();c.k.dispose();p.d=null;p.m.castShadow=true;p.grund=0;return;}
-    if(!p.schnitt){const m=flaeche(p.ice,true),u=m.userData.u,t=schattenMat(u),k=kantenMat(p.ice),c={m,t,k,u,m0:p.m.material};p.schnitt=c;p.m.material=m;p.m.customDepthMaterial=t;p.l.material=k;p.d=new THREE.Mesh(set.draht[p.type],drahtMat(p.ice?'w':'b'));p.d.matrixAutoUpdate=false;p.m.add(p.d);}
+    if(!p.schnitt){const m=flaeche(p.ice,true),u=m.userData.u,t=schattenMat(u),k=kantenMat(p.ice),c={m,t,k,u,m0:p.m.material};p.schnitt=c;p.m.material=m;p.m.customDepthMaterial=t;p.l.material=k;p.d=new THREE.Mesh(set.draht[p.type],drahtMat(p.opfer?'s':p.ice?'w':'b'));p.d.matrixAutoUpdate=false;p.m.add(p.d);}
     const c=p.schnitt,h=HEIGHT[p.type],y=voll>=1?9:voll<=0?-9:voll*h,d=p.d.material.uniforms;c.voll=voll;c.draht=draht;c.form=tw+bx*7+bz*13;c.u.uEb.value.set(-9,y);c.k.uniforms.uE.value.set(-9,y);d.uE.value.set(voll*h,draht*h+.001);d.uForm.value.x=tw;d.uBieg.value.set(bx,bz);p.m.castShadow=voll>.02;p.grund=1-Math.max(voll,.25*draht);
   }
   const neu=p=>p.akt=(p.akt||0)+1; // jede neue Drahtbewegung löst die vorige derselben Figur ab
@@ -117,9 +138,9 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   function setBoard(S,intro,sanft){
     const alt={};if(sanft)for(const p of pieces)alt[p.r+','+p.c]=p.ch;tweens.length=0;slow.t=0;slow.v=1;fin=false;dimT=0;raeumen();mark(null);pieces.forEach(kill);trophies.forEach(kill);pieces=[];trophies=[];bild=0;rest=null;bew=[];
     for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(S.b[r][c]){const p=makePiece(S.b[r][c]);put(p,r,c);if(S.dreh&&S.dreh[r+','+c]!==undefined)p.ry=S.dreh[r+','+c];pieces.push(p);if(calm)continue;
-      if(intro){const d=.12+(c+Math.abs(r-2.5)*1.2)*.07;schneide(p,0,0);wait(d).then(()=>{if(c%2===0)sfx('klick',{v:.4,x:p.x,r:.8+c*.05});return aufbauen(p,.72,{ab:0,tw:2.6});});}
-      else if(sanft&&alt[r+','+c]!==p.ch){schneide(p,0,1,1.8);aufbauen(p,.5,{tw:1.8});}}
-    for(const ch of[...S.capW,...S.capB])addTrophy(ch);if(sanft&&!calm)sfx('draht',{v:.7});wake();
+      if(intro){const d=.12+(c+Math.abs(r-2.5)*1.2)*.07;schneide(p,0,0);wait(d).then(()=>{if(c%2===0)sfx('klick',{v:.4,x:p.x,r:.8+c*.05});return aufbauen(p,.72,{ab:0,tw:.9});});}
+      else if(sanft&&alt[r+','+c]!==p.ch){schneide(p,0,1);aufbauen(p,.5);}}
+    for(const ch of[...S.capW,...S.capB])addTrophy(ch);if(sanft)sfx('zug');wake();
   }
   /* Drahtgeflecht füllt sich von unten mit Material. ab: so hoch steht der Draht schon, tw: Verdrehung, die sich dabei löst, bg: Nachschwingen in Fahrtrichtung */
   async function aufbauen(p,d,{ab=1,tw=0,bg=null}={}){const id=neu(p);await tween(d,t=>{if(p.akt!==id)return;const q=Math.exp(-5*t)*Math.cos(t*d*24),w=Math.exp(-4*t)*Math.sin(t*d*30),v=ab<1?E.io(clamp((t-.36)/.64,0,1)):E.io(clamp((t-.12)/.88,0,1));schneide(p,v,lerp(ab,1,E.out(Math.min(1,t/.55))),tw*(ab<1?1-E.out(t):q),bg?bg.x*w:0,bg?bg.z*w:0);});if(p.akt===id)schneide(p,null);}
@@ -177,8 +198,8 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     return{ebene:E1,achse:A1,weg:W1,alle:[E1,A1,W1]};}
   const hi=hilfen();
   function zerlegen(v,weite){
-    neu(v);schneide(v,null);oblique();pose(v,v.x,v.y,v.z);const M=v.m.matrix.clone(),h=HEIGHT[v.type],G=set.teile[v.type],gap=weite/(G.length-1),a=teileM(M),D={v,M,h,a,b:a,bogen:0,dreh:0,liste:null,top:h};
-    const setze=p=>{const e=E.io(p.weg);if(D.ziel&&p.weg>0)D.b=teileM(D.ziel.m.matrix);_o.lerpVectors(D.a.p,D.b.p,e);_o.y+=Math.sin(Math.PI*e)*D.bogen;_q.slerpQuaternions(D.a.q,D.b.q,e);_s.lerpVectors(D.a.s,D.b.s,e);p.m.matrix.compose(_o,_q,_s).multiply(_m.makeTranslation(0,p.off,0));if(D.dreh)p.m.matrix.multiply(_m.makeRotationY(D.dreh));p.m.matrixWorldNeedsUpdate=true;};
+    neu(v);schneide(v,null);oblique();pose(v,v.x,v.y,v.z);const M=v.m.matrix.clone(),h=HEIGHT[v.type],G=set.teile[v.type],gap=weite/(G.length-1),a=teileM(M),D={v,M,h,a,b:a,bogen:0,liste:null,top:h};
+    const setze=p=>{const e=E.io(p.weg);if(D.ziel&&p.weg>0)D.b=teileM(D.ziel.m.matrix);_o.lerpVectors(D.a.p,D.b.p,e);_o.y+=Math.sin(Math.PI*e)*D.bogen;_q.slerpQuaternions(D.a.q,D.b.q,e);_s.lerpVectors(D.a.s,D.b.s,e);p.m.matrix.compose(_o,_q,_s).multiply(_m.makeTranslation(0,p.off,0));p.m.matrixWorldNeedsUpdate=true;};
     D.liste=G.map((g,i)=>{const mat=flaeche(v.ice,true),u=mat.userData.u,k=kantenMat(v.ice),dm=drahtMat('s'),ds=schattenMat(u),m=new THREE.Mesh(g.g,mat),kl=strich(g.k,k),dl=strich(set.draht[v.type],dm);
       u.uHu.value=i%2?1:-1;m.customDepthMaterial=ds;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;for(const o of[m,kl,dl])o.matrixAutoUpdate=false;m.add(kl,dl);dl.visible=false;scene.add(m);
       const p={m,box:g.g.boundingBox,off:0,weg:0,voll:1,tw:0,lage(){return[...m.matrix.elements,this.voll,u.uLa.value,this.tw];},drehe(t){p.tw=t;dm.uniforms.uForm.value.x=t;},
@@ -186,59 +207,85 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
       setze(p);teile.push(p);return p;});
     weg(v);pieces=pieces.filter(q=>q!==v);kill(v);
     /* t von 0 bis 1: Die Schnittebene fährt von oben nach unten, über jedem Schnitt hebt sich alles um einen Spalt */
-    D.schnitt=t=>{const y=lerp(h+.10,-.42,t),an=clamp(t*9,0,1)*clamp((y+.10)*9,0,1);let o=.10*E.out(clamp((.05-y)/.40,0,1));D.liste.forEach((p,i)=>{if(i&&!p.los&&y<G[i].y0){p.los=true;sfx('klack',{v:.62,r:1.18-.07*(G.length-i),x:v.x});}if(i)o+=gap*E.back(clamp((G[i].y0-y)/.40,0,1));p.off=o;p.laser(y>-.05?y:99);setze(p);});hi.ebene.set(M,y,an);D.top=h+o;hi.achse.set(M,-.06,D.top+.24*clamp(t*5,0,1),clamp(t*6,0,1));};
-    D.setze=()=>D.liste.forEach(setze);D.setzeEins=setze;D.frei=()=>{for(const p of D.liste)p.frei();for(const p of D.liste){const i=teile.indexOf(p);if(i>=0)teile.splice(i,1);}};return D;
+    D.schnitt=t=>{const y=lerp(h+.10,-.42,t),an=clamp(t*9,0,1)*clamp((y+.10)*9,0,1);let o=.10*E.out(clamp((.05-y)/.40,0,1));D.liste.forEach((p,i)=>{if(i&&!p.los&&y<G[i].y0){p.los=true;sfx('klack',{v:.42,r:1.18-.07*(G.length-i),x:v.x});}if(i)o+=gap*E.back(clamp((G[i].y0-y)/.40,0,1));p.off=o;p.laser(y>-.05?y:99);setze(p);});hi.ebene.set(M,y,an);D.top=h+o;hi.achse.set(M,-.06,D.top+.24*clamp(t*5,0,1),clamp(t*6,0,1));};
+    D.setze=setze;D.frei=()=>{for(const p of D.liste)p.frei();for(const p of D.liste){const i=teile.indexOf(p);if(i>=0)teile.splice(i,1);}};return D;
   }
-  function raeumen(){for(const p of teile.splice(0))p.frei();for(const g of draehte.slice())g.frei();wogen.length=0;zeigt=null;for(const q of hi.alle){q.m.visible=false;q.a=0;}finale=null;}
+  function raeumen(){for(const p of teile.splice(0))p.frei();for(const g of draehte.slice())g.frei();wogen.length=0;zeigt=null;for(const q of hi.alle){q.m.visible=false;q.a=0;}trichter.zu();if(sogAus){sogAus(.2);sogAus=null;}}
   /* Teile fliegen als verdrehtes Drahtgeflecht auf die Ablage und werden dort wieder zusammengesetzt */
   async function ablegen(D,ziel){
     oblique();pose(ziel,ziel.x,ziel.y,ziel.z);D.ziel=ziel;D.bogen=1.0;const off=D.liste.map(p=>p.off),x=ziel.x;tween(.22,t=>hi.achse.set(D.M,-.06,D.top+.24,1-t));
-    await Promise.all(D.liste.map(async(p,i)=>{await wait(i*.032);await tween(.13,t=>p.fest(1-t));await tween(.48,t=>{p.weg=t;p.off=off[i]*(1-E.io(t));p.drehe(Math.sin(t*Math.PI)*(i%2?3.4:-3.4));D.setzeEins(p);});sfx('klick',{v:.5,r:.82+i*.08,x});}));
-    schneide(ziel,0,1);ziel.m.visible=ziel.b.visible=true;D.frei();await aufbauen(ziel,.42,{tw:1.5});
+    await Promise.all(D.liste.map(async(p,i)=>{await wait(i*.032);await tween(.13,t=>p.fest(1-t));await tween(.48,t=>{p.weg=t;p.off=off[i]*(1-E.io(t));p.drehe(Math.sin(t*Math.PI)*(i%2?1:-1));D.setze(p);});sfx('klick',{v:.3,r:.82+i*.08,x});}));
+    schneide(ziel,0,1);ziel.m.visible=ziel.b.visible=true;D.frei();await aufbauen(ziel,.42);
   }
 
   /* ---------- Zug-Ablauf: Was sich bewegt, ist Draht. Was steht, ist fest. ---------- */
-  const TON={P:1.13,N:1.02,R:.94,Q:.90,K:.85};
   async function animateMove(m,cap,promo){
     const p=at(m[0],m[1]),v=at(m[2],m[3]);if(!p)return;mark(null,[],m);
     const x0=p.x,z0=p.z,x1=X(m[3]),z1=Z(m[2]),d=Math.hypot(x1-x0,z1-z0),big=!!v&&v.type==='K';p.r=p.c=-1;const go=t=>{p.x=lerp(x0,x1,t);p.z=lerp(z0,z1,t);};
-    if(v)await schlagen(p,v,cap,x0,z0,x1,z1,d,go,big);else await ziehen(p,x0,z0,x1,z1,d,go);
-    put(p,m[2],m[3]);if(promo)await umbauen(p,promo);if(big)await ende(!p.ice);
+    if(big)await koenig(p,v,x0,z0,x1,z1,d,go,m);else if(v)await schlagen(p,v,cap,x0,z0,x1,z1,d,go);else await ziehen(p,x0,z0,x1,z1,d,go);
+    put(p,m[2],m[3]);if(promo)await umbauen(p,promo);if(big)await ende(p.ice);
   }
-  function setzen(p,x,z,v,ton='zug'){p.x=x;p.z=z;p.y=0;sfx(ton,{v,x,r:TON[p.type]*(ton==='zug'?1:1.03)});}
+  const HAUCH=.05; // so wenig neigt sich der Draht in Fahrtrichtung: Die Figur behält ihre Form
   async function ziehen(p,x0,z0,x1,z1,d,go){
-    const N=p.type==='N',h=N?.20:.15+.03*d,fahrt=N?.42:.19+.05*d,hoch=N?.85:0,K=N?5:Math.min(5,1+Math.round(d*1.4));
-    if(calm){sfx('draht',{x:x0,v:.6});await tween(.12,t=>{p.y=h*E.out(t);});await tween(fahrt,t=>go(E.io(t)));await tween(.09,t=>{p.y=h*(1-E.in(t));});setzen(p,x1,z1,.9);return;}
-    // Figur löst sich in Draht auf, saust mit Nachbildern zum Ziel, biegt und verdreht sich dabei und füllt sich dort wieder
-    sfx('draht',{x:x0,r:TON[p.type]});abbauen(p,.15);await tween(.15,t=>{p.y=h*E.out(t);});const id=neu(p),b=richtung(p,x1-x0,z1-z0,N?.30:.24);schneide(p,0,1);nachbild(p,.9,.6,true);let n=0;
-    await tween(fahrt,t=>{go(N?E.weich(t):E.io(t));p.y=h+4*t*(1-t)*hoch;const f=-Math.sin(t*TAU);if(p.akt===id)schneide(p,0,1,1.5*t*t,b.x*f,b.z*f);if(t>(n+1)/(K+1)&&n<K){n++;nachbild(p,.72,.42);}});
-    await tween(.07,t=>{p.y=h*(1-E.in(t));});setzen(p,x1,z1,.95);welle(x1,z1,{von:.25,weit:1.05,hoch:.09,breit:.20,d:.46,a:.8,dick:1.2,hebt:false});aufbauen(p,.40,{tw:1.5,bg:b});
+    const N=p.type==='N',h=N?.20:.15+.03*d,fahrt=N?.42:.19+.05*d,hoch=N?.85:0,K=N?3:Math.min(3,1+Math.round(d*.7)),da=()=>{p.x=x1;p.z=z1;p.y=0;sfx('zug');};
+    if(calm){await tween(.12,t=>{p.y=h*E.out(t);});await tween(fahrt,t=>go(E.io(t)));await tween(.09,t=>{p.y=h*(1-E.in(t));});da();return;}
+    // Figur löst sich in Draht auf, gleitet mit Nachbildern zum Ziel und füllt sich dort wieder
+    abbauen(p,.15);await tween(.15,t=>{p.y=h*E.out(t);});const id=neu(p),b=richtung(p,x1-x0,z1-z0,HAUCH);schneide(p,0,1);nachbild(p,.7,.5,true);let n=0;
+    await tween(fahrt,t=>{go(N?E.weich(t):E.io(t));p.y=h+4*t*(1-t)*hoch;const f=-Math.sin(t*TAU);if(p.akt===id)schneide(p,0,1,0,b.x*f,b.z*f);if(t>(n+1)/(K+1)&&n<K){n++;nachbild(p,.5,.38);}});
+    await tween(.07,t=>{p.y=h*(1-E.in(t));});da();welle(x1,z1,{von:.25,weit:1.05,hoch:.09,breit:.20,d:.46,a:.8,dick:1.2,hebt:false});aufbauen(p,.40,{bg:b});
   }
-  let dim=0,dimT=0,fin=false,finT=0,finA=0,finale=null;
-  async function schlagen(p,v,cap,x0,z0,x1,z1,d,go,big){
-    const springer=p.type==='N',h=springer?.62:.30,halt=clamp(1-.92/d,.04,1),D=zerlegen(v,big?1.6:.32+.46*HEIGHT[v.type]);
-    // Angreifer wird zu Draht und fährt bis vor das Feld, gleichzeitig läuft die Schnittebene durch die gegnerische Figur
-    sfx('draht',{x:x0,r:TON[p.type],v:.8});const b=calm?null:richtung(p,x1-x0,z1-z0,.24);
-    const fahrt=(async()=>{tween(.12,t=>hi.weg.set(x0,z0,x1,z1,t));if(!calm)abbauen(p,.14).then(ok=>ok&&nachbild(p,.8,.6,true));
-      if(springer)await tween(.36,t=>{const e=E.weich(t);go(halt*e);p.y=h*e+Math.sin(Math.PI*t)*.5;});else{await tween(.14,t=>{p.y=h*E.out(t);});await tween(.14+.045*d,t=>go(halt*E.io(t)));}if(!calm)schwingen(p,1.2,.9,.12);})();
-    if(big){if(opt.leise)opt.leise(true);dimT=.13;sfx('doom');await Promise.all([fahrt,tween(1.05,t=>D.schnitt(t))]);sfx('king',{x:v.x});[0,.20,.42].forEach((w,i)=>wait(w).then(()=>welle(v.x,v.z,{hoch:.62-.17*i,breit:.62,weit:7,d:1.5,dick:1.6})));if(!calm){slow.t=.4;slow.k=.4;}await wait(.35);}
-    else{sfx('schnitt',{x:v.x,r:v.ice?1.06:.94});if(opt.buzz)opt.buzz([14,50,14,50,14]);await Promise.all([fahrt,tween(calm?.2:.42,t=>D.schnitt(t))]);await wait(calm?.05:.18);}
-    if(big){D.b=teileM(_m.compose(_o.set(-ob.x*.9,1.3,-ob.z*.9),D.a.q,_s.setScalar(1.5)));D.bogen=.7;const A0=D.M.clone();tween(.95,t=>{for(const q of D.liste)q.weg=t;D.setze();const e=teileM(D.liste[0].m.matrix);hi.achse.set(A0.compose(e.p,e.q,e.s),-.12,D.top+.24,1);});finale=D;}
-    else ablegen(D,addTrophy(cap,false));
-    const xa=p.x,za=p.z;await wait(.05);await tween(.19,t=>{const q=E.io(t);p.x=lerp(xa,x1,q);p.z=lerp(za,z1,q);p.y=springer?h*(1-t*t)+Math.sin(Math.PI*t)*.12:h*(1-E.in(t));hi.weg.set(x0,z0,x1,z1,1-t);});hi.weg.set(x0,z0,x1,z1,0);setzen(p,x1,z1,big?.7:.95,'stoss');
-    if(!calm)aufbauen(p,.44,{tw:1.2,bg:b});if(!big)welle(x1,z1);dimT=0;
+  let dim=0,dimT=0,fin=false,finT=0,finA=0,sogAus=null;
+  /* Angreifer wird zu Draht und fährt bis vor das Feld */
+  async function anfahrt(p,x0,z0,x1,z1,d,go,h,halt){
+    const N=p.type==='N';tween(.12,t=>hi.weg.set(x0,z0,x1,z1,t));if(!calm)abbauen(p,.14).then(ok=>ok&&nachbild(p,.8,.6,true));
+    if(N)await tween(.36,t=>{const e=E.weich(t);go(halt*e);p.y=h*e+Math.sin(Math.PI*t)*.5;});else{await tween(.14,t=>{p.y=h*E.out(t);});await tween(.14+.045*d,t=>go(halt*E.io(t)));}if(!calm)schwingen(p,1.2,0,.03);
   }
-  /* Partie vorbei: Die Figuren des Verlierers werden der Reihe nach zu Drahtgeflecht und federn nach, über die Sieger läuft ein Netz */
-  async function ende(loser){
-    await wait(.35);fin=true;finT=0;finA=cam.azT;const o=finale?finale.v:{x:0,z:0},nah=(a,b)=>Math.hypot(a.x-o.x,a.z-o.z)-Math.hypot(b.x-o.x,b.z-o.z),L=pieces.filter(p=>p.ice===loser).sort(nah);
-    for(const v of L){await wait(.08);sfx('klick',{x:v.x,v:.5,r:.7+Math.random()*.2});abbauen(v,.5,calm?0:1.6).then(ok=>{if(ok&&!calm)schwingen(v,2.6,2.2,.34);});}
-    if(!calm)pieces.filter(p=>p.ice!==loser).sort(nah).forEach((p,i)=>wait(.25+i*.09).then(()=>{netz(p,true);return wait(.62);}).then(()=>netz(p,false)));
-    await wait(.6);
+  async function schlagen(p,v,cap,x0,z0,x1,z1,d,go){
+    const N=p.type==='N',h=N?.62:.30,D=zerlegen(v,.32+.46*HEIGHT[v.type]),b=calm?null:richtung(p,x1-x0,z1-z0,HAUCH);
+    // Während der Angreifer anfährt, läuft die Schnittebene durch die gegnerische Figur
+    sfx('schnitt',{x:v.x,v:.62,r:v.ice?1.06:.94});if(opt.buzz)opt.buzz([14,50,14,50,14]);await Promise.all([anfahrt(p,x0,z0,x1,z1,d,go,h,clamp(1-.92/d,.04,1)),tween(calm?.2:.42,t=>D.schnitt(t))]);await wait(calm?.05:.18);
+    ablegen(D,addTrophy(cap,false));
+    const xa=p.x,za=p.z;await wait(.05);await tween(.19,t=>{const q=E.io(t);p.x=lerp(xa,x1,q);p.z=lerp(za,z1,q);p.y=N?h*(1-t*t)+Math.sin(Math.PI*t)*.12:h*(1-E.in(t));hi.weg.set(x0,z0,x1,z1,1-t);});hi.weg.set(x0,z0,x1,z1,0);p.x=x1;p.z=z1;p.y=0;sfx('schlag');
+    if(!calm)aufbauen(p,.44,{bg:b});welle(x1,z1);
+  }
+
+  /* ---------- Königsschlag: Das Brett wird zum Drahtgitter, gibt unter dem König nach und zieht ihn und seine Figuren in die Tiefe ---------- */
+  const TIEFE=3,nah=(x,z)=>(a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z),fort=p=>{weg(p);pieces=pieces.filter(q=>q!==p);kill(p);};
+  /* Figur rutscht als Drahtgeflecht in den Trichter, dreht sich dabei nach innen ein, wird kleiner und verschwindet im Dunkeln */
+  async function sturz(p,d){
+    const dx=p.x-T.x,dz=p.z-T.y,r=Math.hypot(dx,dz),a=Math.atan2(dz,dx),y=p.ry;abbauen(p,.28);let f=null;
+    await tween(d,t=>{const e=t*t*(1.6-.6*t),q=r*(1-e),w=a+3.4*Math.pow(e,6);p.x=clamp(T.x+q*Math.cos(w),-2.8,2.8);p.z=clamp(T.y+q*Math.sin(w),-2.8,2.8);p.ry=y+4.5*e*e;const u=clamp(trG(p.x,p.z,T.x,T.y)*T.z/TIEFE,0,1);p.s=lerp(1,.16,Math.pow(u,1.3));
+      if(p.d){const m=p.d.material.uniforms;if(!f)f=[m.uC.value.clone(),m.uR.value.clone()];const k=1-.94*u*u;m.uC.value.copy(f[0]).multiplyScalar(k);m.uR.value.copy(f[1]).multiplyScalar(k);}});
+    fort(p);
+  }
+  /* So hoch kann eine Figur der Höhe h schweben, ohne oben aus dem Bild zu ragen – gerechnet für die Kamera am Ende ihrer Bewegung */
+  function platz(x,z,h,y){const c=camera.clone(),el=Math.min(cam.elT,.95),q=Math.max(0,el-BLICK);place(c,cam.az,el,cam.fit*cam.zoomT*1.12);c.setViewOffset(W,H,0,cam.offY,W,H);c.updateMatrixWorld();for(;y>1.05;y-=.05){v3.set(x+ob.x*h*Math.sin(q),y+h*Math.cos(q),z+ob.z*h*Math.sin(q)).project(c);if(v3.y<.95)break;}return y;}
+  async function koenig(p,v,x0,z0,x1,z1,d,go,zug){
+    const b=calm?null:richtung(p,x1-x0,z1-z0,HAUCH),L=pieces.filter(q=>q.ice===v.ice&&q!==v).sort(nah(x1,z1));if(opt.leise)opt.leise(true);
+    if(calm){sfx('king');await Promise.all([anfahrt(p,x0,z0,x1,z1,d,go,.4,clamp(1-.92/d,.04,1)),abbauen(v,.4)]);fort(v);const xa=p.x,za=p.z;await tween(.2,t=>{p.x=lerp(xa,x1,t);p.z=lerp(za,z1,t);p.y=.4*(1-t);hi.weg.set(x0,z0,x1,z1,1-t);});hi.weg.set(x0,z0,x1,z1,0);for(const q of L)abbauen(q,.4);return;}
+    // Der Angreifer steigt als Drahtmodell auf und schwebt über den König
+    sogAus=sfx('sog')||null;const HO=platz(x1,z1,HEIGHT[p.type],2.25);let zu=false;dimT=.08;p.frei=v.opfer=true;for(const q of L)q.opfer=true;const schweben=()=>tween(1.1,t=>{if(!zu)p.y=HO+.05*(1-Math.cos(t*TAU));}).then(()=>{if(!zu)schweben();});abbauen(p,.16).then(ok=>ok&&nachbild(p,.9,.6,true));
+    const flug=tween(.62,t=>{go(E.io(t));p.y=HO*E.io(Math.min(1,t*1.25));}).then(()=>{schweben();schwingen(p,2.4,0,.03);});await wait(.30);
+    // Das Drahtgitter erscheint, das Feld unter dem König gibt nach
+    fin=true;finT=0;finA=cam.azT;trichter.auf(x1,z1);mark(null);tween(.40,t=>trichter.netz(E.io(t)));const y=v.ry;
+    await tween(.60,t=>{T.z=.70*E.io(t);T.w=.4*t*t;v.ry=y+.5*t*t*t;v.x=x1+Math.sin(t*46)*.018*t;});v.x=x1;
+    // Der König stürzt, seine Figuren rutschen hinterher
+    const alle=[tween(.85,t=>{T.z=lerp(.70,TIEFE,E.io(t));T.w=lerp(.4,2.4,E.io(t));}),sturz(v,1),flug];
+    L.forEach((q,i)=>alle.push(wait(.34+i*.085).then(()=>sturz(q,.66+.07*Math.hypot(q.x-x1,q.z-z1))).then(()=>sfx('klick',{v:.5,r:.86-i*.035,x:x1}))));
+    await Promise.all(alle);
+    // Das Brett schnappt zu, der Angreifer schlägt auf dem leeren Feld ein
+    const BU=.30;zu=true;if(sogAus){sogAus(.30);sogAus=null;}tween(.26,t=>{T.z=lerp(TIEFE,-BU,E.in(t));T.w=2.4*(1-t);});const ya=p.y;await tween(.20,t=>{p.y=lerp(ya,HO+.35,E.out(t));});await tween(.15,t=>{p.y=lerp(HO+.35,BU,t*t);});
+    p.y=0;p.frei=false;sfx('king',{x:x1});if(opt.buzz)opt.buzz([40,40,90]);dimT=0;aufbauen(p,.44,{bg:b});[0,.17,.36].forEach((w,i)=>wait(w).then(()=>welle(x1,z1,{hoch:.50-.14*i,breit:.60,weit:7,d:1.4,dick:1.6})));
+    await tween(.85,t=>{const w=t*13;T.z=-BU*Math.exp(-5.5*t)*(Math.cos(w)-1.25*Math.sin(w))*(1-t*t);trichter.netz(1-E.io(t));});trichter.zu();mark(null,[],zug);
+  }
+  /* Partie vorbei: Über die Sieger läuft der Reihe nach ein Drahtnetz */
+  async function ende(sieger){
+    if(!fin){fin=true;finT=0;finA=cam.azT;}if(!calm)pieces.filter(p=>p.ice===sieger).sort(nah(0,0)).forEach((p,i)=>wait(.05+i*.09).then(()=>{netz(p,true);return wait(.62);}).then(()=>netz(p,false)));await wait(.5);
   }
   /* Bauer am Ziel: Das Drahtgeflecht des Bauern verdreht sich, wächst zur Dame und füllt sich mit Material */
   async function umbauen(p,ch){
-    wait(.27).then(()=>sfx('promote',{x:p.x}));const id=neu(p);await tween(.32,t=>{if(p.akt===id)schneide(p,1-E.io(t),1,4.2*E.in(t));});const q=makePiece(ch),a=HEIGHT[p.type]/HEIGHT[q.type];put(q,p.r,p.c);weg(p);pieces=pieces.filter(x=>x!==p);kill(p);pieces.push(q);
-    const iq=neu(q);await tween(.66,t=>{if(q.akt===iq)schneide(q,E.io(clamp((t-.40)/.60,0,1)),lerp(a,1,E.io(Math.min(1,t/.5))),4.2*(1-E.out(t)));});if(q.akt===iq)schneide(q,null);welle(q.x,q.z,{weit:1.8,hoch:.12,breit:.28,d:.6,hebt:false});
+    wait(.27).then(()=>sfx('promote',{x:p.x}));const id=neu(p);await tween(.32,t=>{if(p.akt===id)schneide(p,1-E.io(t),1,1.8*E.in(t));});const q=makePiece(ch),a=HEIGHT[p.type]/HEIGHT[q.type];put(q,p.r,p.c);weg(p);pieces=pieces.filter(x=>x!==p);kill(p);pieces.push(q);
+    const iq=neu(q);await tween(.66,t=>{if(q.akt===iq)schneide(q,E.io(clamp((t-.40)/.60,0,1)),lerp(a,1,E.io(Math.min(1,t/.5))),1.8*(1-E.out(t)));});if(q.akt===iq)schneide(q,null);welle(q.x,q.z,{weit:1.8,hoch:.12,breit:.28,d:.6,hebt:false});
   }
   /* Tipp: Ein Drahtbild der Figur macht den vorgeschlagenen Zug vor */
   async function zeigen(m){const p=at(m[0],m[1]);if(!p)return;const h=HEIGHT[p.type],mat=drahtMat('t',{misch:true}),g=drahtbild(set.draht[p.type],mat,set.voll[p.type].boundingBox,p.m.matrix),u=mat.uniforms,q={type:p.type,k:1,s:1,rx:0,ry:p.ry,rz:0,m:g.m,b:{position:new THREE.Vector3()}},x0=X(m[1]),z0=Z(m[0]),x1=X(m[3]),z1=Z(m[2]),hoch=p.type==='N'?.8:.12,da=()=>draehte.includes(g);zeigt=g;
@@ -248,11 +295,11 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   let schauN=0;
   function schau(){const k=schauN++%3,weite=k===1?p=>Math.hypot(p.x,p.z)/3.6:k===0?p=>(p.x+3)/6:p=>(3-p.z)/6;
     if(k===1)welle(0,0,{hoch:.34,breit:.5,weit:5.4,d:1.7,a:1});else welle(k===0?-60:0,k===0?0:60,{von:56.4,weit:7.2,hoch:.34,breit:.5,d:1.8,a:1});
-    for(const p of pieces.slice()){const w=Math.max(0,weite(p));wait(.12+w*.85).then(()=>abbauen(p,.40,1.6)).then(ok=>ok&&schwingen(p,.62,1.5,.22)).then(()=>{if(pieces.includes(p)&&p.schnitt&&p.schnitt.voll===0)return aufbauen(p,.62);});}
+    for(const p of pieces.slice()){const w=Math.max(0,weite(p));wait(.12+w*.85).then(()=>abbauen(p,.40)).then(ok=>ok&&schwingen(p,.62,.25,.05)).then(()=>{if(pieces.includes(p)&&p.schnitt&&p.schnitt.voll===0)return aufbauen(p,.62);});}
   }
 
   /* ---------- Kamera ---------- */
-  const cam={az:0,azT:0,el:1,elT:1,zoom:1,zoomT:1,fit:14,home:1,side:0,offY:0,fov:24,uhr:true};
+  const cam={az:0,azT:0,el:1,elT:1,zoom:1,zoomT:1,fz:0,fit:14,home:1,side:0,offY:0,fov:24,uhr:true};
   let W=1,H=1,menu=true,pads={t:90,b:90},level=0,mb=1; // mb: 1 = Startbild, 0 = Spiel
   const VIEWS=[[1.2,1.08],[1.48,1.48],[.86,.72]];let view=0;try{view=clamp(+localStorage.getItem('ms3d-view')||0,0,2);}catch(e){}
   const HERO={t:[0,.1,.1],d:40,el:.72,fov:20,az:-.22,x:0,y:0};
@@ -277,11 +324,11 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   }
   const vo={x:0,y:0};let pv=[0,0,0,0,0,0,0],still=0,mt=0;
   function updateCam(dt){
-    if(fin&&!calm&&finT<14){finT+=dt;cam.azT=finA+Math.sin(finT*.6)*.26*Math.exp(-finT*.16);}const f=1-Math.exp(-dt*5),g=1-Math.exp(-dt*3.2);
+    if(fin&&!calm&&finT<14){finT+=dt;cam.azT=finA+Math.sin(finT*.6)*.18*Math.exp(-finT*.16);}const f=1-Math.exp(-dt*(fin?2.2:5)),g=1-Math.exp(-dt*3.2);cam.fz+=((fin&&!calm?1:0)-cam.fz)*f;if(!fin&&cam.fz<4e-4)cam.fz=0;
     cam.az+=(cam.azT-cam.az)*g;cam.el+=(cam.elT+(fin&&!calm?Math.min(0,.95-cam.elT):0)-cam.el)*f;cam.zoom+=(cam.zoomT-cam.zoom)*f;if(!fin){if(Math.abs(cam.azT-cam.az)<6e-4)cam.az=cam.azT;if(Math.abs(cam.elT-cam.el)<6e-4)cam.el=cam.elT;if(Math.abs(cam.zoomT-cam.zoom)<6e-4)cam.zoom=cam.zoomT;} // unsichtbaren Rest der Bewegung abschneiden, damit das Bild früher ganz scharf wird
     const rt=cam.side+Math.round((rigA-cam.side)/TAU)*TAU;rigA+=(rt-rigA)*g;if(Math.abs(rt-rigA)<6e-4)rigA=rt;rig.rotation.y=rigA;scene.environmentRotation.y=rigA;
     mb=clamp(mb+(menu?dt/1.1:-dt/(calm?.01:1.25)),0,1);if(menu)mt+=dt;const e=mb*mb*(3-2*mb),L=(a,b)=>lerp(a,b,e),ein=calm||mt>2.6?0:Math.exp(-mt*2.4); // Startbild: kurze Bewegung, dann ruhig und scharf
-    const ga=e>0?Math.atan2(Math.sin(cam.az),Math.cos(cam.az)):cam.az,hd=HERO.d*(1+ein*.05),d=Math.exp(L(Math.log(cam.fit*cam.zoom*(fin?1.18:1)),Math.log(hd)));
+    const ga=e>0?Math.atan2(Math.sin(cam.az),Math.cos(cam.az)):cam.az,hd=HERO.d*(1+ein*.05),d=Math.exp(L(Math.log(cam.fit*cam.zoom*(1+.12*cam.fz)),Math.log(hd)));
     camera.fov=L(cam.fov,HERO.fov);place(camera,L(ga,HERO.az+ein*.12),Math.max(.1,L(cam.el,HERO.el)),d,L(0,HERO.t[0]),L(0,HERO.t[1]),L(0,HERO.t[2]));
     vo.x=HERO.x*e;vo.y=L(cam.offY,HERO.y);camera.setViewOffset(W,H,vo.x,vo.y,W,H);
     clock.g.visible=e<.96&&cam.uhr;const pt=H>W;clock.g.position.set(pt?0:pads.links?-5.2:5.7,TABLE,(pt?cam.uz:pads.links?2.1:0)-e*24);
@@ -370,10 +417,9 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     dt=Math.min(dt,.05);if(slow.t>0){slow.t-=dt;slow.v+=(slow.k-slow.v)*(1-Math.exp(-dt*40));}else slow.v+=(1-slow.v)*(1-Math.exp(-dt*9));
     const g=dt*slow.v;uTime.value+=g;tickClock(dt);
     for(const t of tweens.slice()){if(!tweens.includes(t))continue;t.t+=g;const q=Math.min(1,t.t/t.d);t.f(q);if(q>=1){tweens.splice(tweens.indexOf(t),1);t.res();}}
-    updateCam(dt);oblique();let lifting=0;
-    for(const p of pieces){const l=p.lift+(p.float-p.lift)*(1-Math.exp(-dt*11));lifting=Math.max(lifting,Math.abs(l-p.lift));p.lift=l;p.m.material.userData.u.uSel.value=l;const w=p.hub=wogen.length&&p.r>=0?hub(p.x,p.z):0,f=l*.20+w;p.b.position.y=.006;pose(p,p.x,p.y+f,p.z);const h=Math.max(0,p.y+f),bs=p.s*Math.max(.001,(1-h*.5)*(1-p.grund));p.b.rotation.y=ob.a;p.b.scale.set(bs,bs,bs*ob.flach);}
+    updateCam(dt);oblique();if(trichter.g.visible)achse();let lifting=0;
+    for(const p of pieces){const l=p.lift+(p.float-p.lift)*(1-Math.exp(-dt*11));lifting=Math.max(lifting,Math.abs(l-p.lift));p.lift=l;p.m.material.userData.u.uSel.value=l;const an=trichter.g.visible&&!p.frei,u=an?senke(p):0,w=p.hub=u+(wogen.length&&p.r>=0?hub(p.x,p.z):0),f=l*.20+w;if(!an&&p.kipp){p.kipp=null;p.b.rotation.set(0,ob.a,0);}p.b.position.y=.006+u;pose(p,p.x-S_.x*u,p.y+f,p.z-S_.y*u);const h=Math.max(0,p.y+f-u),bs=p.s*Math.max(.001,(1-h*.5)*(1-p.grund));if(!an)p.b.rotation.y=ob.a;p.b.scale.set(bs,bs,bs*ob.flach);}
     for(const p of trophies){p.b.position.y=TABLE+.008;pose(p,p.x,p.y,p.z);p.b.rotation.y=ob.a;const bs=p.s*Math.max(.001,1-p.grund);p.b.scale.set(bs,bs,bs*ob.flach);}
-    if(finale&&fin&&!calm&&finT<14){finale.dreh+=dt*.9*Math.min(1,(14-finT)*.5);finale.setze();}
     dim+=(dimT-dim)*(1-Math.exp(-dt*(dimT>dim?5:4)));
     if((menu&&(mb<1||(mt<2.6&&!calm)))||(!menu&&mb>0)||tweens.length||(fin&&!calm&&finT<14)||lifting>.0004||still>2e-5||Math.abs(dim-dimT)>.002)need=3;
   }
@@ -395,12 +441,12 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   if(opt.level!==undefined)level=opt.level;
   addEventListener('resize',resize);resize();cam.el=cam.elT=cam.home;clock.anzeige();
   /* Alle Darstellungen einmal unsichtbar hinter dem Ladebild zeichnen: So ruckelt es beim ersten Schlagen nicht */
-  {const q=['P','p'].map(c=>{const p=makePiece(c);put(p,2,2);schneide(p,.5,1);return p;});_t.identity();const M=new THREE.Matrix4();hi.ebene.set(M,.3,1);hi.achse.set(M,0,1,1);hi.weg.set(0,0,0,1,1);const g1=drahtbild(set.draht.P,drahtMat('w',{misch:true}),null),g2=drahtbild(GN,linienMat({farbe:'#000',misch:true,welle:true}),null);marks.slice(0,4).forEach((m,i)=>{m.material=MM[['move','hit','sel','last'][i]];m.visible=true;});
+  {const q=['P','p'].map(c=>{const p=makePiece(c);put(p,2,2);schneide(p,.5,1);return p;});_t.identity();const M=new THREE.Matrix4();hi.ebene.set(M,.3,1);hi.achse.set(M,0,1,1);hi.weg.set(0,0,0,1,1);const g1=drahtbild(set.draht.P,drahtMat('w',{misch:true}),null),g2=drahtbild(GN,linienMat({farbe:'#000',misch:true,welle:true}),null);marks.slice(0,4).forEach((m,i)=>{m.material=MM[['move','hit','sel','last'][i]];m.visible=true;});trichter.auf(0,0);
     updateCam(0);oblique();render();q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g1.m,g2.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
   if(!opt.manual&&!calm)setInterval(()=>{if(menu&&mb===1&&!tweens.length&&!document.hidden&&schauN<14)schau();},6500);
 
   return{zeigen,schau,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){ausschnitt(rest,false,1);restN++;post.zeige(werte());}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,fin,slow:slow.v,rest:!!rest,restN}),
     setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){pads=p;fitCam();},setMenu(on){menu=on;if(on)mt=0;fin=false;if(!on)resetView();fitCam();},
-    screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
+    screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,trichter:trichter.g.visible,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
 }
