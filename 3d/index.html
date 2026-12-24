@@ -25,7 +25,7 @@ button.on{background:var(--ink);color:#1a120d;border-color:var(--ink)}
 [hidden]{display:none!important}
 h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1;text-wrap:balance}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=2","./pieces.js":"./pieces.js?v=2","./fx.js":"./fx.js?v=2","./sound.js":"./sound.js?v=2"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=3","./pieces.js":"./pieces.js?v=3","./fx.js":"./fx.js?v=3","./sound.js":"./sound.js?v=3"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -96,7 +96,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
       <li>Es gibt kein Schachmatt: <b>Wer den König schlägt, gewinnt.</b></li>
       <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
       <li>Weiß beginnt. Die Uhr zeigt nur eure Bedenkzeit an, sie läuft nicht ab.</li>
-      <li><b>Kamera:</b> mit einem Finger drehen, mit zwei Fingern zoomen.</li>
+      <li><b>Kamera:</b> mit einem Finger drehen, mit zwei Fingern zoomen. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
     </ul>
     <div class="r"><button data-back>Zurück zum Menü</button></div>
   </section>
@@ -115,6 +115,6 @@ input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 style="font-size:40px">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Arena wird geladen …</p></div>
-<script type="module" src="main.js?v=2"></script>
+<script type="module" src="main.js?v=3"></script>
 </body>
 </html>

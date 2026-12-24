@@ -3,6 +3,7 @@ import {createWorld} from './world.js';
 import {fresh,gen,next,legal,isW,aiMove} from './engine.js';
 import {audio,sfx,unlock,setSfx,setMusic,setFlip} from './sound.js';
 import {createNet,cleanCode} from './net.js';
+let vt=0;
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),dbg=q.has('debug');
 const store={get(k){try{return JSON.parse(localStorage.getItem('ms3d-'+k));}catch(e){return null;}},set(k,v){try{v===null?localStorage.removeItem('ms3d-'+k):localStorage.setItem('ms3d-'+k,JSON.stringify(v));}catch(e){}}};
 
@@ -122,7 +123,7 @@ if(world){
   on('resume',()=>{if(playing){show(null);marks();return;}const n=store.get('net'),g=store.get('game');if(g&&g.S){level=g.level||level;hist=[];begin(g.S,false);}else if(n)join(n.code,n.host);});
   on('rulesB',()=>show('pRules'));
   on('sfxB',()=>{setSfx(!audio.on);draw();});on('musB',()=>{setMusic(!audio.music);draw();});
-  on('menuBtn',()=>show('pMain'));on('view',()=>{world.resetView();side(false);});
+  on('menuBtn',()=>show('pMain'));on('view',()=>{const v=world.nextView();side(false);$('sub').textContent='Ansicht: '+['Schräg','Von oben','Flach'][v];clearTimeout(vt);vt=setTimeout(draw,1600);});
   on('undo',()=>{if(lock||!hist.length)return;let s=hist.pop();if(s.mode==='ai'&&s.turn==='b'&&hist.length)s=hist.pop();begin(s,false);});
   const again=()=>{const n=fresh(S.mode);if(S.mode==='net'){if(!net.ready())return;net.send(n);}hist=[];begin(n);};
   on('again',again);on('endB',again);
@@ -132,5 +133,5 @@ if(world){
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),700);
   const h=cleanCode(location.hash.slice(1));
   if(h.length===5){history.replaceState(null,'',location.pathname+location.search);const n=store.get('net');join(h,!!(n&&n.code===h&&n.host));}
-  if(dbg)window.dbg={world,play,tap,get S(){return S;},set S(v){S=v;},begin,get lock(){return lock;}};
+  if(dbg)window.dbg={world,play,tap,get sel(){return sel;},clear(){sel=null;moves=[];marks();},get S(){return S;},set S(v){S=v;},begin,get lock(){return lock;}};
 }
