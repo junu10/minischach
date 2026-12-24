@@ -1,7 +1,7 @@
-// Effekte: Marmorbruch mit Physik, Staub, Goldfunken, Wellen im Licht
+// Effekte: Marmorbruch mit Physik, Staub, Funken, Wellen im Licht
 import * as THREE from 'three';
 const R=(a=1,b)=>b===undefined?(Math.random()*2-1)*a:a+Math.random()*(b-a);
-export const GOLD=new THREE.Color(2.2,1.15,.32), DUSTW=new THREE.Color(.62,.57,.50), DUSTB=new THREE.Color(.17,.16,.165);
+export const GLOW=new THREE.Color(1.6,1.52,1.38), DUSTW=new THREE.Color(.62,.57,.50), DUSTB=new THREE.Color(.17,.16,.165);
 const EDGE=3.45,TABLE=-.62;
 
 export class FX{
@@ -13,7 +13,7 @@ export class FX{
       const n=260,g=new THREE.DodecahedronGeometry(.9,0);
       const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),j=1+.35*Math.sin(x*5+y*7+z*3);p.setXYZ(i,x*j*1.15,y*j*.7,z*j*.9);}
       g.deleteAttribute('uv');g.computeVertexNormals();
-      g.setAttribute('aGold',new THREE.BufferAttribute(new Float32Array(p.count),1));
+      g.setAttribute('aAcc',new THREE.BufferAttribute(new Float32Array(p.count),1));
       const m=new THREE.InstancedMesh(g,mats[k],n);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;
       const z=new THREE.Matrix4().makeScale(0,0,0);for(let i=0;i<n;i++)m.setMatrixAt(i,z);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m);
@@ -49,12 +49,12 @@ export class FX{
     this.C[j]=col.r*k;this.C[j+1]=col.g*k;this.C[j+2]=col.b*k;this.S[i]=size;this.A[i]=smoke;this.Al[i]=smoke;this.alive=true;
   }
   smoke(x,y,z,white,n,speed=1.5,size=.55){n=Math.round(n*this.density);const c=white?DUSTW:DUSTB;for(let i=0;i<n;i++){const a=Math.random()*6.283,s=speed*Math.random();this.part(x+R(.2),y+R(.25),z+R(.2),Math.cos(a)*s,R(.1,.9),Math.sin(a)*s,c,R(.5,1)*size,R(.6,1.5),.15,R(.8,1.2),R(.24,.46));}}
-  spark(x,y,z,n,speed=3){n=Math.round(n*this.density);for(let i=0;i<n;i++){const a=Math.random()*6.283,s=Math.pow(Math.random(),.6)*speed,e=R(.1,1);this.part(x+R(.2),y+R(.3),z+R(.2),Math.cos(a)*s*(1-e*.5),e*s,Math.sin(a)*s*(1-e*.5),GOLD,R(.025,.075),R(.5,1.5),-3.4,R(.5,1.1));}}
+  spark(x,y,z,n,speed=3){n=Math.round(n*this.density);for(let i=0;i<n;i++){const a=Math.random()*6.283,s=Math.pow(Math.random(),.6)*speed,e=R(.1,1);this.part(x+R(.2),y+R(.3),z+R(.2),Math.cos(a)*s*(1-e*.5),e*s,Math.sin(a)*s*(1-e*.5),GLOW,R(.025,.075),R(.5,1.5),-3.4,R(.5,1.1));}}
   dust(x,z,white,n,speed){n=Math.round(n*this.density);for(let i=0;i<n;i++){const a=i/n*6.283+R(.2),s=speed*R(.6,1.1);this.part(x+Math.cos(a)*.32,.06,z+Math.sin(a)*.32,Math.cos(a)*s,R(.05,.3),Math.sin(a)*s,DUSTW,R(.16,.32),R(.35,.8),.1,.9,.17);}}
-  trail(x,y,z,gold){if(Math.random()>this.density)return;this.part(x+R(.2),y+R(0,.9),z+R(.2),R(.15),R(-.1,.25),R(.15),GOLD,R(.03,.08),R(.35,.9),-.4,gold?1:.4);}
-  pillar(x,z,n=90){n=Math.round(n*this.density);for(let i=0;i<n;i++){const a=Math.random()*6.283,r=R(.25,.55);this.part(x+Math.cos(a)*r,R(0,.5),z+Math.sin(a)*r,-Math.sin(a)*1.6,R(1.2,4),Math.cos(a)*1.6,GOLD,R(.03,.09),R(.7,1.5),0,.9);}}
-  ring(x,z,size=1.6,dur=.6,y=.05,k=1){const r=this.rings.reduce((a,b)=>(a.m.visible?a.t/a.d:9)>(b.m.visible?b.t/b.d:9)?a:b);r.t=0;r.d=dur;r.m.position.set(x,y,z);r.m.scale.setScalar(size);r.u.uC.value.copy(GOLD).multiplyScalar(.42*k);r.u.uT.value=0;r.m.visible=true;}
-  flash(x,y,z,power=40,dur=.5){const f=this.lights.reduce((a,b)=>a.t/a.d>b.t/b.d?a:b);f.t=0;f.d=dur;f.p=power*.2;f.l.position.set(x,y,z);f.l.color.set(0xffc678);}
+  trail(x,y,z,hell){if(Math.random()>this.density)return;this.part(x+R(.2),y+R(0,.9),z+R(.2),R(.15),R(-.1,.25),R(.15),GLOW,R(.03,.08),R(.35,.9),-.4,hell?1:.4);}
+  pillar(x,z,n=90){n=Math.round(n*this.density);for(let i=0;i<n;i++){const a=Math.random()*6.283,r=R(.25,.55);this.part(x+Math.cos(a)*r,R(0,.5),z+Math.sin(a)*r,-Math.sin(a)*1.6,R(1.2,4),Math.cos(a)*1.6,GLOW,R(.03,.09),R(.7,1.5),0,.9);}}
+  ring(x,z,size=1.6,dur=.6,y=.05,k=1){const r=this.rings.reduce((a,b)=>(a.m.visible?a.t/a.d:9)>(b.m.visible?b.t/b.d:9)?a:b);r.t=0;r.d=dur;r.m.position.set(x,y,z);r.m.scale.setScalar(size);r.u.uC.value.copy(GLOW).multiplyScalar(.42*k);r.u.uT.value=0;r.m.visible=true;}
+  flash(x,y,z,power=40,dur=.5){const f=this.lights.reduce((a,b)=>a.t/a.d>b.t/b.d?a:b);f.t=0;f.d=dur;f.p=power*.2;f.l.position.set(x,y,z);f.l.color.set(0xffeeda);}
   /* Figur in Splitter zerlegen: Startpunkte liegen auf der echten Oberfläche */
   shatter(mesh,white,n,force,dir){
     const S=this.sh[white?'w':'b'],p=mesh.geometry.attributes.position,v=this._v;n=Math.round(n*(.5+.5*this.density));

@@ -1,7 +1,7 @@
 // Zerbersten: Figur in große, dickwandige Bruchstücke ihrer echten Form zerlegen
 import * as THREE from 'three';
 export function buildFragments(geo,k){
-  const P=geo.attributes.position.array,Nn=geo.attributes.normal.array,G=geo.attributes.aGold.array,tri=P.length/9;
+  const P=geo.attributes.position.array,Nn=geo.attributes.normal.array,G=geo.attributes.aAcc.array,tri=P.length/9;
   const rnd=(()=>{let s=k*7919+tri;return()=>((s=(s*16807)%2147483647)/2147483647);})();
   const cen=new Float32Array(tri*3);
   for(let t=0;t<tri;t++)for(let a=0;a<3;a++)cen[t*3+a]=(P[t*9+a]+P[t*9+3+a]+P[t*9+6+a])/3;
@@ -24,7 +24,7 @@ export function buildFragments(geo,k){
       let m=[v[1]*u[2]-v[2]*u[1],v[2]*u[0]-v[0]*u[2],v[0]*u[1]-v[1]*u[0]];const l=Math.hypot(...m)||1;m=m.map(x=>x/l);
       for(const q of[a,f,b,b,f,d]){p.push(...q);n.push(...m);g.push(0);}}
     c.divideScalar(L.length*3);
-    const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(p,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));o.setAttribute('aGold',new THREE.Float32BufferAttribute(g,1));
+    const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(p,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));o.setAttribute('aAcc',new THREE.Float32BufferAttribute(g,1));
     let rad=0;for(let i=0;i<p.length;i+=9)rad=Math.max(rad,Math.hypot(p[i]-c.x,p[i+1]-c.y,p[i+2]-c.z));
     out.push({geo:o,c,rad});}
   return out;
