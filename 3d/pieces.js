@@ -42,23 +42,24 @@ export function buildPieces(A){
 
 /* ---------- Material: polierter Marmor ---------- */
 export function pieceMaterials(A,noise){
-  const glob={uArm:{value:A.rauh},uNoise:{value:noise},uKlar:{value:1}};
+  const glob={uArm:{value:A.rauh},uNoise:{value:noise},uKlar:{value:1},uMaske:{value:1}};
   const make=white=>{
-    const m=new THREE.MeshStandardMaterial({map:white?A.weiss:A.schwarz,normalMap:A.relief,normalScale:new THREE.Vector2(1.25,-1.25),roughness:1,metalness:0,envMapIntensity:white?1:1.7});
+    const m=new THREE.MeshStandardMaterial({map:white?A.weiss:A.schwarz,normalMap:A.relief,normalScale:new THREE.Vector2(1.25,-1.25),roughness:1,metalness:0,envMapIntensity:white?1:2.0});
     const u={uSel:{value:0},uBurn:{value:0}};m.userData.u=u;
     m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,glob,u);
       sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aIn,aDk;varying float vIn,vDk;varying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvIn=aIn;vDk=aDk;vP=position;');
-      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uArm,uNoise;uniform float uSel,uBurn,uKlar;varying float vIn,vDk;varying vec3 vP;')
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uArm,uNoise;uniform float uSel,uBurn,uKlar,uMaske;varying float vIn,vDk;varying vec3 vP;')
         .replace('#include <color_fragment>',`#include <color_fragment>
 vec2 arm=texture2D(uArm,vMapUv).rg;arm.r*=1.-vDk;float inn=step(.5,vIn);vec4 k1=texture2D(uNoise,vP.xy*1.9+vP.z*.8),k2=texture2D(uNoise,vP.zy*2.3+vP.x*.9);float korn=k1.r*.5+k2.g*.5;
-diffuseColor.rgb=mix(diffuseColor.rgb,${white?'vec3(.80,.79,.765)*(.78+.40*korn)':'vec3(.050,.052,.056)*(.35+1.5*korn)'},inn);arm.r=mix(arm.r,1.,inn);${white?'diffuseColor.rgb*=.84;':''}`)
-        .replace('#include <roughnessmap_fragment>',`float roughnessFactor=mix(clamp(arm.g*${white?'.58+.06':'.78+.04'},.10,1.),.88,inn);`)
+diffuseColor.rgb=mix(diffuseColor.rgb,${white?'vec3(.80,.79,.765)*(.78+.40*korn)':'vec3(.050,.052,.056)*(.35+1.5*korn)'},inn);arm.r=mix(arm.r,1.,inn);${white?'diffuseColor.rgb*=.84;':'diffuseColor.rgb=diffuseColor.rgb*1.35+vec3(.021,.0222,.0242)*(1.-inn);'}`)
+        .replace('#include <roughnessmap_fragment>',`float roughnessFactor=mix(clamp(arm.g*${white?'.58+.06':'.55+.05'},.10,1.),.88,inn);`)
         .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nfloat ritz=mix(smoothstep(.30,.97,mapN.z),1.,inn);diffuseColor.rgb*=mix('+(white?'.42':'.55')+',1.,ritz);normal=normalize(mix(normal,normalize(nonPerturbedNormal+(vec3(k1.r,k2.r,k1.g+k2.g-.5)-.5)*vec3(1.5,1.5,1.3)),inn));')
         .replace('#include <lights_physical_pars_fragment>',THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
           white?'float wl=clamp((dot(geometryNormal,directLight.direction)+.22)/1.22,0.,1.);reflectedLight.directDiffuse+=mix(vec3(wl*wl),vec3(wl),vec3(1.,.93,.84))*directLight.color*BRDF_Lambert(material.diffuseColor);':'reflectedLight.directDiffuse+=irradiance*BRDF_Lambert(material.diffuseColor);')) // Licht dringt etwas in weißen Marmor ein
+        .replace('#include <opaque_fragment>','gl_FragColor=vec4(outgoingLight,mix(1.,'+(white?'.85':'.2')+',uMaske));') // Kennung für die Konturen
         .replace('#include <aomap_fragment>',`float nv=clamp(dot(geometryNormal,geometryViewDir),0.,1.),fr=pow(1.-nv,3.);
 float aoK=arm.r*arm.r;reflectedLight.indirectDiffuse*=aoK;reflectedLight.directDiffuse*=mix(1.,aoK,.45);reflectedLight.indirectSpecular*=computeSpecularOcclusion(nv,arm.r,material.roughness);
-${white?'reflectedLight.indirectDiffuse*=1.-fr*.55*uKlar;reflectedLight.directDiffuse*=1.-fr*.55*uKlar;':'totalEmissiveRadiance+=vec3(.12,.128,.132)*fr*uKlar;'}
+${white?'reflectedLight.indirectDiffuse*=1.-fr*.55*uKlar;reflectedLight.directDiffuse*=1.-fr*.55*uKlar;':'totalEmissiveRadiance+=vec3(.20,.212,.225)*pow(1.-nv,2.4)*arm.r;'}
 totalEmissiveRadiance+=vec3(.92,.92,.14)*uSel*fr*.55+vec3(1.,.95,.82)*uBurn*(.03+fr*.45);`);
     };
     m.customProgramCacheKey=()=>'marmor'+white;return m;};

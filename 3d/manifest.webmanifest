@@ -1,2 +1,2 @@
-{"name":"Schach 3D","short_name":"Schach 3D","description":"Mini-Schach auf 6×6 Feldern: Schlag den König und gewinne.","lang":"de","start_url":"./","scope":"./","display":"standalone","background_color":"#00463c","theme_color":"#00463c",
+{"name":"Mini-Schach","short_name":"Mini-Schach","description":"Schach auf 6×6 Feldern: Schlag den König und gewinne.","lang":"de","start_url":"./","scope":"./","display":"standalone","background_color":"#00463c","theme_color":"#00463c",
 "icons":[{"src":"symbol/192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"symbol/512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}

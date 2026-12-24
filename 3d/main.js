@@ -18,18 +18,14 @@ try{worker=new Worker(new URL('ai-worker.js',import.meta.url),{type:'module'});
   worker.onerror=()=>{worker=null;for(const f of waitW.values())f(null);waitW.clear();};}catch(e){worker=null;}
 const think=(b,l)=>new Promise(ok=>{if(!worker)return ok(aiMove(b,l));const id=++wid;waitW.set(id,m=>ok(m||aiMove(b,l)));worker.postMessage({id,b,level:l});});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-/* Steht der König von side auf einem angegriffenen Feld? Dann dieses Feld, sonst null */
-const bedroht=(b,side)=>{const m=gen(b,side==='w'?'b':'w').find(m=>{const q=b[m[2]][m[3]];return q&&q.toUpperCase()==='K';});return m?[m[2],m[3]]:null;};
-/* Tipp: Der Computergegner zieht immer Schwarz – für Weiß wird das Brett dafür umgedreht */
+/* Tipp gegen den Computer: Der Rechner zieht immer Schwarz, für Weiß wird das Brett dafür umgedreht */
 const drehen=b=>b.map(r=>r.map(p=>p&&(isW(p)?p.toLowerCase():p.toUpperCase())).reverse()).reverse();
 async function tipp(){
-  if(lock||S.win||S.mode==='net'||(S.mode==='ai'&&S.turn!=='w'))return;const g=gid,s=S,w=S.turn==='w';$('tip').disabled=true;
-  const m=await think(w?drehen(S.b):S.b,'hard');$('tip').disabled=false;if(g!==gid||s!==S||lock||!m)return;
-  const z=w?m.map(x=>5-x):m;sel=[z[0],z[1]];moves=[z];sfx('select',{x:z[1]-2.5});marks();$('sub').textContent='Tipp: Tippe auf das markierte Feld';clearTimeout(vt);vt=setTimeout(draw,2600);
+  if(lock||S.win||S.mode!=='ai'||S.turn!=='w')return;const g=gid,s=S;$('tip').disabled=true;
+  const m=await think(drehen(S.b),'hard');$('tip').disabled=false;if(g!==gid||s!==S||lock||!m)return;
+  const z=m.map(x=>5-x);sel=[z[0],z[1]];moves=[z];sfx('select',{x:z[1]-2.5});marks();$('sub').textContent='Tipp: Tippe auf das markierte Feld';clearTimeout(vt);vt=setTimeout(draw,2600);
 }
 
-/* Aufstellung nur für das Startbild: Springer greift König an */
-const HERO=['......','p.....','.p...p','...k..','..N...','P....P'];
 /* ---------- Anzeige ---------- */
 const NAME={w:'Weiß',b:'Schwarz'};
 function draw(){
@@ -38,19 +34,18 @@ function draw(){
   else if(S.mode==='ai'){t=S.turn==='w'?'Du bist am Zug':'Computer denkt …';s='Stufe '+{easy:'Leicht',mid:'Mittel',hard:'Schwer'}[level];}
   else if(S.mode==='net'){t=S.turn===me?'Du bist am Zug':'Gegner ist am Zug';s=!netInfo.up?'Verbindung wird wiederhergestellt …':!netInfo.peer?'Warte auf deinen Gegner · Code '+(netInfo.code||''):'Du spielst '+NAME[me];}
   else t=NAME[S.turn]+' ist am Zug';
-  const not=!S.win&&!lock&&bedroht(S.b,S.turn),ich=S.mode==='ai'?S.turn==='w':S.mode==='net'?S.turn===me:true;if(not&&ich)t=S.mode==='two'?NAME[S.turn]+': König bedroht!':'Dein König ist bedroht!';
-  st.textContent=t;st.className=cls+(not&&ich?' not':'');sub.textContent=s;
-  $('undo').disabled=!hist.length||lock||S.mode==='net';$('tip').hidden=S.mode==='net';
+  st.textContent=t;st.className=cls;sub.textContent=s;
+  $('undo').disabled=!hist.length||lock||S.mode==='net';$('tip').hidden=S.mode!=='ai';
   $('again').disabled=S.mode==='net'&&!(net&&net.ready());
   $('sfxB').lastElementChild.textContent=audio.on?'Ton an':'Ton aus';$('sfxB').setAttribute('aria-pressed',audio.on);
   $('musB').lastElementChild.textContent=audio.music?'Musik an':'Musik aus';$('musB').setAttribute('aria-pressed',audio.music);
   document.querySelectorAll('[data-lv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lv===level));
   $('pMain').classList.toggle('has',!($('resume').hidden=!(playing||store.get('game')||store.get('net'))));
 }
-const marks=()=>world.mark(sel,moves,S.last,S.b,S.win||lock?null:bedroht(S.b,S.turn));
+const marks=()=>world.mark(sel,moves,S.last,S.b);
 function save(){if(S.mode!=='net')store.set('game',S.win?null:{S,level});}
 const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
-function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0});}
+function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
 function side(snap){const b=S.mode==='net'?me==='b':S.mode==='two'?S.turn==='b':false;world.setSide(b,snap);setFlip(b);}
 
 /* ---------- Ablauf ---------- */
@@ -62,7 +57,7 @@ function begin(state,intro=true){
 function show(p){ // p: null = Brett, sonst Menüseite
   inMenu=!!p;$('hud').hidden=!!p;$('menu').hidden=!p;for(const i of['pMain','pNet','pRules'])$(i).hidden=i!==p;
   if(p)$('end').hidden=true;else if(S.win&&playing)$('end').hidden=false;
-  draw();pads();world.setMenu(!!p,playing);if(!p)side(true);
+  draw();pads();world.setMenu(!!p);if(!p)side(true);
 }
 async function play(m,remote){
   const g=gid,p=S.b[m[0]][m[1]],cap=S.b[m[2]][m[3]],n=next(S,m),ch=n.b[m[2]][m[3]];
@@ -72,7 +67,7 @@ async function play(m,remote){
   const brain=S.mode==='ai'&&S.turn==='b'&&!S.win?think(S.b,level):null;
   await world.animateMove(m,cap,ch!==p?ch:null);
   if(g!==gid)return;
-  lock=false;marks();world.setTurn(S.win?null:S.turn);if(!S.win&&bedroht(S.b,S.turn))sfx('doom',{v:.4,r:1.25});
+  lock=false;marks();world.setTurn(S.win?null:S.turn);
   if(S.win){end(true);return;}
   if(S.mode==='two')setTimeout(()=>{if(g===gid&&!lock&&!inMenu)side(false);},cap?650:250);
   draw();
@@ -103,7 +98,7 @@ function tap({sq,pc,sd=1,pd=1}){
 function getNet(){
   return net||(net=createNet({
     onStatus(i){netInfo=i;if(i.started){$('nText').textContent=i.peer?'Dein Gegner ist da.':'Schick den Link an deinen Gegner. Du kannst ruhig zu WhatsApp wechseln.';}else if(i.text)$('nText').textContent=i.text;
-      $('code').textContent=i.code||'';$('inv').hidden=!(i.host&&i.started);if(i.code){const l=link(i.code);$('wa').href='https://wa.me/?text='+encodeURIComponent('Spiel Schach 3D mit mir! Einfach öffnen: '+l);}
+      $('code').textContent=i.code||'';$('inv').hidden=!(i.host&&i.started);if(i.code){const l=link(i.code);$('wa').href='https://wa.me/?text='+encodeURIComponent('Spiel Mini-Schach mit mir! Einfach öffnen: '+l);}
       if(S.mode==='net')draw();},
     onPeer(){sfx('join');if(inMenu&&!$('pNet').hidden&&S.mode==='net')show(null);},
     onState(n,first){n={...n,mode:'net'};
@@ -144,7 +139,7 @@ function init(){
   addEventListener('resize',pads);if(document.fonts)document.fonts.ready.then(pads);
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});
   const bg=()=>{const c=getComputedStyle(document.body).backgroundColor;world.setBg(c);const t=document.querySelector('meta[name=theme-color]');if(t)t.content=c;};bg();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',bg);
-  world.setBoard({b:HERO.map(r=>r.split('').map(c=>c==='.'?null:c)),capW:[],capB:[],dreh:{'4,2':-.15}},false);show('pMain');
+  world.setBoard(S,false);show('pMain');
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),700);
   const h=cleanCode(location.hash.slice(1));
   if(h.length===5){history.replaceState(null,'',location.pathname+location.search);const n=store.get('net');join(h,!!(n&&n.code===h&&n.host));}
