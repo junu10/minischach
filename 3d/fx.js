@@ -48,7 +48,7 @@ export class FX{
     this.D[i]=this.L[i]=life;this.S0[i]=size;this.G[i]=grav;
     this.C[j]=col.r*k;this.C[j+1]=col.g*k;this.C[j+2]=col.b*k;this.S[i]=size;this.A[i]=smoke;this.Al[i]=smoke;this.alive=true;
   }
-  smoke(x,y,z,white,n,speed=1.5,size=.55){n=Math.round(n*this.density);const c=white?DUSTW:DUSTB;for(let i=0;i<n;i++){const a=Math.random()*6.283,s=speed*Math.random();this.part(x+R(.2),y+R(.25),z+R(.2),Math.cos(a)*s,R(.1,.9),Math.sin(a)*s,c,R(.5,1)*size,R(.6,1.5),.15,R(.8,1.2),R(.16,.34));}}
+  smoke(x,y,z,white,n,speed=1.5,size=.55){n=Math.round(n*this.density);const c=white?DUSTW:DUSTB;for(let i=0;i<n;i++){const a=Math.random()*6.283,s=speed*Math.random();this.part(x+R(.2),y+R(.25),z+R(.2),Math.cos(a)*s,R(.1,.9),Math.sin(a)*s,c,R(.5,1)*size,R(.6,1.5),.15,R(.8,1.2),R(.24,.46));}}
   spark(x,y,z,n,speed=3){n=Math.round(n*this.density);for(let i=0;i<n;i++){const a=Math.random()*6.283,s=Math.pow(Math.random(),.6)*speed,e=R(.1,1);this.part(x+R(.2),y+R(.3),z+R(.2),Math.cos(a)*s*(1-e*.5),e*s,Math.sin(a)*s*(1-e*.5),GOLD,R(.025,.075),R(.5,1.5),-3.4,R(.5,1.1));}}
   dust(x,z,white,n,speed){n=Math.round(n*this.density);for(let i=0;i<n;i++){const a=i/n*6.283+R(.2),s=speed*R(.6,1.1);this.part(x+Math.cos(a)*.32,.06,z+Math.sin(a)*.32,Math.cos(a)*s,R(.05,.3),Math.sin(a)*s,DUSTW,R(.16,.32),R(.35,.8),.1,.9,.17);}}
   trail(x,y,z,gold){if(Math.random()>this.density)return;this.part(x+R(.2),y+R(0,.9),z+R(.2),R(.15),R(-.1,.25),R(.15),GOLD,R(.03,.08),R(.35,.9),-.4,gold?1:.4);}

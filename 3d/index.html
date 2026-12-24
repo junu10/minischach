@@ -25,7 +25,7 @@ button.on{background:var(--ink);color:#1a120d;border-color:var(--ink)}
 [hidden]{display:none!important}
 h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1;text-wrap:balance}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=3","./pieces.js":"./pieces.js?v=3","./fx.js":"./fx.js?v=3","./sound.js":"./sound.js?v=3"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=4","./pieces.js":"./pieces.js?v=4","./fx.js":"./fx.js?v=4","./frag.js":"./frag.js?v=4","./sound.js":"./sound.js?v=4"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -55,6 +55,24 @@ h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1
 .sheet p{margin:8px 0 12px;color:var(--dim)}
 .r{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:8px}
 .lab{font-size:14px;color:var(--dim);margin:12px 0 0}
+#pMain{pointer-events:none;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between}
+#hd{text-align:center;padding:calc(26px + var(--st)) 16px 30px;background:linear-gradient(rgba(14,8,5,.78),rgba(14,8,5,.45) 60%,transparent)}
+#hd h1{font-size:clamp(54px,16.5vw,84px);letter-spacing:-.01em;text-shadow:0 2px 24px rgba(0,0,0,.8)}
+#hd h1 span{color:var(--ice)}#hd p{margin:8px 0 0;font-size:17px;color:var(--ink);text-shadow:0 1px 6px #000}
+#ctl{pointer-events:auto;width:100%;max-width:480px;margin:0 auto;padding:44px 16px calc(8px + var(--sb));display:flex;flex-direction:column;gap:10px}
+#pMain{background:linear-gradient(transparent 52%,rgba(14,8,5,.82) 74%,rgba(14,8,5,.95))}
+#ctl .r{margin:0;gap:10px}
+#ctl>button,#ctl .r button{min-height:54px;border-radius:12px;font-size:17px}
+#ctl .r button{background:rgba(58,40,29,.72);border-color:rgba(233,189,108,.28)}
+#ctl .go{min-height:58px;font-size:18px;background:linear-gradient(#f6d48c,#dca24b);border:0;box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 8px 22px rgba(0,0,0,.45)}
+#pMain.has #go{background:rgba(58,40,29,.72);color:var(--ink);border:1px solid rgba(233,189,108,.28);box-shadow:none;min-height:54px;font-size:17px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:12px;background:rgba(10,6,4,.7);border:1px solid rgba(233,189,108,.28)}
+.seg button{min-height:44px;border:0;border-radius:8px;background:none;color:var(--dim)}
+.seg button[aria-pressed=true]{background:#f6ecdc;color:#24160a}
+.ic{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:2px}
+.ic button,.ic .btn{flex-direction:column;gap:3px;min-height:56px;padding:4px 0;background:none;border:0;font:400 14px Inter,system-ui,sans-serif;color:var(--dim)}
+.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ic [aria-pressed=true]{color:var(--ice)}
 #code{font:400 46px/1 Marcellus,Georgia,serif;letter-spacing:6px;color:var(--ice);margin:6px 0 10px;user-select:text;-webkit-user-select:text}
 input{width:100%;padding:0 14px;text-transform:uppercase;letter-spacing:4px;background:#120c08}
 input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
@@ -62,18 +80,26 @@ input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
 .sheet ul{margin:8px 0;padding-left:20px;color:var(--dim)}.sheet li{margin:5px 0}.sheet li b{color:var(--ink)}
 @media(min-width:760px){#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}.sheet{max-width:430px;background:none;padding:18px}.sheet p,.sheet ul,.lab{color:var(--ink);text-shadow:0 1px 5px #000,0 0 3px #000}}
 @media(min-width:760px) and (max-height:560px){#menu{padding-left:20px;align-items:flex-end}.sheet{max-width:350px;padding:10px 0}.sheet h1{font-size:46px;white-space:nowrap}.sheet p{margin:2px 0}.lab{margin-top:4px}.r{margin-top:6px}.sheet button,.sheet .btn{min-height:44px}}
+@media(min-width:760px){#pMain{max-width:440px;justify-content:center;background:none}#hd{text-align:left;padding:0 16px 6px;background:none}#ctl{padding-top:18px}#menu::before{content:"";position:absolute;inset:0 34% 0 0;background:linear-gradient(90deg,rgba(14,8,5,.96) 45%,rgba(14,8,5,.7) 68%,transparent);pointer-events:none}#pMain,.sheet{position:relative}}
+@media(min-width:760px) and (max-height:560px){#pMain{max-width:360px;justify-content:center}#hd h1{font-size:44px}#hd p{display:none}#ctl{gap:6px;padding:8px 0 4px}#ctl>button,#ctl .r button,#ctl .go,#pMain.has #go{min-height:44px;font-size:16px}.seg button{min-height:44px}.ic button,.ic .btn{min-height:48px}}
+@media(max-height:680px) and (max-width:759px){#hd{padding-top:calc(12px + var(--st))}#hd h1{font-size:46px}#hd p{margin-top:2px;font-size:16px}#ctl{gap:8px;padding-top:20px}#ctl>button,#ctl .r button,#pMain.has #go{min-height:46px}#ctl .go{min-height:50px}.ic button,.ic .btn{min-height:50px}}
 @media(max-height:620px) and (max-width:759px){.sheet h1{font-size:44px}.sheet p{margin:4px 0 8px}}
 </style>
 <div id="menu">
-  <section class="sheet" id="pMain">
-    <h1>Schach <span>3D</span></h1>
-    <p>Mini-Schach mit 6×6 Feldern. Wer den König schlägt, gewinnt.</p>
-    <button class="go" id="resume" style="width:100%" hidden>Weiterspielen</button>
-    <div class="lab" id="lvLab">Gegen den Computer</div>
-    <div class="r" role="group" aria-labelledby="lvLab"><button data-lv="easy">Leicht</button><button data-lv="mid">Mittel</button><button data-lv="hard">Schwer</button></div>
-    <div class="r"><button id="mTwo">Zu zweit</button><button id="mNet">Online</button></div>
-    <div class="r"><button id="sfxB"></button><button id="musB"></button></div>
-    <div class="r"><button id="rulesB">Regeln</button><a class="btn" href="../">2D-Version</a></div>
+  <section id="pMain">
+    <header id="hd"><h1>Schach <span>3D</span></h1><p>Schlag den König und gewinne.</p></header>
+    <div id="ctl">
+      <button class="go" id="resume" hidden>Weiterspielen</button>
+      <div class="seg" role="group" aria-label="Stufe des Computers"><button data-lv="easy">Leicht</button><button data-lv="mid">Mittel</button><button data-lv="hard">Schwer</button></div>
+      <button class="go" id="go">Gegen den Computer</button>
+      <div class="r"><button id="mTwo">Zu zweit</button><button id="mNet">Online</button></div>
+      <nav class="ic">
+        <button id="sfxB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4zM15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg><span></span></button>
+        <button id="musB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v11.5M9 18a2.6 2.6 0 1 1-5.2 0A2.6 2.6 0 0 1 9 18zM19 15.500a2.600 2.600 0 1 1-5.200 0 2.600 2.600 0 0 1 5.200 0z"/></svg><span></span></button>
+        <button id="rulesB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h10.500A3.500 3.500 0 0 1 19 8v11.500H8A3 3 0 0 1 5 16.500zM5 16.500a3 3 0 0 1 3-3h11M9 8.500h6"/></svg><span>Regeln</span></button>
+        <a class="btn" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 4.500h15v15h-15zM4.500 9.500h15M4.500 14.500h15M9.500 4.500v15M14.500 4.500v15"/></svg><span>2D-Spiel</span></a>
+      </nav>
+    </div>
   </section>
   <section class="sheet" id="pNet" hidden>
     <h2 style="font-size:44px">Online spielen</h2>
@@ -114,7 +140,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
 </style>
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 style="font-size:40px">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
-<div id="load"><p>Arena wird geladen …</p></div>
-<script type="module" src="main.js?v=3"></script>
+<div id="load"><p>Brett wird aufgebaut …</p></div>
+<script type="module" src="main.js?v=4"></script>
 </body>
 </html>

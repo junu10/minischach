@@ -63,15 +63,18 @@ export function buildGeometry(type){
     for(let i=0;i<8;i++){const a=i/8*Math.PI*2;parts.push(tag(at(new THREE.SphereGeometry(.064,14,10),Math.sin(a)*.318,1.09,Math.cos(a)*.318),1));}
     parts.push(tag(at(new THREE.SphereGeometry(.088,18,12),0,1.215,0),1));
   }
-  if(type==='K'){const o={depth:.075,bevelEnabled:true,bevelThickness:.014,bevelSize:.014,bevelSegments:2};
+  if(type==='K'){const o={depth:.05,bevelEnabled:true,bevelThickness:.03,bevelSize:.022,bevelSegments:4};
     const c=new THREE.Shape([[-.045,0],[-.03,.13],[-.15,.115],[-.15,.225],[-.03,.21],[-.045,.33],[.045,.33],[.03,.21],[.15,.225],[.15,.115],[.03,.13],[.045,0]].map(([x,y])=>new THREE.Vector2(x,y)));
-    const g=new THREE.ExtrudeGeometry(c,o);g.scale(1.45,1.35,1.6);g.translate(0,1.165,-.06);parts.push(tag(g,1));parts.push(tag(at(new THREE.SphereGeometry(.08,14,10),0,1.17,0),1));}
+    const g=new THREE.ExtrudeGeometry(c,o);g.scale(1.45,1.35,1.6);g.translate(0,1.165,-.04);parts.push(tag(g,1));parts.push(tag(at(new THREE.SphereGeometry(.08,14,10),0,1.17,0),1));}
   if(type==='N'){
     const c=new THREE.CatmullRomCurve3(HORSE.map(([x,y])=>new THREE.Vector3(x,y,0)),false,'centripetal'),sh=new THREE.Shape(c.getPoints(64).map(v=>new THREE.Vector2(v.x,v.y)));
     let g=new THREE.ExtrudeGeometry(sh,{depth:.1,bevelEnabled:true,bevelThickness:.085,bevelSize:.05,bevelOffset:-.03,bevelSegments:6,steps:1});g.translate(0,0,-.05);g.deleteAttribute('uv');g.deleteAttribute('normal');
-    const p=g.attributes.position;
+    const p=g.attributes.position,z0=Float32Array.from({length:p.count},(_,i)=>p.getZ(i));
     for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);const neck=1.25-.55*Math.min(1,Math.max(0,(y-.25)/.8)),muz=1-.42*Math.min(1,Math.max(0,(x-.08)/.3));p.setZ(i,p.getZ(i)*neck*muz*1.12);}
-    parts.push(tag(toCreasedNormals(g,.7)));
+    g=toCreasedNormals(g,.7);const q=g.attributes.position,nn=g.attributes.normal; // Wangen: Normalen aus der Wölbung rechnen, sonst sieht man Dreieckskanten
+    for(let t=0;t<q.count;t+=3){if(Math.min(Math.abs(z0[t]),Math.abs(z0[t+1]),Math.abs(z0[t+2]))<.1345)continue;
+      for(let i=t;i<t+3;i++){const x=q.getX(i),y=q.getY(i),s=Math.sign(z0[i]),a=Math.min(1,Math.max(0,(y-.25)/.8)),b=Math.min(1,Math.max(0,(x-.08)/.3)),f=v=>v>0&&v<1?1:0,ne=1.25-.55*a,mu=1-.42*b,gx=.151*ne*-1.4*f(b),gy=.151*mu*-.6875*f(a),l=Math.hypot(gx,gy,1);nn.setXYZ(i,-gx/l,-gy/l,s/l);}}
+    parts.push(tag(g));
     for(const z of[-1,1]){parts.push(tag(at(new THREE.ConeGeometry(.05,.19,12),-.015,1.165,z*.062,0,z*.16,.12)));parts.push(tag(at(new THREE.SphereGeometry(.03,12,8),.115,.885,z*.098),1));}
     // goldene Mähne: macht den Springer von oben sofort erkennbar
     for(let i=0;i<7;i++){const t=i/6;parts.push(tag(at(new THREE.SphereGeometry(.058,12,8).scale(1,1.15,.62),-.085-.205*Math.sin(t*1.75),1.075-t*.6,0),1));}

@@ -7,6 +7,7 @@ import {OutputPass} from './lib/addons/postprocessing/OutputPass.js';
 import {RoundedBoxGeometry} from './lib/addons/geometries/RoundedBoxGeometry.js';
 import {makeNoise,buildGeometry,makeMaterial,HEIGHT} from './pieces.js';
 import {FX} from './fx.js';
+import {buildFragments} from './frag.js';
 import {N,isW} from './engine.js';
 const TABLE=-.62;
 
@@ -27,7 +28,7 @@ export function createWorld(canvas,sfx,opt={}){
   {const s=new THREE.Scene(),pan=(c,i,x,y,z,w,h)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m);};
     s.background=new THREE.Color(0x1d1611);
     for(const i of[-1,0,1])pan(0xfff0dc,15,-11,7,i*4.2-1,3.3,8);
-    pan(0xffb469,9,8,5,-9,3,3);pan(0xffa755,8,10,4,7,2.5,2.5);pan(0xfff4e6,5,1,13,0,7,5);pan(0x6b86a8,2.2,2,3,13,12,4);pan(0x5a3a22,1.4,0,-9,0,30,30);
+    pan(0xffb469,9,8,5,-9,3,3);pan(0xffa755,8,10,4,7,2.5,2.5);pan(0xfff4e6,5,1,13,0,7,5);pan(0xffe2b8,3.4,1,3.2,13,11,3.2);pan(0x5a3a22,1.4,0,-9,0,30,30);
     const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(s,.02).texture;pm.dispose();}
   scene.environmentIntensity=.42;
   const sun=new THREE.DirectionalLight(0xffe2bd,2.5);sun.position.set(-3.6,10.5,1.6);sun.castShadow=true;
@@ -112,7 +113,7 @@ float hs=fract(sin(dot(floor(vI+20.),vec2(12.99,78.23)))*4375.85);wg=woodg(uNois
 
   /* ---------- Figuren ---------- */
   const geo={},base={w:makeMaterial(true,noise,uTime),b:makeMaterial(false,noise,uTime)};
-  const G=(t,ice)=>geo[t+ice]||(geo[t+ice]=buildGeometry(t,ice));
+  const G=t=>geo[t]||(geo[t]=buildGeometry(t));
   let pieces=[],trophies=[];
   const blobG=new THREE.PlaneGeometry(1.25,1.25).rotateX(-Math.PI/2),blobM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 vU;void main(){vU=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 vU;void main(){float d=length(vU);gl_FragColor=vec4(0.,0.,0.,.62*pow(max(0.,1.-smoothstep(.35,1.,d)),1.4));}'});
   /* Feine Umrisslinie: dunkel um Weiß, hell um Schwarz – trennt Figuren von Brett und Nachbarn */
@@ -122,7 +123,7 @@ float hs=fract(sin(dot(floor(vI+20.),vec2(12.99,78.23)))*4375.85);wg=woodg(uNois
   // sichtbare Höhe je Figur im Bild: Springer braucht sein Profil, die anderen bleiben niedrig und verdecken nichts
   const TALL={P:.50,R:.44,N:.74,Q:.52,K:.64},shear=t=>clamp((TALL[t]-ob.cos)/ob.sin,0,.85);
   const ob={sin:1,cos:0,x:0,z:-1,off:0,yaw:0},_e=new THREE.Euler(0,0,0,'ZXY'),_q=new THREE.Quaternion(),_o=new THREE.Vector3(),_s=new THREE.Vector3();
-  function oblique(){const el=Math.asin(clamp(camera.position.y/Math.hypot(camera.position.x-cam.tx,camera.position.y,camera.position.z-cam.tz),.05,1));ob.sin=Math.sin(el);ob.cos=Math.cos(el);ob.x=-Math.sin(cam.az);ob.z=-Math.cos(cam.az);ob.off=-.2*clamp((el-.8)/.3,0,1);ob.yaw=cam.az;}
+  function oblique(){const d=camera.getWorldDirection(_s),h=Math.hypot(d.x,d.z)||1e-6,el=Math.asin(clamp(-d.y,.02,1));ob.sin=Math.sin(el);ob.cos=Math.cos(el);ob.x=d.x/h;ob.z=d.z/h;ob.off=-.2*clamp((el-.8)/.3,0,1);ob.yaw=Math.atan2(-d.x,-d.z);}
   function pose(p,x,y,z){const m=p.m.matrix,e=m.elements,k=shear(p.type)*p.k;_e.set(p.rx,p.ry+ob.yaw*p.k+(p.yaw0||0),p.rz,'ZXY');m.compose(_o.set(0,0,0),_q.setFromEuler(_e),_s.setScalar(Math.max(.0001,p.s)));
     for(let c=0;c<12;c+=4){e[c]+=ob.x*k*e[c+1];e[c+2]+=ob.z*k*e[c+1];}
     const f=ob.off*p.k*p.s;e[12]=x+ob.x*f+ob.x*k*y;e[13]=y;e[14]=z+ob.z*f+ob.z*k*y;p.m.matrixWorldNeedsUpdate=true;p.b.position.x=x+ob.x*f;p.b.position.z=z+ob.z*f;}
@@ -139,11 +140,37 @@ float hs=fract(sin(dot(floor(vI+20.),vec2(12.99,78.23)))*4375.85);wg=woodg(uNois
   function addTrophy(ch,anim){const ice=isW(ch),i=trophies.filter(t=>t.ice===ice).length,p=makePiece(ch),q=trophySpot(ice,i);p.x=q.x;p.z=q.z;p.y=TABLE;p.s=anim?.001:TR_S;p.trophy=true;trophies.push(p);
     if(anim)tween(.5,t=>{p.s=TR_S*E.back(t);p.u.uBurn.value=(1-t)*.5;});}
   function setBoard(S,intro){
-    tweens.length=0;scale=1;cine=null;dimT=0;pieces.forEach(kill);trophies.forEach(kill);pieces=[];trophies=[];mark(null);
+    tweens.length=0;scale=1;cine=null;dimT=0;clearFrags();pieces.forEach(kill);trophies.forEach(kill);pieces=[];trophies=[];mark(null);
     for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(S.b[r][c]){const p=makePiece(S.b[r][c]);put(p,r,c);pieces.push(p);
       if(intro&&!calm){p.y=7;p.s=.001;const d=(c+Math.abs(r-2.5)*1.2)*.075;wait(d).then(()=>{p.s=1;tween(.42,t=>{p.y=7*(1-E.in(t));}).then(()=>{fx.dust(p.x,p.z,p.ice,7,1.2);ripple(p.x,p.z,.05);if(c%2===0)sfx('land',{v:.35,x:p.x});});});}}
     for(const ch of[...S.capW,...S.capB])addTrophy(ch,false);
     tilesDirty=true;
+  }
+
+  /* ---------- Bruchstücke fliegen ---------- */
+  const FN={P:6,R:8,N:8,Q:9,K:15},fragG={},frags=[],FG=t=>fragG[t]||(fragG[t]=buildFragments(G(t),FN[t]));
+  const _m=new THREE.Matrix4(),_c=new THREE.Vector3(),_r=new THREE.Quaternion(),_ax=new THREE.Vector3();
+  function burst(v,dir,force,big){
+    const k=shear(v.type)*v.k,q0=new THREE.Quaternion().setFromEuler(new THREE.Euler(v.rx,v.ry+ob.yaw*v.k,v.rz,'ZXY')),grp={mat:v.m.material,u:v.u,n:0,t:0},h=HEIGHT[v.type]*.35;
+    for(const f of FG(v.type)){const m=new THREE.Mesh(f.geo,grp.mat);m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;m.frustumCulled=false;scene.add(m);grp.n++;
+      _c.copy(f.c).applyMatrix4(v.m.matrix);const d=new THREE.Vector3(f.c.x,(f.c.y-h)*.75,f.c.z).applyQuaternion(q0).normalize();
+      const a=force*(.75+Math.random()*.6),j=()=>(Math.random()-.5)*force*.35;
+      frags.push({m,f,grp,q0,q:new THREE.Quaternion(),k,s:v.s,x:_c.x,y:_c.y,z:_c.z,d,vx:d.x*a+dir.x*force*.45+j(),vy:Math.max(2.2,d.y*a*.9+force*(.62+Math.random()*.5)),vz:d.z*a+dir.z*force*.45+j(),
+        ax:new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize(),w:4+Math.random()*9,t:0,life:big?3.2+Math.random()*1.6:1.15+Math.random()*.7});}
+  }
+  function clearFrags(){for(const f of frags)scene.remove(f.m);frags.length=0;}
+  function stepFrags(dt){
+    const SW=.075;
+    for(let i=frags.length-1;i>=0;i--){const p=frags[i];p.t+=dt;let ox=0,oy=0,oz=0;
+      if(p.t<SW){const e=p.t/SW*.07;ox=p.d.x*e;oy=p.d.y*e+e*.3;oz=p.d.z*e;} // kurz aufreißen, dann bersten
+      else{p.vy-=11*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;_r.setFromAxisAngle(p.ax,p.w*dt);p.q.premultiply(_r);
+        const on=Math.abs(p.x)<3.2&&Math.abs(p.z)<3.2,fl=(on?0:TABLE)+p.f.rad*.42*p.s;
+        if(p.y<fl&&p.vy<0&&(!on||p.y>-.35)){p.y=fl;if(p.vy<-2.2){fx.dust(p.x,p.z,1,2,.5);if(Math.random()<.5)ripple(p.x,p.z,.025);}p.vy*=-.3;p.vx*=.62;p.vz*=.62;p.w*=.5;if(Math.abs(p.vy)<.5){p.vy=0;p.w*=.5;}}}
+      const dead=p.t-p.life,s=p.s*(dead>0?Math.max(0,1-dead/.35):1);
+      if(dead>.35||p.y<-6){scene.remove(p.m);frags.splice(i,1);if(!--p.grp.n)p.grp.mat.dispose();continue;}
+      const M=p.m.matrix,e=M.elements;_r.copy(p.q).multiply(p.q0);M.compose(_o.set(0,0,0),_r,_s.setScalar(Math.max(.0001,s)));for(let c=0;c<12;c+=4){e[c]+=ob.x*p.k*e[c+1];e[c+2]+=ob.z*p.k*e[c+1];}
+      M.multiply(_m.makeTranslation(-p.f.c.x,-p.f.c.y,-p.f.c.z));e[12]+=p.x+ox;e[13]+=p.y+oy;e[14]+=p.z+oz;p.m.matrixWorldNeedsUpdate=true;
+      p.grp.u.uBurn.value=p.t<SW?p.t/SW*1.3:1.3*Math.exp(-(p.t-SW)*7);p.grp.u.uSel.value=0;}
   }
 
   /* ---------- Markierungen ---------- */
@@ -217,17 +244,17 @@ a*=smoothstep(1.,.96,q);gl_FragColor=vec4(uC*a,1.);
   }
   const FXC=new THREE.Color(2.2,1.15,.32);
   function land(p,x,z,a,vol){p.x=x;p.z=z;p.y=0;sfx(a>.2?'slam':'land',{v:vol,x,r:p.ice?1.08:.94});ripple(x,z,a);fx.dust(x,z,p.ice,a>.2?24:8,a>.2?3:1.2);if(a>.1)shake(a*.5);if(a>.2)fx.ring(x,z,2.4,.6,.05,.7);}
-  let dim=0,dimT=0,punch=0;
+  let dim=0,dimT=0,punch=0,slowT=0;
   function smash(v,dir,by,big,k=1){
     dimT=0;dim=big?-.5:-.16;if(!calm)punch=big?.10:.055;if(by.type==='Q')sfx('bolt',{x:v.x,v:.8});
     pieces=pieces.filter(q=>q!==v);
-    fx.shatter(v.m,v.ice,big?190:v.type==='P'?60:95,(big?3.9:2.7)*k,dir);
-    fx.smoke(v.x,.5,v.z,v.ice,big?60:20,big?3.2:1.7,big?.95:.6);fx.spark(v.x,.7,v.z,big?240:v.type==='P'?30:75,big?7.5:4.6);
+    v.m.updateMatrixWorld();burst(v,dir,(big?5.6:4.1)*(.9+.1*k),big);fx.shatter(v.m,v.ice,big?60:16,(big?4.6:3.4)*k,dir);
+    fx.smoke(v.x,.5,v.z,v.ice,big?80:32,big?4.2:2.6,big?1.1:.75);fx.spark(v.x,.7,v.z,big?240:v.type==='P'?30:75,big?7.5:4.6);
     fx.ring(v.x,v.z,big?6:2.2,big?1.2:.5);if(big)fx.ring(v.x,v.z,3.6,.9,.09,.7);
     fx.flash(v.x,1.1,v.z,big?190:85,big?1.1:.4);ripple(v.x,v.z,big?.5:.17*k);shake(big?.7:.24*k);
     sfx(big?'king':v.ice?'breakw':'breakb',{x:v.x});if(opt.buzz)opt.buzz(big?[60,40,180]:35);
-    if(!calm&&!big){scale=.25;setTimeout(()=>{if(scale===.25)scale=1;},90);}
-    kill(v);
+    if(!calm&&!big){scale=.32;clearTimeout(slowT);slowT=setTimeout(()=>{if(scale===.32)scale=1;},300);}
+    scene.remove(v.m);scene.remove(v.b);
   }
   async function kingFocus(v,ice){ // Zeitlupe: der König glüht auf, die Kamera fährt heran
     fallAt={x:v.x,z:v.z};cine={x:v.x,z:v.z,k:.62};dimT=.62;sfx('doom');if(calm){await wait(.3);return;}
@@ -260,22 +287,30 @@ a*=smoothstep(1.,.96,q);gl_FragColor=vec4(uC*a,1.);
   function place(az,el,dist,tx=0,tz=0,ty=0){camera.position.set(tx+Math.sin(az)*Math.cos(el)*dist,ty+Math.sin(el)*dist,tz+Math.cos(az)*Math.cos(el)*dist);camera.lookAt(tx,ty,tz);}
   const VIEWS=[[1.2,1.08],[1.48,1.48],[.86,.72]];let view=0;try{view=clamp(+localStorage.getItem('ms3d-view')||0,0,2);}catch(e){}
   function fitCam(){
-    const port=H>W;if(port)clock.g.position.set(0,TABLE,-5.75);else clock.g.position.set(5.75,TABLE,0);cam.port=port;camera.fov=port?24:30;cam.home=VIEWS[view][port?0:1];camera.aspect=W/H;camera.clearViewOffset();camera.updateProjectionMatrix();
-    const T=menu?(W<760?H*.02:H*.13):pads.t,B=menu?(W<760?Math.min(H*.6,pads.m||H*.55):H*.13):pads.b,av=Math.max(.3,1-(T+B)/H);
+    const port=H>W;cam.port=port;camera.fov=port?24:30;cam.home=VIEWS[view][port?0:1];camera.aspect=W/H;camera.clearViewOffset();camera.updateProjectionMatrix();
+    const T=pads.t,B=pads.b,av=Math.max(.3,1-(T+B)/H);
     let lo=7,hi=90,y0,y1;
     for(let i=0;i<22;i++){const d=(lo+hi)/2;place(0,cam.home,d);camera.updateMatrixWorld();let mx=0;y0=9;y1=-9;
       for(const x of[-3.34,3.34])for(const[y,z]of[[0,3.45],[0,-3.45],[1.5,-2.7],[-.6,4.3],[.2,-4.3]]){v3.set(x,y,z).project(camera);mx=Math.max(mx,Math.abs(v3.x));y0=Math.min(y0,v3.y);y1=Math.max(y1,v3.y);}
       if(mx>.985||(y1-y0)/2>av)lo=d;else hi=d;}
-    cam.fit=hi;uW.value=clamp(1.35*2*Math.tan(camera.fov*Math.PI/360)*hi/H,.012,.034);const cy=(y0+y1)/2,want=(B-T)/H-(port&&!menu?Math.max(0,av-(y1-y0)/2)*.5:0);camera.setViewOffset(W,H,menu&&W>=760?-Math.min(W*.2,300):0,(want-cy)*H/2,W,H);camera.updateProjectionMatrix();
+    cam.fit=hi;cam.uw=clamp(1.35*2*Math.tan(camera.fov*Math.PI/360)*hi/H,.012,.034);const cy=(y0+y1)/2,want=(B-T)/H-(port?Math.max(0,av-(y1-y0)/2)*.5:0);cam.offY=(want-cy)*H/2;cam.gf=camera.fov;lens();
   }
+  let mb=1; // 1 = Startbild, 0 = Spielansicht
+  const HERO={t:[.32,1.0,.6],d:9.9,el:.20,fov:27};
+  function lens(){const e=mb*mb*(3-2*mb),wide=W>=760,mt=pads.mt||0,mm=pads.m||H*.45;camera.fov=lerp(cam.gf||30,HERO.fov*(W>H?1:1),e);
+    camera.setViewOffset(W,H,wide?-Math.min(W*.25,380)*e:0,lerp(cam.offY||0,wide?H*.03:(mm-mt)/2,e),W,H);camera.updateProjectionMatrix();uW.value=(cam.uw||.02)*(1-e);outW.visible=outB.visible=e<.97;
+    const pt=H>W;clock.g.visible=e<.96;clock.g.position.set(pt?0:5.75,TABLE,(pt?-5.75:0)-e*24);}
   const shake=a=>{if(!calm)cam.sh=Math.min(.7,cam.sh+a);};
   function updateCam(dt){
-    if(menu&&!calm)cam.azT+=dt*.11;else if(cine&&cine.spin&&!calm)cam.azT+=dt*.22;
+    if(cine&&cine.spin&&!calm)cam.azT+=dt*.22;
     const f=1-Math.exp(-dt*5),g=1-Math.exp(-dt*3.2);
-    cam.az+=(cam.azT-cam.az)*(menu?1:g);cam.el+=(cam.elT-cam.el)*f;cam.zoom+=(cam.zoomT-cam.zoom)*f;
+    cam.az+=(cam.azT-cam.az)*g;cam.el+=(cam.elT-cam.el)*f;cam.zoom+=(cam.zoomT-cam.zoom)*f;
     const c=cine||{x:0,z:0,k:1};cam.tx+=(c.x*.8-cam.tx)*g;cam.tz+=(c.z*.8-cam.tz)*g;cam.k+=(c.k-cam.k)*g;
     cam.sh*=Math.exp(-dt*5.5);const s=cam.sh*.45,t=uTime.value*42;
-    cam.ec+=((cine&&!calm?Math.min(.8,cam.elT)-cam.elT:0)-cam.ec)*g;place(cam.az,Math.max(.3,(menu?.78:cam.el)+cam.ec),cam.fit*cam.zoom*cam.k*(1-punch)*(menu?1.08:1),cam.tx,cam.tz);
+    cam.ec+=((cine&&!calm?Math.min(.8,cam.elT)-cam.elT:0)-cam.ec)*g;const m0=mb;mb=clamp(mb+(menu?dt/1.1:-dt/(calm?.01:1.25)),0,1);if(m0!==mb)lens();
+    const E1=mb*mb*(3-2*mb),L1=(a,b)=>lerp(a,b,E1),ht=uTime.value,haz=calm?-.1:-.1+Math.sin(ht*.18)*.17;
+    let ga=cam.az;if(mb>0)ga=Math.atan2(Math.sin(ga),Math.cos(ga));
+    place(L1(ga,haz),Math.max(.12,L1(cam.el+cam.ec,HERO.el+Math.sin(ht*.11)*.035)),L1(cam.fit*cam.zoom*cam.k*(1-punch),HERO.d*(W>H?1.12:1)),L1(cam.tx,HERO.t[0]),L1(cam.tz,HERO.t[2]),L1(0,HERO.t[1]));
     if(s>.001){camera.position.x+=Math.sin(t*1.1)*s;camera.position.y+=Math.sin(t*1.37+1)*s;camera.rotation.z+=Math.sin(t*.9+2)*s*.05;}
   }
   function setSide(b,snap){const base=b?Math.PI:0,two=Math.PI*2;cam.azT=base+Math.round((cam.az-base)/two)*two;cam.side=base;if(snap)cam.az=cam.azT;}
@@ -324,9 +359,9 @@ a*=smoothstep(1.,.96,q);gl_FragColor=vec4(uC*a,1.);
     updateCam(dt);oblique();
     for(const p of pieces){p.lift=(p.lift||0)+(p.float-(p.lift||0))*(1-Math.exp(-dt*10));const f=p.lift*(.2+.05*Math.sin(uTime.value*3.5));p.u.uSel.value=p.lift;const ty=p.r>=0?tileY(p.x,p.z):0;p.b.position.y=.012+ty;pose(p,p.x,p.y+f+ty,p.z);const h=Math.max(0,p.y+f);p.b.scale.setScalar(p.dead?1.15:p.s*Math.max(.001,1-h*.45));}
     for(const p of trophies){p.b.position.y=TABLE+.008;pose(p,p.x,p.y,p.z);p.b.scale.setScalar(p.s);}
-    dim+=(dimT-dim)*(1-Math.exp(-dt*(dimT>dim?5:3.2)));punch*=Math.exp(-dt*4.5);renderer.toneMappingExposure=.92*(1-dim);
+    dim+=(dimT-dim)*(1-Math.exp(-dt*(dimT>dim?5:3.2)));punch*=Math.exp(-dt*4.5);renderer.toneMappingExposure=.92*(1-dim)*(1-.12*mb);
     lamp.intensity=22*(.96+.04*Math.sin(uTime.value*6)*Math.sin(uTime.value*2.3));
-    fx.update(g,camera);
+    fx.update(g,camera);stepFrags(g);
   }
   const render=()=>composer?composer.render():renderer.render(scene,camera);
   function tickClock(dt){const c=clock;if(c.on&&!menu)c.t[c.on]+=dt;
@@ -339,9 +374,10 @@ a*=smoothstep(1.,.96,q);gl_FragColor=vec4(uC*a,1.);
   try{const q=+localStorage.getItem('ms3d-q');if(q>0&&q<QUAL.length)level=Math.max(0,q-1);}catch(e){}
   if(opt.level!==undefined)level=opt.level;
   addEventListener('resize',resize);resize();cam.el=cam.elT=cam.home;layTiles();
+  {const L=Object.keys(FN);const nx=()=>{const t=L.shift();if(t){FG(t);setTimeout(nx,120);}};setTimeout(nx,opt.manual?0:900);}
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
 
   return{setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;},setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,busy:()=>tweens.length>0,
-    setPads(p){pads=p;fitCam();},setMenu(on){menu=on;cine=null;if(on)cam.elT=cam.home;else{resetView();}fitCam();},
+    setPads(p){pads=p;fitCam();},setMenu(on){menu=on;cine=null;if(!on)resetView();fitCam();},
     screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},info:()=>({level,calls:renderer.info.render.calls,tris:renderer.info.render.triangles})};
 }
