@@ -1,8 +1,4 @@
-Vorlagen in diesem Ordner, alle unter CC0 1.0 (frei nutzbar, https://creativecommons.org/publicdomain/zero/1.0/)
-
-Figuren und ihre Oberflaechen: "Chess Set" von Riley Queen, https://polyhaven.com/a/chess_set
-Holz: "Oak Veneer 01" von Jenelle van Heerden, https://polyhaven.com/a/oak_veneer_01
+Figuren: eigene CAD-Modelle, erzeugt mit tools/cad.py.
+Nur der Pferdekopf geht auf eine Vorlage zurueck: "Chess Set" von Riley Queen, https://polyhaven.com/a/chess_set,
+CC0 1.0 (frei nutzbar, https://creativecommons.org/publicdomain/zero/1.0/). Kopf vergroessert, Auge, Maul und Maehne neu geschnitzt.
 Studiolicht: aus der Sammlung @pmndrs/assets (CC0), Vorlagen von https://polyhaven.com
-
-Umgewandelt mit tools/satz.py: Koepfe vergroessert, Saeulen gekuerzt, Krone, Auge, Maul und Maehne neu geschnitzt,
-Marmor gesaeubert, Schwarz entfaerbt, Bilder verkleinert.

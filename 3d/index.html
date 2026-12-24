@@ -25,18 +25,24 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #stage{position:fixed;inset:0}
 canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
 h1,h2,#status,#code{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.05;text-wrap:balance}
-button,input,.btn{font:600 16px Inter,system-ui,sans-serif;min-height:48px;border-radius:12px;border:0;color:var(--ink);background:var(--card)}
+button,input,.btn{font:600 16px Inter,system-ui,sans-serif;min-height:48px;border-radius:8px;border:0;color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1px var(--rand)}
+svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 button,.btn{padding:0 14px;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
 button:active,.btn:active{transform:translateY(2px)}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid var(--soft);outline-offset:2px}
-.go{background:var(--soft);color:var(--on)}
+.go{background:var(--soft);color:var(--on);box-shadow:none}
 /* Spiel */
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
-#bar{pointer-events:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;padding:8px 10px calc(10px + var(--sb));width:100%;max-width:560px;margin:0 auto}
-#bar button{padding:0 2px;font-size:clamp(13px,3.95vw,16px)}
-#top{padding:calc(12px + var(--st)) 14px 0;text-align:center}
-#status{display:inline-block;font-size:clamp(22px,6.2vw,30px);line-height:1.1;text-shadow:0 1px 8px rgba(0,30,26,.7)}
+#bar{pointer-events:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding:8px 10px calc(10px + var(--sb));width:100%;max-width:560px;margin:0 auto}
+#bar button{flex-direction:column;gap:3px;min-height:58px;padding:5px 0;font-size:13px;line-height:1.2}
+#top{display:grid;grid-template-columns:70px minmax(0,1fr) 70px;gap:4px;align-items:start;width:100%;max-width:560px;margin:0 auto;padding:calc(10px + var(--st)) 10px 0;text-align:center}
+#mid{padding-top:3px}
+/* Ton und Musik direkt im Spiel: hell mit Rahmen = an, blass und durchgestrichen = aus */
+.tg{pointer-events:auto;flex-direction:column;gap:2px;min-height:56px;padding:5px 0 4px;font-size:12px;line-height:1.2;white-space:nowrap;background:color-mix(in srgb,var(--card) 82%,transparent)}
+.tg[aria-pressed=true]{color:var(--soft);box-shadow:inset 0 0 0 1.5px var(--soft)}
+.tg[aria-pressed=false]{color:#b9cdc4}
+#status{display:inline-block;font-size:clamp(19px,5.6vw,30px);line-height:1.1;text-shadow:0 1px 8px rgba(0,30,26,.7)}
 #sub{font-size:14px;color:var(--soft);min-height:20px;text-shadow:0 1px 6px rgba(0,30,26,.7)}
 /* Menü */
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
@@ -48,24 +54,23 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #ctl{pointer-events:auto;width:100%;max-width:480px;margin:0 auto;padding:44px 16px calc(8px + var(--sb));display:flex;flex-direction:column;gap:10px}
 #ctl>button,#ctl .r button{min-height:54px;font-size:17px}
 #ctl .go{min-height:58px;font-size:18px;box-shadow:0 8px 22px rgba(0,25,21,.35)}
-#pMain.has #go{background:var(--card);color:var(--ink);box-shadow:none;min-height:54px;font-size:17px}
+#pMain.has #go{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--rand);min-height:54px;font-size:17px}
 .r{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:14px;background:color-mix(in srgb,var(--bg) 62%,transparent);box-shadow:inset 0 0 0 1px var(--rand)}
-.seg button{min-height:44px;border-radius:10px;background:none}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:10px;background:color-mix(in srgb,var(--bg) 62%,transparent);box-shadow:inset 0 0 0 1px var(--rand)}
+.seg button{min-height:44px;border-radius:7px;background:none;box-shadow:none}
 .seg button[aria-pressed=true]{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--soft);color:var(--soft)}
 .ic{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:2px}
-.ic button,.ic .btn{flex-direction:column;gap:3px;min-height:56px;padding:4px 0;background:none;font:400 14px Inter,system-ui,sans-serif}
-.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ic button,.ic .btn{flex-direction:column;gap:3px;min-height:56px;padding:4px 0;background:none;box-shadow:none;font:400 14px Inter,system-ui,sans-serif}
 .ic [aria-pressed=true]{color:var(--soft)}
 .sheet{pointer-events:auto;width:100%;max-width:520px;max-height:100%;overflow-y:auto;padding:64px 18px calc(18px + var(--sb));background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 92%,transparent) 64px,var(--bg) 60%)}
 .sheet h2{font-size:42px}.sheet p{margin:8px 0 12px}.sheet .r{margin-top:10px}
 .sheet ul{margin:10px 0;padding-left:20px}.sheet li{margin:6px 0}.sheet li b{color:var(--soft)}.sheet small{display:block;margin:12px 0 4px;font-size:14px;color:var(--soft)}
 #code{font-size:46px;letter-spacing:6px;color:var(--soft);margin:6px 0 10px;user-select:text;-webkit-user-select:text}
-input{width:100%;padding:0 14px;text-transform:uppercase;letter-spacing:4px;background:#fff;color:#14110f}
+input{width:100%;padding:0 14px;box-shadow:none;text-transform:uppercase;letter-spacing:4px;background:#fff;color:#14110f}
 input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 .wa{background:#25d366;color:#04331a}
 /* Ende, Laden, Fehler */
-#end{position:fixed;left:16px;right:16px;bottom:calc(78px + var(--sb));max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 18px 18px;text-align:center;background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:20px;box-shadow:0 12px 34px rgba(0,25,21,.5);animation:up .45s cubic-bezier(.2,.9,.3,1) both}
+#end{position:fixed;left:16px;right:16px;bottom:calc(88px + var(--sb));max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 18px 18px;text-align:center;background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rand),0 12px 34px rgba(0,25,21,.5);animation:up .45s cubic-bezier(.2,.9,.3,1) both}
 #end h2{font-size:clamp(34px,10vw,46px);color:var(--soft)}
 #end button{width:100%;min-height:54px}
 @keyframes up{from{transform:translateY(24px);opacity:0}}
@@ -74,21 +79,35 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 #load{transition:opacity .6s;pointer-events:none}
 #load div{width:min(240px,60vw);height:6px;border-radius:3px;background:var(--card);overflow:hidden}
 #bal{display:block;height:100%;background:var(--soft);transform:scaleX(0);transform-origin:left;transition:transform .3s}
-@media(min-width:760px){#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}#pMain,.sheet{position:relative;max-width:440px;background:none}#pMain{justify-content:center}#hd{text-align:left;padding:0 16px 6px}#hd h1{font-size:68px}#ctl{padding-top:18px}.sheet{padding:18px}}
-@media(min-width:760px) and (max-height:560px){#menu{padding-left:20px}#pMain,.sheet{max-width:360px}#hd h1{font-size:44px}#hd p{display:none}#ctl{gap:6px;padding:8px 0 4px}#ctl>button,#ctl .r button,#ctl .go,#pMain.has #go,.sheet button,.sheet .btn{min-height:44px;font-size:16px}.ic button,.ic .btn{min-height:48px}.sheet{padding:10px 0}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}}
-@media(max-height:680px) and (max-width:759px){#hd{padding-top:calc(12px + var(--st))}#hd h1{font-size:46px}#hd p{margin-top:2px;font-size:16px}#ctl{gap:8px;padding-top:20px}#ctl>button,#ctl .r button,#pMain.has #go{min-height:46px}#ctl .go{min-height:50px}.ic button,.ic .btn{min-height:50px}.sheet h2{font-size:34px}}
-/* Handy quer: Text links, Knöpfe rechts, damit das Brett die ganze Höhe bekommt */
-@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{min-height:44px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#end h2{font-size:28px}}
+@media(orientation:landscape) and (min-width:540px){#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}#pMain,.sheet{position:relative;max-width:440px;background:none}#pMain{justify-content:center}#hd{text-align:left;padding:0 16px 6px}#hd h1{font-size:68px}#ctl{padding-top:18px}.sheet{padding:18px}}
+@media(orientation:landscape) and (min-width:540px) and (max-height:560px){#menu{padding-left:20px}#pMain,.sheet{max-width:360px}#hd h1{font-size:44px}#hd p{display:none}#ctl{gap:6px;padding:8px 0 4px}#ctl>button,#ctl .r button,#ctl .go,#pMain.has #go,.sheet button,.sheet .btn{min-height:44px;font-size:16px}.ic button,.ic .btn{min-height:48px}.sheet{padding:10px 0}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}}
+@media(orientation:portrait) and (max-height:680px){#hd{padding-top:calc(12px + var(--st))}#hd h1{font-size:46px}#hd p{margin-top:2px;font-size:16px}#ctl{gap:8px;padding-top:20px}#ctl>button,#ctl .r button,#pMain.has #go{min-height:46px}#ctl .go{min-height:50px}.ic button,.ic .btn{min-height:50px}.sheet h2{font-size:34px}}
+/* Handy quer: Text, Ton und Musik links, Knöpfe rechts, damit das Brett die ganze Höhe bekommt */
+@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#end h2{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=9","./pieces.js":"./pieces.js?v=9","./fx.js":"./fx.js?v=9","./frag.js":"./frag.js?v=9","./post.js":"./post.js?v=9","./assets.js":"./assets.js?v=9","./sound.js":"./sound.js?v=7"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=10","./pieces.js":"./pieces.js?v=10","./linien.js":"./linien.js?v=10","./post.js":"./post.js?v=10","./assets.js":"./assets.js?v=10","./sound.js":"./sound.js?v=10"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
+<svg hidden aria-hidden="true"><defs>
+<symbol id="iTon" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500H4zM15.500 8.500a5 5 0 0 1 0 7M18 6a8.500 8.500 0 0 1 0 12"/></symbol>
+<symbol id="iTonAus" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500H4zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
+<symbol id="iMusik" viewBox="0 0 24 24"><path d="M9 18V6l10-2v11.500M9 18a2.600 2.600 0 1 1-5.200 0A2.600 2.600 0 0 1 9 18zM19 15.500a2.600 2.600 0 1 1-5.200 0 2.600 2.600 0 0 1 5.200 0z"/></symbol>
+<symbol id="iMusikAus" viewBox="0 0 24 24"><path d="M9 18V9.500M9 6l10-2v8M9 18a2.600 2.600 0 1 1-5.200 0A2.600 2.600 0 0 1 9 18zM4 4l16 16"/></symbol>
+</defs></svg>
 <div id="hud" hidden>
-  <div id="top"><div id="status" role="status" aria-live="polite"></div><div id="sub"></div></div>
+  <div id="top">
+    <button class="tg" id="sfxH"><svg aria-hidden="true"><use href="#iTon"/></svg><span></span></button>
+    <div id="mid"><div id="status" role="status" aria-live="polite"></div><div id="sub"></div></div>
+    <button class="tg" id="musH"><svg aria-hidden="true"><use href="#iMusik"/></svg><span></span></button>
+  </div>
   <div id="bar">
-    <button id="undo">Zurück</button><button id="tip">Tipp</button><button id="again">Neu</button><button id="view">Kamera</button><button id="menuBtn">Menü</button>
+    <button id="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10.500a5.500 5.500 0 0 1 0 11H8"/></svg>Zurück</button>
+    <button id="tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.5.400.8 1 .8 1.700h5.600c0-.700.3-1.300.8-1.700A6 6 0 0 0 12 3.500z"/></svg>Tipp</button>
+    <button id="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Neu</button>
+    <button id="view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500 19.500 8v8L12 20.500 4.500 16V8zM4.500 8 12 12.500 19.500 8M12 12.500v8"/></svg>Kamera</button>
+    <button id="menuBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 7h15M4.500 12h15M4.500 17h15"/></svg>Menü</button>
   </div>
 </div>
 <div id="menu">
@@ -100,8 +119,8 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <button class="go" id="go">Gegen den Computer</button>
       <div class="r"><button id="mTwo">Zu zweit</button><button id="mNet">Online</button></div>
       <nav class="ic">
-        <button id="sfxB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4zM15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg><span></span></button>
-        <button id="musB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v11.5M9 18a2.6 2.6 0 1 1-5.2 0A2.6 2.6 0 0 1 9 18zM19 15.500a2.600 2.600 0 1 1-5.200 0 2.600 2.600 0 0 1 5.200 0z"/></svg><span></span></button>
+        <button id="sfxB"><svg aria-hidden="true"><use href="#iTon"/></svg><span></span></button>
+        <button id="musB"><svg aria-hidden="true"><use href="#iMusik"/></svg><span></span></button>
         <button id="rulesB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h10.500A3.500 3.500 0 0 1 19 8v11.500H8A3 3 0 0 1 5 16.500zM5 16.500a3 3 0 0 1 3-3h11M9 8.500h6"/></svg><span>Regeln</span></button>
         <a class="btn" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 4.500h15v15h-15zM4.500 9.500h15M4.500 14.500h15M9.500 4.500v15M14.500 4.500v15"/></svg><span>2D-Spiel</span></a>
       </nav>
@@ -129,15 +148,16 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
       <li>Weiß beginnt. Die Uhr zeigt nur eure Bedenkzeit an, sie läuft nicht ab.</li>
       <li><b>Kamera:</b> mit einem Finger drehen, mit zwei Fingern zoomen. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
+      <li><b>Ton und Musik</b> schaltest du im Spiel oben links und rechts ein und aus.</li>
       <li><b>Als App:</b> Wähle im Browser-Menü „Zum Startbildschirm“, dann startet das Spiel im Vollbild.</li>
     </ul>
-    <small>Figuren: „Chess Set“ von Riley Queen, Holz: Jenelle van Heerden, beide Poly Haven (CC0)</small>
+    <small>Pferdekopf nach „Chess Set“ von Riley Queen, Poly Haven (CC0)</small>
     <div class="r"><button data-back>Zurück zum Menü</button></div>
   </section>
 </div>
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
-<script type="module" src="main.js?v=9"></script>
+<script type="module" src="main.js?v=10"></script>
 </body>
 </html>

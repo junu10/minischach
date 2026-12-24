@@ -1,14 +1,13 @@
 // Bildaufbau: in Bewegung flott, im Stand Bild für Bild verfeinert bis zur vollen Auflösung des Handys – immer scharf
 import * as THREE from 'three';
 const VS='varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}';
-// Dunkelt den Grund direkt neben höheren Dingen ab und zieht die Umrisse der Figuren nach: Schwarz bekommt eine helle Kante, Weiß eine dunkle
+// Dunkelt den Grund direkt neben höheren Dingen ab und zieht die Umrisse der Figuren als Linie nach: hell auf Schwarz, dunkel auf Weiß
 const TIEF=n=>`uniform sampler2D tDepth;uniform vec2 uNF,uP,uKp;uniform float uAO,uSeed,uKon;
 float rnd(){return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));}
 float weit(vec2 u){float z=texture2D(tDepth,u).x*2.-1.;return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}
 vec3 form(vec2 u,vec4 m){vec3 c=m.rgb;if(uAO<=0.)return c;float d=weit(u),p=(rnd()+uSeed)*6.2831853,s=0.;
 for(int i=0;i<${n};i++){float r=sqrt((float(i)+.5)/${n}.),a=p+float(i)*2.39996323,e=d-weit(u+vec2(cos(a),sin(a))*r*uP/d);s+=smoothstep(.05,.34,e)*(1.-smoothstep(1.5,3.,e))*(1.-r*.5);}c*=1.-uAO*min(1.,s/${n}.*1.9);
-bool sw=m.a<.4,we=m.a>.75&&m.a<.95;if(sw||we){float k=0.,h=0.;vec2 g=vec2(0.);for(int i=0;i<8;i++){float a=p+float(i)*.7853982;vec2 o=vec2(cos(a),sin(a)),q=u+o*uKp;float f=smoothstep(.035,.24,weit(q)-d);k+=f;g+=f*o;h+=f*dot(texture2D(tMap,q).rgb,vec3(.3,.55,.15));}h/=max(k,.001);k=min(1.,k*.27)*uKon;float l=smoothstep(-.55,.95,dot(g/max(length(g),.001),vec2(-.45,.893)));
-if(sw)c+=vec3(.150,.158,.170)*k*(.30+.70*l)*(1.-.80*smoothstep(.10,.42,h));else c*=1.-.60*k*(1.-.62*l)*(.35+.65*smoothstep(.12,.45,h));}
+bool sw=m.a<.4,we=m.a>.75&&m.a<.95;if(sw||we){float k=0.;for(int i=0;i<8;i++){float a=p+float(i)*.7853982;k+=smoothstep(.030,.13,weit(u+vec2(cos(a),sin(a))*uKp)-d);}k=min(1.,k*.27)*uKon;c=mix(c,sw?vec3(.330,.425,.395):vec3(.030,.052,.044),k*(sw?.80:.86));}
 return c;}`;
 export class Post{
   constructor(r){
@@ -49,7 +48,7 @@ c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));gl_Frag
     this.glow=[4,8,16,32].map(k=>this.rt(w/k,h/k));
   }
   free(){if(!this.main)return;for(const t of[this.main,this.one,this.acc,...this.glow]){if(t.depthTexture)t.depthTexture.dispose();t.dispose();}this.main=null;}
-  tiefe(t,camera,p,seed){const D=this.D;D.tDepth.value=t.depthTexture||null;D.uAO.value=t.depthTexture?p.ao:0;D.uSeed.value=seed;D.uNF.value.set(camera.near,camera.far);D.uP.value.set(p.pr[0],p.pr[1]).multiplyScalar(.5*.19);D.uKon.value=p.kon;D.uKp.value.set(p.px[0],p.px[1]).multiplyScalar(1.35);}
+  tiefe(t,camera,p,seed){const D=this.D;D.tDepth.value=t.depthTexture||null;D.uAO.value=t.depthTexture?p.ao:0;D.uSeed.value=seed;D.uNF.value.set(camera.near,camera.far);D.uP.value.set(p.pr[0],p.pr[1]).multiplyScalar(.5*.19);D.uKon.value=p.kon;D.uKp.value.set(p.px[0],p.px[1]).multiplyScalar(1.05);}
   zeichne(scene,camera,t){const r=this.r;r.setRenderTarget(t);r.clear();r.render(scene,camera);}
   /* Bild in Bewegung */
   render(scene,camera,p){this.zeichne(scene,camera,this.main);this.tiefe(this.main,camera,p,0);this.ende(this.main,0,p,this.main.width<this.w*.95?.75:.5);}
