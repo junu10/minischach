@@ -2,7 +2,7 @@
 import {createWorld} from './world.js';
 import {loadAssets} from './assets.js';
 import {fresh,gen,next,legal,isW,aiMove} from './engine.js';
-import {audio,sfx,unlock,setSfx,setMusic,setFlip} from './sound.js';
+import {audio,sfx,unlock,setSfx,setMusic,setFlip,ducken} from './sound.js';
 import {createNet,cleanCode} from './net.js';
 let vt=0;
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),dbg=q.has('debug');
@@ -23,7 +23,7 @@ const drehen=b=>b.map(r=>r.map(p=>p&&(isW(p)?p.toLowerCase():p.toUpperCase())).r
 async function tipp(){
   if(lock||S.win||S.mode!=='ai'||S.turn!=='w')return;const g=gid,s=S;$('tip').disabled=true;
   const m=await think(drehen(S.b),'hard');$('tip').disabled=false;if(g!==gid||s!==S||lock||!m)return;
-  const z=m.map(x=>5-x);sel=[z[0],z[1]];moves=[z];sfx('select',{x:z[1]-2.5});marks();$('sub').textContent='Tipp: Tippe auf das markierte Feld';clearTimeout(vt);vt=setTimeout(draw,2600);
+  const z=m.map(x=>5-x);sel=[z[0],z[1]];moves=[z];sfx('select',{x:z[1]-2.5});marks();world.zeigen(z);$('sub').textContent='Tipp: Tippe auf das markierte Feld';clearTimeout(vt);vt=setTimeout(draw,2600);
 }
 
 /* ---------- Anzeige ---------- */
@@ -48,9 +48,9 @@ function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight
 function side(snap){const b=S.mode==='net'?me==='b':S.mode==='two'?S.turn==='b':false;world.setSide(b,snap);setFlip(b);}
 
 /* ---------- Ablauf ---------- */
-function begin(state,intro=true){
-  gid++;S=state;sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
-  world.setBoard(S,intro);world.setTurn(S.win?null:S.turn,true);show(null);side(true);marks();draw();save();
+function begin(state,intro=true,sanft=false){
+  gid++;ducken(false);S=state;sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
+  world.setBoard(S,intro,sanft);world.setTurn(S.win?null:S.turn,true);show(null);side(true);marks();draw();save();
   if(S.win)end(false);else ai();
 }
 function show(p){ // p: null = Brett, sonst Menüseite
@@ -70,13 +70,13 @@ async function play(m,remote){
   if(S.win){end(true);return;}
   if(S.mode==='two')setTimeout(()=>{if(g===gid&&!lock&&!inMenu)side(false);},cap?1000:250);
   draw();
-  if(brain){lock=true;const[a]=await Promise.all([brain,sleep(300)]);if(g!==gid)return;lock=false;if(a)play(a);}
+  if(brain){lock=true;const[a]=await Promise.all([brain,sleep(460)]);if(g!==gid)return;lock=false;if(a)play(a);}
   else if(queue.length)drain();
 }
 async function ai(){if(S.mode!=='ai'||S.turn!=='b'||S.win)return;const g=gid;lock=true;const[a]=await Promise.all([think(S.b,level),sleep(500)]);if(g===gid&&a){lock=false;play(a);}}
 function end(sound){
   const mine=S.mode==='ai'?'w':S.mode==='net'?me:S.win,w=S.win;
-  if(sound)sfx(w==='draw'?'join':w===mine?'win':'lose');
+  if(sound){sfx(w==='draw'?'join':w===mine?'win':'lose');const g=gid;setTimeout(()=>{if(g===gid)ducken(false);},4200);} // erst wenn der Schlussklang ausläuft, kommt die Musik zurück
   $('endT').textContent=w==='draw'?'Unentschieden':NAME[w]+' gewinnt';$('end').className=w;$('end').hidden=inMenu;draw();
 }
 function tap({sq,pc,sd=1,pd=1}){
@@ -108,7 +108,7 @@ function getNet(){
 function drain(){
   if(lock||!queue.length)return;const n=queue.shift(),m=n.last;
   if(m&&!S.win&&legal(S,m)&&JSON.stringify(next(S,m).b)===JSON.stringify(n.b)){play(m,true);return;}
-  if(JSON.stringify(n)!==JSON.stringify(S)){const rest=queue;begin(n,!n.last);queue=rest;}
+  if(JSON.stringify(n)!==JSON.stringify(S)){const rest=queue;begin(n,!n.last,true);queue=rest;}
   if(queue.length)drain();
 }
 const link=c=>location.origin+location.pathname+'#'+c;
@@ -132,13 +132,13 @@ function init(){
   for(const i of['sfxB','sfxH'])on(i,()=>{setSfx(!audio.on);draw();});for(const i of['musB','musH'])on(i,()=>{setMusic(!audio.music);draw();});
   on('menuBtn',()=>show('pMain'));on('view',()=>{const v=world.nextView();side(false);$('sub').textContent='Ansicht: '+['Schräg','Von oben','Flach'][v];clearTimeout(vt);vt=setTimeout(draw,1600);});
   on('tip',tipp);
-  on('undo',()=>{if(lock||!hist.length)return;let s=hist.pop();if(s.mode==='ai'&&s.turn==='b'&&hist.length)s=hist.pop();begin(s,false);});
+  on('undo',()=>{if(lock||!hist.length)return;let s=hist.pop();if(s.mode==='ai'&&s.turn==='b'&&hist.length)s=hist.pop();begin(s,false,true);});
   const again=()=>{const n=fresh(S.mode);if(S.mode==='net'){if(!net.ready())return;net.send(n);}hist=[];begin(n);};
   on('again',again);on('endB',again);
   addEventListener('resize',pads);if(document.fonts)document.fonts.ready.then(pads);
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});
   const bg=()=>{const c=getComputedStyle(document.body).backgroundColor;world.setBg(c);const t=document.querySelector('meta[name=theme-color]');if(t)t.content=c;};bg();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',bg);
-  world.setBoard(S,false);show('pMain');
+  world.setBoard(S,true);show('pMain');
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),700);
   const h=cleanCode(location.hash.slice(1));
   if(h.length===5){history.replaceState(null,'',location.pathname+location.search);const n=store.get('net');join(h,!!(n&&n.code===h&&n.host));}
@@ -149,7 +149,7 @@ function init(){
 async function start(){
   const c=document.createElement('canvas');if(!c.getContext('webgl2'))throw Object.assign(Error('webgl'),{gl:true});
   const A=await loadAssets(p=>{$('bal').style.transform='scaleX('+p+')';});
-  world=createWorld($('cv'),sfx,A,{onTap:tap,buzz:p=>{if(audio.on&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}},manual:q.has('manual'),level:q.has('q')?+q.get('q'):undefined});
+  world=createWorld($('cv'),sfx,A,{onTap:tap,leise:ducken,buzz:p=>{if(audio.on&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}},manual:q.has('manual'),level:q.has('q')?+q.get('q'):undefined});
   init();
 }
 start().catch(e=>{console.error(e);$('load')?.remove();$('menu').hidden=true;$('fail').hidden=false;if(!e.gl){$('failT').textContent='Das Laden hat nicht geklappt. Prüfe deine Verbindung und lade die Seite neu.';$('failH').textContent='Ups';}});

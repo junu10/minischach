@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import {linien,linienMat,uMaske,uPx} from './linien.js';
 export const HEIGHT={},FOOT={};
-export const FARBE={w:{koerper:'#e9e6dd',kante:'#2f403b',rauh:.42},b:{koerper:'#2a3034',kante:'#a9bcb6',rauh:.40},draht:'#e6f5c8',tinte:'#17352f',schnitt:'#ff6f59',schnittF:'#ffe6da'};
+export const FARBE={w:{koerper:'#e9e6dd',kante:'#2f403b',rauh:.42},b:{koerper:'#2a3034',kante:'#a9bcb6',rauh:.40},schnitt:'#ff6f59',schnittF:'#ffe6da',achse:'#e6f5c8',
+  draht:{w:['#fbf8ef','#2b4039'],b:['#1b2427','#93aaa3'],s:['#ff7a62','#9a3322'],t:['#f8f774','#55520f']}}; // Draht: Mitte und Rand, je für Weiß, Schwarz, geschlagene Teile und Tipp
 
 export function buildPieces(A){
   const voll={},kante={},draht={},teile={};let o=0;const lies=(T,n)=>{const a=new T(A.bin,o,n);o+=n*T.BYTES_PER_ELEMENT;o+=(4-o%4)%4;return a;},F=(a,k)=>Float32Array.from(a,x=>x/k);
@@ -41,4 +42,6 @@ else{float px=max(fwidth(vP.y),1e-5)*uPx;outgoingLight=mix(outgoingLight,uWarn,1
 export function schattenMat(u){const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});m.onBeforeCompile=sh=>{sh.uniforms.uEb=u.uEb;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vHo;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHo=position.y;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vHo;uniform vec2 uEb;').replace('#include <clipping_planes_fragment>','if(vHo<uEb.x||vHo>uEb.y)discard;\n#include <clipping_planes_fragment>');};m.customProgramCacheKey=()=>'cadschatten';return m;}
 export const kantenMat=weiss=>linienMat({farbe:weiss?FARBE.w.kante:FARBE.b.kante,breite:weiss?.80:.74,kenn:weiss?.85:.2});
-export const drahtMat=(farbe=FARBE.tinte)=>linienMat({farbe,breite:.85});
+export const drahtMat=(art,o={})=>linienMat({farbe:FARBE.draht[art][0],rand:FARBE.draht[art][1],breite:1.5,...o});
+/* Netz, das sich beim Auswählen über die feste Figur legt */
+export const netzMat=weiss=>linienMat({farbe:weiss?FARBE.w.kante:FARBE.b.kante,breite:.55,kenn:weiss?.85:.2,vor:.0022});
