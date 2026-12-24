@@ -3,29 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1113">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h16v32H0z' fill='%23f3eadb'/%3E%3Cpath d='M16 0h16v32H16z' fill='%231d2b2e'/%3E%3Cpath d='M16 6a5 5 0 0 1 3 9c0 5 2 6 4 9v2H9v-2c2-3 4-4 4-9a5 5 0 0 1 3-9z' fill='%2365958c'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#c6c2b8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h16v32H0z' fill='%23dcc29a'/%3E%3Cpath d='M16 0h16v32H16z' fill='%2359635d'/%3E%3Cpath d='M16 6a5 5 0 0 1 3 9c0 5 2 6 4 9v2H9v-2c2-3 4-4 4-9a5 5 0 0 1 3-9z' fill='%232e231b'/%3E%3C/svg%3E">
 <title>Schach 3D</title>
 <style>
-@font-face{font-family:Marcellus;font-weight:400;font-display:swap;src:url(fonts/marcellus-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Jost;font-weight:500;font-display:swap;src:url(fonts/jost-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format("woff2")}
-:root{color-scheme:dark;--rock:#0f1719;--rock2:#1d2b2e;--line:#42575a;--ink:#f7f3ec;--dim:#bccac8;--acc:#a5dccf;--ivory:#f3eadb;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:light;--bg:#c6c2b8;--face:#f7f4ec;--line:#a49e91;--ink:#241d18;--dim:#4a443b;--acc:#22523e;--wood:#2e231b;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#0b1113;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overscroll-behavior:none}
 #stage{position:fixed;inset:0}
 canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
-button,input,.btn{font:600 16px Inter,system-ui,sans-serif;min-height:48px;border-radius:6px;border:1px solid var(--line);color:var(--ink);background:var(--rock2)}
+button,input,.btn{font:600 16px Inter,system-ui,sans-serif;min-height:48px;border-radius:12px;border:1px solid var(--line);color:var(--ink);background:var(--face)}
 button,.btn{padding:0 14px;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
 button:active,.btn:active{transform:translateY(2px)}
 button:disabled{opacity:.42;cursor:default}
 button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-button.on{background:var(--ink);color:#14201f;border-color:var(--ink)}
-.go{background:var(--ivory);color:#14201f;border-color:var(--ivory)}
+button.on{background:var(--ink);color:var(--face);border-color:var(--ink)}
+.go{background:var(--wood);color:#fbf6ec;border-color:var(--wood)}
 [hidden]{display:none!important}
-h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1;text-wrap:balance}
+h1,h2{font-family:Jost,Inter,system-ui,sans-serif;font-weight:500;letter-spacing:-.02em;margin:0;line-height:1;text-wrap:balance}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=5","./pieces.js":"./pieces.js?v=5","./fx.js":"./fx.js?v=5","./frag.js":"./frag.js?v=5","./sound.js":"./sound.js?v=5"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=6","./pieces.js":"./pieces.js?v=6","./fx.js":"./fx.js?v=6","./frag.js":"./frag.js?v=6","./sound.js":"./sound.js?v=6"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -34,11 +34,11 @@ h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
 #hud>*{pointer-events:auto}
 #top{pointer-events:none;padding:calc(12px + var(--st)) 14px 0;text-align:center}
-#status{display:inline-block;font:400 clamp(24px,6.6vw,32px)/1.1 Marcellus,Georgia,serif;text-shadow:0 2px 10px #000,0 0 3px #000}
+#status{display:inline-block;font:500 clamp(24px,6.6vw,32px)/1.1 Jost,Inter,system-ui,sans-serif;text-shadow:none}
 #status{color:var(--ink)}
-#sub{font-size:14px;color:var(--ink);text-shadow:0 1px 6px #000,0 0 3px #000;min-height:20px}
+#sub{font-size:14px;color:var(--ink);text-shadow:none;min-height:20px}
 #bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 10px calc(10px + var(--sb));width:100%;max-width:560px;margin:0 auto}
-#bar button{padding:0 4px;background:rgba(16,26,28,.86)}
+#bar button{padding:0 4px;background:rgba(247,244,236,.86)}
 </style>
 <div id="hud" hidden>
   <div id="top"><div id="status" role="status" aria-live="polite"></div><div id="sub"></div></div>
@@ -49,38 +49,38 @@ h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1
 
 <style>
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
-.sheet{pointer-events:auto;width:100%;max-width:520px;max-height:100%;overflow-y:auto;padding:26px 18px calc(18px + var(--sb));background:linear-gradient(transparent,rgba(9,15,17,.92) 54px)}
-.sheet h1{font-size:clamp(54px,17vw,84px);text-shadow:0 3px 18px #000}
+.sheet{pointer-events:auto;width:100%;max-width:520px;max-height:100%;overflow-y:auto;padding:26px 18px calc(18px + var(--sb));background:linear-gradient(transparent,rgba(198,194,184,.94) 54px)}
+.sheet h1{font-size:clamp(54px,17vw,84px);text-shadow:none}
 .sheet h1 span{color:var(--acc)}
 .sheet p{margin:8px 0 12px;color:var(--dim)}
 .r{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:8px}
 .lab{font-size:14px;color:var(--dim);margin:12px 0 0}
 #pMain{pointer-events:none;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between}
-#hd{text-align:center;padding:calc(26px + var(--st)) 16px 30px;background:linear-gradient(rgba(8,14,16,.78),rgba(8,14,16,.45) 60%,transparent)}
-#hd h1{font-size:clamp(54px,16.5vw,84px);letter-spacing:-.01em;text-shadow:0 2px 24px rgba(0,0,0,.8)}
-#hd h1 span{color:var(--acc)}#hd p{margin:8px 0 0;font-size:17px;color:var(--ink);text-shadow:0 1px 6px #000}
+#hd{text-align:center;padding:calc(26px + var(--st)) 16px 30px;background:none}
+#hd h1{font-size:clamp(54px,16.5vw,84px);letter-spacing:-.01em;text-shadow:none}
+#hd h1 span{color:var(--acc)}#hd p{margin:8px 0 0;font-size:17px;color:var(--ink);text-shadow:none}
 #ctl{pointer-events:auto;width:100%;max-width:480px;margin:0 auto;padding:44px 16px calc(8px + var(--sb));display:flex;flex-direction:column;gap:10px}
-#pMain{background:linear-gradient(transparent 52%,rgba(8,14,16,.82) 74%,rgba(8,14,16,.95))}
+#pMain{background:linear-gradient(transparent 58%,rgba(192,187,176,.80) 72%,rgba(192,187,176,.96))}
 #ctl .r{margin:0;gap:10px}
 #ctl>button,#ctl .r button{min-height:54px;border-radius:12px;font-size:17px}
-#ctl .r button{background:rgba(30,46,49,.74);border-color:rgba(190,220,214,.24)}
-#ctl .go{min-height:58px;font-size:18px;background:linear-gradient(#fbf6ec,#e4d8c4);border:0;box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 8px 22px rgba(0,0,0,.45)}
-#pMain.has #go{background:rgba(30,46,49,.74);color:var(--ink);border:1px solid rgba(190,220,214,.24);box-shadow:none;min-height:54px;font-size:17px}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:12px;background:rgba(6,11,12,.72);border:1px solid rgba(190,220,214,.24)}
-.seg button{min-height:44px;border:0;border-radius:8px;background:none;color:var(--dim)}
-.seg button[aria-pressed=true]{background:rgba(165,220,207,.17);box-shadow:0 0 0 1px rgba(165,220,207,.5) inset;color:#c9f0e6}
+#ctl .r button{background:rgba(247,244,236,.80);border-color:rgba(46,35,27,.20)}
+#ctl .go{min-height:58px;font-size:18px;background:var(--wood);border:0;box-shadow:0 6px 16px rgba(46,35,27,.28)}
+#pMain.has #go{background:rgba(247,244,236,.80);color:var(--ink);border:1px solid rgba(46,35,27,.20);box-shadow:none;min-height:54px;font-size:17px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:12px;background:rgba(140,133,120,.42);border:1px solid rgba(46,35,27,.20)}
+.seg button{min-height:44px;border:0;border-radius:9px;background:none;color:#37312a}
+.seg button[aria-pressed=true]{background:var(--face);color:var(--ink);box-shadow:0 1px 4px rgba(46,35,27,.25)}
 .ic{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:2px}
 .ic button,.ic .btn{flex-direction:column;gap:3px;min-height:56px;padding:4px 0;background:none;border:0;font:400 14px Inter,system-ui,sans-serif;color:var(--dim)}
 .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ic [aria-pressed=true]{color:var(--acc)}
-#code{font:400 46px/1 Marcellus,Georgia,serif;letter-spacing:6px;color:var(--acc);margin:6px 0 10px;user-select:text;-webkit-user-select:text}
-input{width:100%;padding:0 14px;text-transform:uppercase;letter-spacing:4px;background:#0b1113}
+#code{font:500 46px/1 Jost,Inter,system-ui,sans-serif;letter-spacing:6px;color:var(--acc);margin:6px 0 10px;user-select:text;-webkit-user-select:text}
+input{width:100%;padding:0 14px;text-transform:uppercase;letter-spacing:4px;background:var(--bg)}
 input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
 .wa{background:#25d366;border-color:#25d366;color:#04331a}
 .sheet ul{margin:8px 0;padding-left:20px;color:var(--dim)}.sheet li{margin:5px 0}.sheet li b{color:var(--ink)}
-@media(min-width:760px){#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}.sheet{max-width:430px;background:none;padding:18px}.sheet p,.sheet ul,.lab{color:var(--ink);text-shadow:0 1px 5px #000,0 0 3px #000}}
+@media(min-width:760px){#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}.sheet{max-width:430px;background:none;padding:18px}.sheet p,.sheet ul,.lab{color:var(--ink);text-shadow:none}}
 @media(min-width:760px) and (max-height:560px){#menu{padding-left:20px;align-items:flex-end}.sheet{max-width:350px;padding:10px 0}.sheet h1{font-size:46px;white-space:nowrap}.sheet p{margin:2px 0}.lab{margin-top:4px}.r{margin-top:6px}.sheet button,.sheet .btn{min-height:44px}}
-@media(min-width:760px){#pMain{max-width:440px;justify-content:center;background:none}#hd{text-align:left;padding:0 16px 6px;background:none}#ctl{padding-top:18px}#menu::before{content:"";position:absolute;inset:0 34% 0 0;background:linear-gradient(90deg,rgba(8,14,16,.96) 45%,rgba(8,14,16,.7) 68%,transparent);pointer-events:none}#pMain,.sheet{position:relative}}
+@media(min-width:760px){#pMain{max-width:440px;justify-content:center;background:none}#hd{text-align:left;padding:0 16px 6px;background:none}#ctl{padding-top:18px}#menu::before{content:"";position:absolute;inset:0 34% 0 0;background:linear-gradient(90deg,rgba(198,194,184,.96) 45%,rgba(198,194,184,.7) 68%,transparent);pointer-events:none}#pMain,.sheet{position:relative}}
 @media(min-width:760px) and (max-height:560px){#pMain{max-width:360px;justify-content:center}#hd h1{font-size:44px}#hd p{display:none}#ctl{gap:6px;padding:8px 0 4px}#ctl>button,#ctl .r button,#ctl .go,#pMain.has #go{min-height:44px;font-size:16px}.seg button{min-height:44px}.ic button,.ic .btn{min-height:48px}}
 @media(max-height:680px) and (max-width:759px){#hd{padding-top:calc(12px + var(--st))}#hd h1{font-size:46px}#hd p{margin-top:2px;font-size:16px}#ctl{gap:8px;padding-top:20px}#ctl>button,#ctl .r button,#pMain.has #go{min-height:46px}#ctl .go{min-height:50px}.ic button,.ic .btn{min-height:50px}}
 @media(max-height:620px) and (max-width:759px){.sheet h1{font-size:44px}.sheet p{margin:4px 0 8px}}
@@ -129,18 +129,18 @@ input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
 </div>
 
 <style>
-#end{position:fixed;left:0;right:0;bottom:calc(74px + var(--sb));display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px;pointer-events:none;text-align:center}
-#end h2{font-size:clamp(44px,13.5vw,110px);text-shadow:0 4px 28px #000,0 0 4px #000;animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
+#end{position:fixed;left:16px;right:16px;bottom:calc(78px + var(--sb));max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 18px 18px;text-align:center;background:rgba(247,244,236,.94);border-radius:20px;box-shadow:0 12px 34px rgba(46,35,27,.30);animation:up .45s cubic-bezier(.2,.9,.3,1) both}
+#end h2{font-size:clamp(34px,10vw,46px)}
 #end.w h2{color:var(--acc)}#end.b h2{color:var(--acc)}
-#end button{pointer-events:auto;min-width:200px}
-@keyframes pop{from{transform:scale(1.9);opacity:0}}
-#fail,#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#0b1113}
+#end button{width:100%;min-height:54px;border-radius:12px}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+#fail,#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:var(--bg)}
 #load{transition:opacity .6s;pointer-events:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 style="font-size:40px">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p></div>
-<script type="module" src="main.js?v=5"></script>
+<script type="module" src="main.js?v=6"></script>
 </body>
 </html>

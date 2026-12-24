@@ -1,91 +1,84 @@
-# Springer als Skulptur: Form aus weichen Volumen, daraus ein Netz fuer das Spiel (3d/springer.bin)
+# Springer: gezeichnete Silhouette, daraus ein geschnitzter Koerper (3d/springer.bin)
 import numpy as np, sys
-def smin(a,b,k): h=np.clip(.5+.5*(b-a)/k,0,1); return b+(a-b)*h-k*h*(1-h)
-def smax(a,b,k): return -smin(-a,-b,k)
-def rcone(x,y,z,a,b,ra,rb,sz=1.):          # verjuengte Rundung zwischen zwei Punkten
-    ax,ay,az=a;bx,by,bz=b;z=z/sz;az/=sz;bz/=sz
-    dx,dy,dz=bx-ax,by-ay,bz-az;L=dx*dx+dy*dy+dz*dz
-    t=np.clip(((x-ax)*dx+(y-ay)*dy+(z-az)*dz)/L,0,1)
-    return (np.sqrt((x-ax-t*dx)**2+(y-ay-t*dy)**2+(z-az-t*dz)**2)-(ra+(rb-ra)*t))*min(1,sz)
-def ell(x,y,z,c,r,rot=0.):
-    X,Y,Z=x-c[0],y-c[1],z-c[2]
-    if rot: co,si=np.cos(rot),np.sin(rot);X,Y=X*co+Y*si,-X*si+Y*co
-    k0=np.sqrt((X/r[0])**2+(Y/r[1])**2+(Z/r[2])**2);k1=np.sqrt((X/r[0]**2)**2+(Y/r[1]**2)**2+(Z/r[2]**2)**2)+1e-9
-    return k0*(k0-1)/k1
-def spline(P,n=60):                          # Catmull-Rom
-    P=np.array(P,float);Q=np.vstack([2*P[0]-P[1],P,2*P[-1]-P[-2]]);out=[]
-    for i in range(1,len(Q)-2):
-        for t in np.linspace(0,1,n,endpoint=False):
-            a,b,c,d=Q[i-1:i+3];out.append(.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t**3))
-    out.append(P[-1]);return np.array(out)
-def near(x,y,C):                             # Abstand und Weglaenge zur Kurve in der Seitenansicht
-    s=np.r_[0,np.cumsum(np.hypot(*np.diff(C,axis=0).T))];d=np.full(x.shape,9.);S=np.zeros(x.shape);side=np.zeros(x.shape)
-    for i in range(len(C)-1):
-        a,b=C[i],C[i+1];v=b-a;L=v@v;t=np.clip(((x-a[0])*v[0]+(y-a[1])*v[1])/L,0,1);q=np.hypot(x-a[0]-t*v[0],y-a[1]-t*v[1]);m=q<d
-        d=np.where(m,q,d);S=np.where(m,s[i]+t*(s[i+1]-s[i]),S);side=np.where(m,np.sign(v[0]*(y-a[1])-v[1]*(x-a[0])),side)
-    return d,S,side,s[-1]
-# Kammlinie der Maehne: vom Schopf ueber den Nacken bis zum Widerrist
-CREST=spline([(.115,1.115),(.035,1.135),(-.075,1.09),(-.185,.965),(-.255,.80),(-.285,.62),(-.285,.46),(-.265,.335)],14)
-def knight(x,y,z):
-    z=np.abs(z)
-    # Hals und Brust
-    d=rcone(x,y,z,(-.035,.22,0),(-.055,.42,0),.275,.225,.88)
-    d=smin(d,rcone(x,y,z,(-.055,.42,0),(-.095,.68,0),.225,.185,.80),.07)
-    d=smin(d,rcone(x,y,z,(-.095,.68,0),(-.03,.93,0),.185,.150,.76),.07)
-    d=smin(d,rcone(x,y,z,(-.03,.93,0),(.05,1.0,0),.150,.115,.78),.06)
-    d=smin(d,rcone(x,y,z,(.115,.24,0),(.055,.50,0),.165,.135,.98),.08)      # Brust nach vorn gewoelbt
-    # Kopf
-    h=rcone(x,y,z,(.075,.985,0),(.215,.835,0),.118,.092,.86)                 # Stirn
-    h=smin(h,rcone(x,y,z,(.215,.835,0),(.355,.690,0),.090,.066,.90),.05)     # Nasenruecken
-    h=smin(h,ell(x,y,z,(.372,.668,0),(.072,.066,.064),-.75),.035)            # Maul
-    h=smin(h,ell(x,y,z,(.075,.855,.030),(.128,.146,.106),-.35),.028)         # Ganasche
-    h=smin(h,rcone(x,y,z,(.13,.765,0),(.305,.628,0),.066,.044,.95),.035)     # Unterkiefer
-    h=smin(h,ell(x,y,z,(.318,.612,0),(.040,.030,.036),-.6),.02)              # Kinn
-    d=smin(d,h,.045)
-    # Kehle einschneiden, damit der Kopf frei steht
-    d=smax(d,-rcone(x,y,z,(.155,.655,0),(.345,.470,0),.030,.110,3.),.045)
-    # Wangenkante und Jochleiste
-    d=smin(d,rcone(x,y,z,(.160,.905,.078),(.300,.765,.054),.017,.010),.028)
-    # Auge mit Lid
-    d=smax(d,-ell(x,y,z,(.158,.905,.112),(.040,.027,.026),-.7),.018)
-    d=smin(d,ell(x,y,z,(.160,.901,.086),(.026,.019,.021),-.6),.004)
-    d=smin(d,rcone(x,y,z,(.108,.940,.090),(.200,.893,.080),.017,.009),.012)
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.interpolate import RBFInterpolator
+import cv2
+# Punkte (x,y), mit 1 = Ecke. Nase zeigt nach +x
+BODY=[(-.27,-.25,1),(-.272,-.08),(-.285,.06),(-.33,.22),(-.345,.41),(-.312,.60),(-.228,.76),(-.110,.877),(.0,.935),(.075,.945),(.135,.915),(.186,.858),(.230,.772),(.276,.672),(.338,.583),(.405,.513),(.444,.440),(.436,.372),(.388,.330),(.328,.332),(.280,.362),(.205,.368),(.130,.338),(.070,.290),(.044,.232),(.072,.165),(.140,.100),(.205,.040),(.236,-.08),(.24,-.25,1)]
+EAR=[(-.004,.85,1),(.000,.925),(.020,.985),(.074,1.052,1),(.106,.985),(.112,.925),(.104,.85,1)]
+MANE=[(.030,.925),(-.075,.835),(-.165,.695),(-.215,.52),(-.222,.34),(-.190,.18),(-.150,.06)]
+def spl(P,n=24,closed=True):
+    out=[];N=len(P)
+    for i in range(N if closed else N-1):
+        b,c=P[i],P[(i+1)%N];a=P[i-1] if closed or i else None;d=P[(i+2)%N] if closed or i+2<N else None
+        p1,p2=np.array(b[:2],float),np.array(c[:2],float)
+        p0=np.array(a[:2],float) if a is not None and len(b)<3 else 2*p1-p2
+        p3=np.array(d[:2],float) if d is not None and len(c)<3 else 2*p2-p1
+        k=lambda u,v:max(1e-4,np.linalg.norm(v-u)**.5);t0=0;t1=k(p0,p1);t2=t1+k(p1,p2);t3=t2+k(p2,p3)
+        for t in np.linspace(t1,t2,n,endpoint=False):
+            A1=(t1-t)/(t1-t0)*p0+(t-t0)/(t1-t0)*p1;A2=(t2-t)/(t2-t1)*p1+(t-t1)/(t2-t1)*p2;A3=(t3-t)/(t3-t2)*p2+(t-t2)/(t3-t2)*p3
+            B1=(t2-t)/(t2-t0)*A1+(t-t0)/(t2-t0)*A2;B2=(t3-t)/(t3-t1)*A2+(t-t1)/(t3-t1)*A3
+            out.append((t2-t)/(t2-t1)*B1+(t-t1)/(t2-t1)*B2)
+    if not closed: out.append(np.array(P[-1][:2],float))
+    return np.array(out)
+H=.0025;X0,Y0,NX,NY=-.6,-.3,480,620                                       # 2D-Raster
+gx,gy=np.meshgrid(X0+np.arange(NX)*H,Y0+np.arange(NY)*H,indexing='ij')
+def dist(P,s=.004):                                                      # innen positiv
+    S=4;q=spl(P);im=np.zeros((NY*S,NX*S),np.uint8);cv2.fillPoly(im,[np.int32(np.round(((q-[X0,Y0])/H+.5)*S))],1)
+    d=(distance_transform_edt(im)-distance_transform_edt(1-im))/S*H
+    d=cv2.resize(d.astype(np.float32),(NX,NY),interpolation=cv2.INTER_AREA).T
+    return gaussian_filter(d,s/H)
+def curve(P):                                                            # Abstand mit Vorzeichen zur offenen Linie
+    C=spl(P,24,False);d=np.full(gx.shape,9.);sg=np.zeros(gx.shape);S=np.zeros(gx.shape);l=0
+    for a,b in zip(C[:-1],C[1:]):
+        v=b-a;L=v@v;t=np.clip(((gx-a[0])*v[0]+(gy-a[1])*v[1])/L,0,1);q=np.hypot(gx-a[0]-t*v[0],gy-a[1]-t*v[1]);m=q<d
+        d=np.where(m,q,d);sg=np.where(m,np.sign(v[0]*(gy-a[1])-v[1]*(gx-a[0])),sg);S=np.where(m,l+t*L**.5,S);l+=L**.5
+    return d*sg,S/l
+ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+def oval(c,r,rot):
+    X,Y=gx-c[0],gy-c[1];co,si=np.cos(rot),np.sin(rot);return np.sqrt(((X*co+Y*si)/r[0])**2+((-X*si+Y*co)/r[1])**2)
+# halbe Dicke an Stuetzstellen
+TH=[(-.02,-.25,.262),(-.02,-.05,.258),(-.03,.10,.235),(-.30,.10,.225),(.20,.03,.235),(-.08,.26,.200),(-.30,.35,.165),(-.12,.45,.168),(-.27,.62,.128),(-.10,.68,.132),(-.05,.86,.108),(.06,.92,.104),(.03,.55,.150),(.11,.50,.150),(.13,.37,.128),(.17,.84,.104),(.20,.70,.118),(.26,.56,.108),(.32,.45,.096),(.40,.43,.094),(.42,.38,.088),(.34,.35,.076)]
+def build(h=.0065):
+    d,de=dist(BODY),dist(EAR,.003)
+    T=np.array(TH);k=8;f=RBFInterpolator(T[:,:2],T[:,2],kernel='thin_plate_spline',smoothing=2e-4)
+    W=f(np.c_[gx[::k,::k].ravel(),gy[::k,::k].ravel()]).reshape(gx[::k,::k].shape);W=cv2.resize(W,(NY,NX),interpolation=cv2.INTER_CUBIC) if 0 else map_coordinates(W,[np.arange(NX)[:,None]/k*np.ones(NY),np.ones(NX)[:,None]*np.arange(NY)/k],order=3,mode='nearest')
+    W=np.clip(W,.05,.27)
+    # Maehne: ruhige Stufe mit feiner Fuge
+    m,s=curve(MANE);fade=ss(-.01,.10,s)*(1-ss(.86,1.,s));back=ss(-.010,.014,-m)
+    W+=fade*(.020*back-.017*np.exp(-(m/.0105)**2))
+    # Ganasche als weiche Scheibe
+    o=oval((.112,.520),(.150,.176),-.25);low=ss(.70,.40,gy-.35*(gx-.1));W+=(.004+.012*low)*(1-ss(.72,1.10,o))-.012*np.exp(-((o-1.12)/.11)**2)*low
+    # Auge: Mandel mit Lidkante
+    ec=(.187,.752);e=oval(ec,(.050,.030),-.98);W+=-.022*(1-ss(.70,1.20,e))+.026*np.sqrt(np.clip(1-oval(ec,(.035,.0225),-.98)**2,0,1))
+    br=oval((.163,.800),(.075,.020),-.80);W+=.013*np.exp(-br**2*1.1)
     # Nuestern und Maulspalte
-    d=smin(d,ell(x,y,z,(.388,.700,.044),(.030,.025,.020),-.8),.014)
-    d=smax(d,-ell(x,y,z,(.399,.698,.060),(.016,.011,.020),-.9),.008)
-    d=smax(d,-rcone(x,y,z,(.268,.690,0),(.440,.612,0),.0085,.0125,9.),.010)
-    # Maehne: Kamm mit Straehnen, die schraeg ueber den Hals fallen
-    q,S,side,L=near(x,y,CREST)
-    w=np.clip(1-S/L,0,1);r=.052+.020*np.sin(np.pi*np.clip(S/L,0,1))
-    ph=S*30+q*16-q*q*55                                                      # Straehnen schwingen nach unten
-    st=np.sqrt(np.sin(ph)**2+.02)
-    ridge=np.sqrt(q*q+(z*.86)**2)-(r+.011*(st-.6))
-    d=smin(d,ridge,.022)
-    fall=np.clip(1.25-q/.19,0,1)*np.clip((S-.06)/.10,0,1)*np.clip((L+.03-S)/.12,0,1)*np.clip((z-.012)/.05,0,1)
-    d=d-fall*(.016*(st-.62)+.0045*(np.abs(np.sin(ph*2+.6))-.6)+.006)
-    # Schopf auf der Stirn
-    for i,(a,b) in enumerate([((.075,1.105,.012),(.185,.985,.018)),((.060,1.110,.040),(.150,1.000,.052))]): d=smin(d,rcone(x,y,z,a,b,.030,.010),.012)
-    # Ohren: spitz, vorn ausgehoehlt
-    e=rcone(x,y,z,(.020,1.085,.062),(.058,1.275,.082),.054,.008,.85)
-    e=smax(e,-rcone(x,y,z,(.084,1.125,.082),(.096,1.245,.094),.030,.007),.010)
-    d=smin(d,e,.022)
-    return smax(d,.215-y,.012)                                                # Standflaeche
-def grid(h):
-    ax=[np.arange(a,b,h,dtype=np.float32) for a,b in((-.40,.50),(.18,1.31),(-.36,.36))]
-    return ax,knight(*np.meshgrid(*ax,indexing='ij'))
-def normals(P,e=.0025):
-    g=np.stack([knight(*(P+np.eye(3)[i]*e).T)-knight(*(P-np.eye(3)[i]*e).T) for i in range(3)],1);return g/np.linalg.norm(g,axis=1,keepdims=True)
+    n=oval((.405,.442),(.021,.0125),-.75);W-=.026*(1-ss(.55,1.2,n));W+=.009*np.exp(-((n-1.7)/.55)**2)
+    mo,ms=curve([(.300,.402),(.345,.398),(.395,.378),(.450,.372)]);W-=.026*np.exp(-(mo/.0065)**2)*ss(.02,.25,ms)
+    R=.115+.150*(1-ss(-.02,.42,gy))
+    ax=[np.arange(-.40,.50,h),np.arange(-.045,1.16,h),np.arange(-.30,.30001,h)]
+    I=[((ax[0]-X0)/H)[:,None]*np.ones(len(ax[1])),np.ones(len(ax[0]))[:,None]*((ax[1]-Y0)/H)]
+    sm=lambda A:map_coordinates(A,I,order=1,mode='nearest')[...,None]
+    D,DE,WW,RR=sm(d),sm(de),sm(W),sm(R);z=np.abs(ax[2])[None,None];y=ax[1][None,:,None];x=ax[0][:,None,None]
+    A=(np.sqrt((z/WW)**2+(1-np.minimum(D/RR,1))**2)-1)*np.minimum(WW,RR)*.8
+    zc=.048+.20*np.clip(y-.89,0,1);we=.036-.06*np.clip(y-.95,0,.2)
+    B=(np.sqrt(((z-zc)/we)**2+(1-np.minimum(DE/.045,1))**2)-1)*.030
+    B=-smin(-B,(((x-.108+.45*np.maximum(0,y-.97))/.026)**2+((z-zc-.004)/.021)**2+((y-.972)/.052)**2)**.5*.024-.024,.007)   # Ohrmuschel
+    F=smin(A,B,.018);F=np.maximum(F,-.03-y)
+    return ax,F,sm(np.minimum(-m,-(de+.012)*(gy>.8)+9*(gy<=.8)))[...,0]
+def smin(a,b,k): h=np.clip(.5+.5*(b-a)/k,0,1);return b+(a-b)*h-k*h*(1-h)
 if __name__=='__main__':
     from skimage.measure import marching_cubes
-    ax,V=grid(float(sys.argv[1]) if len(sys.argv)>1 else .008);h=ax[0][1]-ax[0][0]
-    v,f,_,_=marching_cubes(V,0,spacing=(h,)*3);v=v+[a[0] for a in ax];f=f[:,::-1]
     import fast_simplification as fs
-    v,f=fs.simplify(v.astype(np.float32),f.astype(np.int32),target_count=int(sys.argv[2]) if len(sys.argv)>2 else 7600,agg=4)
-    v=v.astype(float);n=normals(v)
-    # Flaechen richtig herum drehen
-    fn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);
+    h=.0065;ax,F,MF=build(h);G=gaussian_filter(F,.7)
+    v,f,_,_=marching_cubes(G,0,spacing=(h,)*3)
+    gr=[gaussian_filter(g,.6) for g in np.gradient(G,h)]
+    v,f=fs.simplify(v.astype(np.float32),f.astype(np.int32),target_count=int(sys.argv[2]) if len(sys.argv)>2 else 7600,agg=3)
+    n=np.stack([map_coordinates(g,(v/h).T,order=1,mode='nearest') for g in gr],1);n/=np.linalg.norm(n,axis=1,keepdims=True)
+    fn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]])
     if (fn*n[f].mean(1)).sum()<0: f=f[:,::-1]
-    out=sys.argv[3] if len(sys.argv)>3 else 'springer.bin'
-    with open(out,'wb') as o:
-        o.write(np.array([len(v),len(f)],np.uint32).tobytes());o.write(np.round(v*20000).astype(np.int16).tobytes());o.write(np.uint16(f).tobytes());o.write(np.round(n*127).astype(np.int8).tobytes())
-    print(len(v),len(f))
+    mf=np.clip(map_coordinates(MF,(v[:,:2]/h).T,order=1,mode='nearest')/.05*127,-127,127)
+    v=v+[a[0] for a in ax]
+    with open(sys.argv[1] if len(sys.argv)>1 else 'springer.bin','wb') as o:
+        o.write(np.array([len(v),len(f)],np.uint32).tobytes());o.write(np.round(v*20000).astype(np.int16).tobytes());o.write(np.uint16(f).tobytes());o.write(np.round(n*127).astype(np.int8).tobytes());o.write(np.round(mf).astype(np.int8).tobytes())
+    print(len(v),len(f),v.min(0),v.max(0))
