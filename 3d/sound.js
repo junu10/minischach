@@ -6,7 +6,7 @@ export const audio=A;
 export function unlock(){
   if(!A.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;A.ctx=new C();
     A.out=A.ctx.createDynamicsCompressor();A.out.threshold.value=-10;A.out.ratio.value=5;A.out.connect(A.ctx.destination);
-    for(const n of FILES)fetch('audio/'+n+'.mp3?v=6').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(a=>new Promise((ok,no)=>A.ctx.decodeAudioData(a,ok,no))).then(b=>{A.buf[n]=b;if(n==='ambient')ambient();}).catch(()=>{});}
+    for(const n of FILES)fetch('audio/'+n+'.mp3?v=7').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(a=>new Promise((ok,no)=>A.ctx.decodeAudioData(a,ok,no))).then(b=>{A.buf[n]=b;if(n==='ambient')ambient();}).catch(()=>{});}
   if(A.ctx.state==='suspended')A.ctx.resume();
   return true;
 }
@@ -23,7 +23,7 @@ export function sfx(name,{x=0,v=1,r=1}={}){
 }
 export function setSfx(on){A.on=on;try{localStorage.setItem('ms3d-audio',JSON.stringify({on}));}catch(e){}if(on)unlock();ambient();}
 export function setMusic(on){
-  A.music=on;if(!A.el){A.el=new Audio('audio/music.mp3?v=6');A.el.loop=true;A.el.volume=.75;}
+  A.music=on;if(!A.el){A.el=new Audio('audio/music.mp3?v=7');A.el.loop=true;A.el.volume=.75;}
   if(on){const p=A.el.play();if(p&&p.catch)p.catch(()=>{});}else A.el.pause();
 }
 document.addEventListener('visibilitychange',()=>{const h=document.visibilityState==='hidden';if(A.el){if(h)A.el.pause();else if(A.music)setMusic(true);}if(A.ctx){if(h)A.ctx.suspend();else A.ctx.resume();}});

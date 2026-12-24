@@ -1,5 +1,6 @@
 // Spielablauf und Oberfläche
 import {createWorld} from './world.js';
+import {loadAssets} from './assets.js';
 import {fresh,gen,next,legal,isW,aiMove} from './engine.js';
 import {audio,sfx,unlock,setSfx,setMusic,setFlip} from './sound.js';
 import {createNet,cleanCode} from './net.js';
@@ -9,8 +10,6 @@ const store={get(k){try{return JSON.parse(localStorage.getItem('ms3d-'+k));}catc
 
 let S=fresh('ai'),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',me='w',inMenu=true,playing=false,net=null,netInfo={},queue=[];
 let world;
-try{world=createWorld($('cv'),sfx,{onTap:tap,buzz:p=>{if(audio.on&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}},manual:q.has('manual'),level:q.has('q')?+q.get('q'):undefined});}
-catch(e){console.error(e);$('load').remove();$('menu').hidden=true;$('fail').hidden=false;}
 
 /* ---------- Computergegner im Hintergrund, damit nichts ruckelt ---------- */
 let worker=null,wid=0;const waitW=new Map();
@@ -20,8 +19,8 @@ try{worker=new Worker(new URL('ai-worker.js',import.meta.url),{type:'module'});
 const think=(b,l)=>new Promise(ok=>{if(!worker)return ok(aiMove(b,l));const id=++wid;waitW.set(id,m=>ok(m||aiMove(b,l)));worker.postMessage({id,b,level:l});});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
-/* Aufstellung nur für das Startbild */
-const HERO=['.q.k..','p...pp','....n.','..N...','.P.K.Q','....P.'];
+/* Aufstellung nur für das Startbild: Springer greift König an */
+const HERO=['......','p.....','.p...p','...k..','..N...','P....P'];
 /* ---------- Anzeige ---------- */
 const NAME={w:'Weiß',b:'Schwarz'};
 function draw(){
@@ -40,7 +39,8 @@ function draw(){
 }
 const marks=()=>world.mark(sel,moves,S.last,S.b);
 function save(){if(S.mode!=='net')store.set('game',S.win?null:{S,level});}
-function pads(){world.setPads({t:$('top').offsetHeight+6||84,b:$('bar').offsetHeight+6||72,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0});}
+const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
+function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0});}
 function side(snap){const b=S.mode==='net'?me==='b':S.mode==='two'?S.turn==='b':false;world.setSide(b,snap);setFlip(b);}
 
 /* ---------- Ablauf ---------- */
@@ -52,7 +52,7 @@ function begin(state,intro=true){
 function show(p){ // p: null = Brett, sonst Menüseite
   inMenu=!!p;$('hud').hidden=!!p;$('menu').hidden=!p;for(const i of['pMain','pNet','pRules'])$(i).hidden=i!==p;
   if(p)$('end').hidden=true;else if(S.win&&playing)$('end').hidden=false;
-  draw();pads();world.setMenu(!!p);if(!p)side(true);
+  draw();pads();world.setMenu(!!p,playing);if(!p)side(true);
 }
 async function play(m,remote){
   const g=gid,p=S.b[m[0]][m[1]],cap=S.b[m[2]][m[3]],n=next(S,m),ch=n.b[m[2]][m[3]];
@@ -112,7 +112,7 @@ function netPage(wait){show('pNet');$('nStart').hidden=wait;$('nWait').hidden=!w
 function join(c,asHost){c=cleanCode(c);if(c.length!==5){$('codeIn').focus();return;}playing=false;netPage(true);getNet().join(c,asHost);}
 function leaveNet(){if(net)net.stop();store.set('net',null);}
 
-if(world){
+function init(){
   const on=(i,f)=>$(i).addEventListener('click',()=>{unlock();sfx('ui');f();});
   document.querySelectorAll('[data-lv]').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');level=b.dataset.lv;store.set('level',level);draw();}));
   on('go',()=>{leaveNet();hist=[];begin(fresh('ai'));});
@@ -132,9 +132,20 @@ if(world){
   on('again',again);on('endB',again);
   addEventListener('resize',pads);if(document.fonts)document.fonts.ready.then(pads);
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});
-  world.setBoard({b:HERO.map(r=>r.split('').map(c=>c==='.'?null:c)),capW:[],capB:[]},false);show('pMain');
+  const bg=()=>{const c=getComputedStyle(document.body).backgroundColor;world.setBg(c);const t=document.querySelector('meta[name=theme-color]');if(t)t.content=c;};bg();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',bg);
+  world.setBoard({b:HERO.map(r=>r.split('').map(c=>c==='.'?null:c)),capW:[],capB:[],dreh:{'4,2':-.15}},false);show('pMain');
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),700);
   const h=cleanCode(location.hash.slice(1));
   if(h.length===5){history.replaceState(null,'',location.pathname+location.search);const n=store.get('net');join(h,!!(n&&n.code===h&&n.host));}
   if(dbg)window.dbg={world,play,tap,get sel(){return sel;},clear(){sel=null;moves=[];marks();},get S(){return S;},set S(v){S=v;},begin,get lock(){return lock;}};
 }
+
+/* ---------- Start: erst laden, dann aufbauen ---------- */
+async function start(){
+  const c=document.createElement('canvas');if(!c.getContext('webgl2'))throw Object.assign(Error('webgl'),{gl:true});
+  const klein=(navigator.deviceMemory||8)<=3||Math.min(screen.width,screen.height)*(devicePixelRatio||1)<700;
+  const A=await loadAssets(p=>{$('bal').style.transform='scaleX('+p+')';},klein?1024:2048);
+  world=createWorld($('cv'),sfx,A,{onTap:tap,buzz:p=>{if(audio.on&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}},manual:q.has('manual'),level:q.has('q')?+q.get('q'):undefined});
+  init();
+}
+start().catch(e=>{console.error(e);$('load')?.remove();$('menu').hidden=true;$('fail').hidden=false;if(!e.gl){$('failT').textContent='Das Laden hat nicht geklappt. Prüfe deine Verbindung und lade die Seite neu.';$('failH').textContent='Ups';}});
