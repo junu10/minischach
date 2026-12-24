@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0c0b0e">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h16v32H0z' fill='%238fdcff'/%3E%3Cpath d='M16 0h16v32H16z' fill='%23ff7a33'/%3E%3Cpath d='M16 6a5 5 0 0 1 3 9c0 5 2 6 4 9v2H9v-2c2-3 4-4 4-9a5 5 0 0 1 3-9z' fill='%2317161a'/%3E%3C/svg%3E">
-<title>Schach 3D – Eis gegen Feuer</title>
+<meta name="theme-color" content="#120c08">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h16v32H0z' fill='%23f3e6d0'/%3E%3Cpath d='M16 0h16v32H16z' fill='%233a2418'/%3E%3Cpath d='M16 6a5 5 0 0 1 3 9c0 5 2 6 4 9v2H9v-2c2-3 4-4 4-9a5 5 0 0 1 3-9z' fill='%23c58a35'/%3E%3C/svg%3E">
+<title>Schach 3D</title>
 <style>
-@font-face{font-family:"Big Shoulders";font-weight:800;font-display:swap;src:url(fonts/big-shoulders-display-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:Marcellus;font-weight:400;font-display:swap;src:url(fonts/marcellus-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format("woff2")}
-:root{color-scheme:dark;--rock:#17161a;--rock2:#29272d;--line:#46434c;--ink:#f3f1ee;--dim:#b9b4b0;--ice:#8fdcff;--fire:#ff7a33;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;--rock:#1a120d;--rock2:#33231a;--line:#5d4431;--ink:#f8f0e4;--dim:#d0c0ae;--ice:#e9bd6c;--fire:#e9bd6c;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#0c0b0e;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#120c08;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overscroll-behavior:none}
 #stage{position:fixed;inset:0}
 canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
 button,input,.btn{font:600 16px Inter,system-ui,sans-serif;min-height:48px;border-radius:6px;border:1px solid var(--line);color:var(--ink);background:var(--rock2)}
@@ -20,12 +20,12 @@ button,.btn{padding:0 14px;cursor:pointer;touch-action:manipulation;display:flex
 button:active,.btn:active{transform:translateY(2px)}
 button:disabled{opacity:.42;cursor:default}
 button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
-button.on{background:var(--ink);color:#17161a;border-color:var(--ink)}
-.go{background:var(--ice);color:#06212e;border-color:var(--ice)}
+button.on{background:var(--ink);color:#1a120d;border-color:var(--ink)}
+.go{background:var(--ice);color:#24160a;border-color:var(--ice)}
 [hidden]{display:none!important}
-h1,h2{font-family:"Big Shoulders",Inter,sans-serif;font-weight:800;margin:0;line-height:.92;text-wrap:balance}
+h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1;text-wrap:balance}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=2","./pieces.js":"./pieces.js?v=2","./fx.js":"./fx.js?v=2","./sound.js":"./sound.js?v=2"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -34,11 +34,11 @@ h1,h2{font-family:"Big Shoulders",Inter,sans-serif;font-weight:800;margin:0;line
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
 #hud>*{pointer-events:auto}
 #top{pointer-events:none;padding:calc(12px + var(--st)) 14px 0;text-align:center}
-#status{display:inline-block;font:800 clamp(24px,7vw,32px)/1.05 "Big Shoulders",Inter,sans-serif;text-shadow:0 2px 10px #000,0 0 3px #000}
-#status.w{color:var(--ice)}#status.b{color:var(--fire)}
+#status{display:inline-block;font:400 clamp(24px,6.6vw,32px)/1.1 Marcellus,Georgia,serif;text-shadow:0 2px 10px #000,0 0 3px #000}
+#status{color:var(--ink)}
 #sub{font-size:14px;color:var(--ink);text-shadow:0 1px 6px #000,0 0 3px #000;min-height:20px}
 #bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 10px calc(10px + var(--sb));width:100%;max-width:560px;margin:0 auto}
-#bar button{padding:0 4px;background:rgba(23,22,26,.86)}
+#bar button{padding:0 4px;background:rgba(38,26,19,.88)}
 </style>
 <div id="hud" hidden>
   <div id="top"><div id="status" role="status" aria-live="polite"></div><div id="sub"></div></div>
@@ -49,14 +49,14 @@ h1,h2{font-family:"Big Shoulders",Inter,sans-serif;font-weight:800;margin:0;line
 
 <style>
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
-.sheet{pointer-events:auto;width:100%;max-width:520px;max-height:100%;overflow-y:auto;padding:26px 18px calc(18px + var(--sb));background:linear-gradient(transparent,rgba(12,11,14,.88) 54px)}
-.sheet h1{font-size:clamp(50px,15.5vw,78px);text-shadow:0 3px 18px #000}
-.sheet h1 span:first-child{color:var(--ice)}.sheet h1 span:last-child{color:var(--fire)}
+.sheet{pointer-events:auto;width:100%;max-width:520px;max-height:100%;overflow-y:auto;padding:26px 18px calc(18px + var(--sb));background:linear-gradient(transparent,rgba(18,12,8,.9) 54px)}
+.sheet h1{font-size:clamp(54px,17vw,84px);text-shadow:0 3px 18px #000}
+.sheet h1 span{color:var(--ice)}
 .sheet p{margin:8px 0 12px;color:var(--dim)}
 .r{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:8px}
 .lab{font-size:14px;color:var(--dim);margin:12px 0 0}
-#code{font:800 52px/1 "Big Shoulders",Inter,sans-serif;letter-spacing:6px;color:var(--ice);margin:6px 0 10px;user-select:text;-webkit-user-select:text}
-input{width:100%;padding:0 14px;text-transform:uppercase;letter-spacing:4px;background:#0c0b0e}
+#code{font:400 46px/1 Marcellus,Georgia,serif;letter-spacing:6px;color:var(--ice);margin:6px 0 10px;user-select:text;-webkit-user-select:text}
+input{width:100%;padding:0 14px;text-transform:uppercase;letter-spacing:4px;background:#120c08}
 input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
 .wa{background:#25d366;border-color:#25d366;color:#04331a}
 .sheet ul{margin:8px 0;padding-left:20px;color:var(--dim)}.sheet li{margin:5px 0}.sheet li b{color:var(--ink)}
@@ -66,8 +66,8 @@ input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
 </style>
 <div id="menu">
   <section class="sheet" id="pMain">
-    <h1><span>Eis</span> gegen <span>Feuer</span></h1>
-    <p>Mini-Schach in 3D. Wer den König schlägt, gewinnt.</p>
+    <h1>Schach <span>3D</span></h1>
+    <p>Mini-Schach mit 6×6 Feldern. Wer den König schlägt, gewinnt.</p>
     <button class="go" id="resume" style="width:100%" hidden>Weiterspielen</button>
     <div class="lab" id="lvLab">Gegen den Computer</div>
     <div class="r" role="group" aria-labelledby="lvLab"><button data-lv="easy">Leicht</button><button data-lv="mid">Mittel</button><button data-lv="hard">Schwer</button></div>
@@ -78,7 +78,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
   <section class="sheet" id="pNet" hidden>
     <h2 style="font-size:44px">Online spielen</h2>
     <div id="nStart">
-      <p>Erstelle ein Spiel und schick den Link weiter. Wer erstellt, spielt Eis.</p>
+      <p>Erstelle ein Spiel und schick den Link weiter. Wer erstellt, spielt Weiß.</p>
       <button class="go" id="host" style="width:100%">Spiel erstellen</button>
       <div class="r" style="margin-top:12px"><input id="codeIn" maxlength="5" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" aria-label="Spielcode"><button id="join">Beitreten</button></div>
     </div>
@@ -95,7 +95,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
       <li>Die Figuren ziehen wie im normalen Schach. Bauern gehen immer nur ein Feld.</li>
       <li>Es gibt kein Schachmatt: <b>Wer den König schlägt, gewinnt.</b></li>
       <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
-      <li>Eis beginnt.</li>
+      <li>Weiß beginnt. Die Uhr zeigt nur eure Bedenkzeit an, sie läuft nicht ab.</li>
       <li><b>Kamera:</b> mit einem Finger drehen, mit zwei Fingern zoomen.</li>
     </ul>
     <div class="r"><button data-back>Zurück zum Menü</button></div>
@@ -104,17 +104,17 @@ input::placeholder{letter-spacing:0;text-transform:none;color:var(--dim)}
 
 <style>
 #end{position:fixed;left:0;right:0;bottom:calc(74px + var(--sb));display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px;pointer-events:none;text-align:center}
-#end h2{font-size:clamp(58px,19vw,130px);text-shadow:0 4px 28px #000,0 0 4px #000;animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
+#end h2{font-size:clamp(44px,13.5vw,110px);text-shadow:0 4px 28px #000,0 0 4px #000;animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
 #end.w h2{color:var(--ice)}#end.b h2{color:var(--fire)}
 #end button{pointer-events:auto;min-width:200px}
 @keyframes pop{from{transform:scale(1.9);opacity:0}}
-#fail,#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#0c0b0e}
+#fail,#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#120c08}
 #load{transition:opacity .6s;pointer-events:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 style="font-size:40px">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Arena wird geladen …</p></div>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js?v=2"></script>
 </body>
 </html>

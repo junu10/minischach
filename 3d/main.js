@@ -20,11 +20,11 @@ const think=(b,l)=>new Promise(ok=>{if(!worker)return ok(aiMove(b,l));const id=+
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- Anzeige ---------- */
-const NAME={w:'Eis',b:'Feuer'};
+const NAME={w:'Weiß',b:'Schwarz'};
 function draw(){
   const st=$('status'),sub=$('sub');let t='',s='',cls=S.turn;
   if(S.win){cls=S.win==='draw'?'':S.win;t='';}
-  else if(S.mode==='ai'){t=S.turn==='w'?'Du bist am Zug':'Feuer denkt …';s='Stufe '+{easy:'Leicht',mid:'Mittel',hard:'Schwer'}[level];}
+  else if(S.mode==='ai'){t=S.turn==='w'?'Du bist am Zug':'Computer denkt …';s='Stufe '+{easy:'Leicht',mid:'Mittel',hard:'Schwer'}[level];}
   else if(S.mode==='net'){t=S.turn===me?'Du bist am Zug':'Gegner ist am Zug';s=!netInfo.up?'Verbindung wird wiederhergestellt …':!netInfo.peer?'Warte auf deinen Gegner · Code '+(netInfo.code||''):'Du spielst '+NAME[me];}
   else t=NAME[S.turn]+' ist am Zug';
   st.textContent=t;st.className=cls;sub.textContent=s;
@@ -43,7 +43,7 @@ function side(snap){const b=S.mode==='net'?me==='b':S.mode==='two'?S.turn==='b':
 /* ---------- Ablauf ---------- */
 function begin(state,intro=true){
   gid++;S=state;sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
-  world.setBoard(S,intro);show(null);side(true);marks();draw();save();
+  world.setBoard(S,intro);world.setTurn(S.win?null:S.turn,true);show(null);side(true);marks();draw();save();
   if(S.win)end(false);else ai();
 }
 function show(p){ // p: null = Brett, sonst Menüseite
@@ -59,7 +59,7 @@ async function play(m,remote){
   const brain=S.mode==='ai'&&S.turn==='b'&&!S.win?think(S.b,level):null;
   await world.animateMove(m,cap,ch!==p?ch:null);
   if(g!==gid)return;
-  lock=false;marks();
+  lock=false;marks();world.setTurn(S.win?null:S.turn);
   if(S.win){end(true);return;}
   if(S.mode==='two')setTimeout(()=>{if(g===gid&&!lock&&!inMenu)side(false);},cap?650:250);
   draw();
@@ -90,7 +90,7 @@ function tap({sq,pc}){
 function getNet(){
   return net||(net=createNet({
     onStatus(i){netInfo=i;if(i.started){$('nText').textContent=i.peer?'Dein Gegner ist da.':'Schick den Link an deinen Gegner. Du kannst ruhig zu WhatsApp wechseln.';}else if(i.text)$('nText').textContent=i.text;
-      $('code').textContent=i.code||'';$('inv').hidden=!(i.host&&i.started);if(i.code){const l=link(i.code);$('wa').href='https://wa.me/?text='+encodeURIComponent('Spiel Schach 3D mit mir, Eis gegen Feuer! Einfach öffnen: '+l);}
+      $('code').textContent=i.code||'';$('inv').hidden=!(i.host&&i.started);if(i.code){const l=link(i.code);$('wa').href='https://wa.me/?text='+encodeURIComponent('Spiel Schach 3D mit mir! Einfach öffnen: '+l);}
       if(S.mode==='net')draw();},
     onPeer(){sfx('join');if(inMenu&&!$('pNet').hidden&&S.mode==='net')show(null);},
     onState(n,first){n={...n,mode:'net'};
