@@ -1,12 +1,12 @@
-// Kamera der Startseite: eine lange Fahrt um das Brett – Überblick, dicht an den Figuren entlang, mitten durch die Reihen, von oben – und wieder zurück
+// Kamera der Startseite: eine lange Fahrt um das Brett – Überblick, dicht an den Figuren entlang, mitten durch die Reihen, Überblick von der Ecke, hinter Schwarz vorbei, von oben – und wieder zurück
 /* Je Station: Zeit, Winkel (dazu kommt der Winkel des Überblicks), Neigung, Brennweite als Bildwinkel, Blickpunkt x y z, sichtbare Breite und Höhe in Feldern. Breite 0 = ganzes Brett */
 const TAU=Math.PI*2,W=[
   [0,   0,    0,   20, 0,.1,.1,    0,0],
-  [3.8, .40,  .02, 21, 0,.1,.1,    0,0],
+  [3.8, .30,  .02, 21, 0,.1,.1,    0,0],
   [9,   .48,  .19, 33, -.9,.58,2.35, 3.1,1.9],
   [14.5,1.02, .15, 36, 1.0,.60,2.1, 2.9,1.8],
   [20,  1.74, .17, 44, -.7,.50,0,  4.5,2.3],
-  [25,  2.30, .62, 30, 0,.25,-.5,  5.2,3.4],
+  [25,  2.30, .62, 26, 0,.1,.1,    0,0],
   [30.5,2.98, .20, 34, .5,.72,-2.3,2.7,1.9],
   [36,  3.72, .17, 36, -1.1,.60,-2.2,3.0,1.9],
   [42.5,4.75, .95, 24, 0,.1,0,     0,0]],D=49;

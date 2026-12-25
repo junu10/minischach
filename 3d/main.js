@@ -8,7 +8,7 @@ let vt=0;
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),dbg=q.has('debug');
 const store={get(k){try{return JSON.parse(localStorage.getItem('ms3d-'+k));}catch(e){return null;}},set(k,v){try{v===null?localStorage.removeItem('ms3d-'+k):localStorage.setItem('ms3d-'+k,JSON.stringify(v));}catch(e){}}};
 
-let S=fresh('ai'),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',me='w',inMenu=false,playing=false,net=null,netInfo={},queue=[];
+let S=fresh('ai'),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',me='w',inMenu=true,playing=false,net=null,netInfo={},queue=[];
 let world;
 
 /* ---------- Computergegner im Hintergrund, damit nichts ruckelt ---------- */
@@ -27,24 +27,24 @@ async function tipp(){
 }
 
 /* ---------- Anzeige ---------- */
-const NAME={w:'Weiß',b:'Schwarz'};
+const NAME={w:'Weiß',b:'Schwarz'},STUFE={easy:'Leicht',mid:'Mittel',hard:'Schwer'};
 function draw(){
   const st=$('status'),sub=$('sub');let t='',s='',cls=S.turn;
   if(S.win){cls=S.win==='draw'?'':S.win;t='';}
-  else if(S.mode==='ai'){t=S.turn==='w'?'Du bist am Zug':'Computer denkt …';s='Stufe '+{easy:'Leicht',mid:'Mittel',hard:'Schwer'}[level];}
+  else if(S.mode==='ai'){t=S.turn==='w'?'Du bist am Zug':'Computer denkt …';s='Stufe '+STUFE[level];}
   else if(S.mode==='net'){t=S.turn===me?'Du bist am Zug':'Gegner ist am Zug';s=!netInfo.up?'Verbindung wird wiederhergestellt …':!netInfo.peer?'Warte auf deinen Gegner · Code '+(netInfo.code||''):'Du spielst '+NAME[me];}
   else t=NAME[S.turn]+' ist am Zug';
   st.textContent=t;st.className=cls;sub.textContent=s;
   $('undo').disabled=!hist.length||lock||S.mode==='net';$('tip').hidden=S.mode!=='ai';
   $('again').disabled=S.mode==='net'&&!(net&&net.ready());
   for(const[ids,an,n,i]of[[['sfxB','sfxH'],audio.on,'Ton','#iTon'],[['musB','musH'],audio.music,'Musik','#iMusik']])for(const id of ids){const b=$(id);b.lastElementChild.textContent=n+(an?' an':' aus');b.setAttribute('aria-pressed',an);b.querySelector('use').setAttribute('href',i+(an?'':'Aus'));}
-  document.querySelectorAll('[data-lv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lv===level));
+  {const n=STUFE[level]||STUFE.mid,b=$('lv');b.firstElementChild.textContent=n;b.setAttribute('aria-label','Stufe: '+n+'. Antippen zum Ändern');}
   $('pMain').classList.toggle('has',!($('resume').hidden=!(playing||store.get('game')||store.get('net'))));
 }
 const marks=()=>world.mark(sel,moves,S.last,S.b);
 function save(){if(S.mode!=='net'&&!q.has('finale'))store.set('game',S.win?null:{S,level});}
 const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
-function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
+function pads(){const q=quer.matches;if(!$('pMain').hidden)$('pMain').style.setProperty('--m',$('ctl').offsetHeight+'px');world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,titel:!$('pMain').hidden,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
 function side(snap){const b=S.mode==='net'?me==='b':S.mode==='two'?S.turn==='b':false;world.setSide(b,snap);setFlip(b);}
 
 /* ---------- Ablauf ---------- */
@@ -54,7 +54,6 @@ function begin(state,intro=true,sanft=false){
   if(S.win)end(false);else ai();
 }
 function show(p){ // p: null = Brett, sonst Menüseite
-  if(p)$('hd').classList.toggle('da',!inMenu); // der Schriftzug baut sich beim Öffnen und nach einer Partie auf, nicht nach jeder Unterseite
   inMenu=!!p;$('hud').hidden=!!p;$('menu').hidden=!p;for(const i of['pMain','pNet','pRules'])$(i).hidden=i!==p;
   if(p)$('end').hidden=true;else if(S.win&&playing)$('end').hidden=false;
   draw();pads();world.setMenu(!!p);if(!p)side(true);
@@ -119,7 +118,7 @@ function leaveNet(){if(net)net.stop();store.set('net',null);}
 
 function init(){
   const on=(i,f)=>$(i).addEventListener('click',()=>{unlock();sfx('ui');f();});
-  document.querySelectorAll('[data-lv]').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');level=b.dataset.lv;store.set('level',level);draw();}));
+  on('lv',()=>{const L=Object.keys(STUFE);level=L[(L.indexOf(level)+1)%L.length];store.set('level',level);draw();});
   on('go',()=>{leaveNet();hist=[];begin(fresh('ai'));});
   document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');show('pMain');}));
   on('mTwo',()=>{leaveNet();hist=[];begin(fresh('two'));});

@@ -1,38 +1,23 @@
 #!/usr/bin/env python3
-"""Schriftzug „6×6“ der Startseite als SVG: Ziffern aus Inter Tight, aus dem Schachbrett geschnitten.
-Die 6 ist genau sechs Felder hoch, das Muster läuft über alle Zeichen durch, die Dicke liegt wie beim Brett nach unten.
-Drei Lagen übereinander: Draht, volle Ziffern, Schnittkante. Beim Öffnen läuft der Schnitt einmal von links nach rechts.
-Aufruf: titel.py  -> tauscht den Schriftzug in 3d/index.html zwischen <!--6x6--> und <!--/6x6--> aus"""
-import os
+"""Schriftzug „MINI 6×6“ der Startseite als 3D-Körper: Umrisse aus der Schrift Archivo (OFL 1.1, breit und fett).
+Unten steht 6×6, darauf liegt ein Brett, darauf steht MINI. Einheiten: Felder des Schachbretts.
+Aufruf: titel.py <archivo-latin-standard-normal.woff2>  -> schreibt 3d/schrift.js
+Je Punkt des Umrisses: x, y in Tausendsteln und wie stark andere Teile das Licht dort abhalten (0 bis 9)"""
+import sys, os, math
 from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 from fontTools.pens.recordingPen import DecomposingRecordingPen
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, LineString, box
 from shapely.ops import unary_union
-from shapely.affinity import translate
 
-REIHEN = 6
-DICKE = 5.0
-H = 60.0                      # Höhe der 6 in Zeicheneinheiten
-F = H / REIHEN                # Feldgröße
-WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-f = TTFont(WURZEL + '/fonts/inter-tight-latin-700-normal.woff2')
-gs, cm = f.getGlyphSet(), f.getBestCmap()
+BREIT, LUFT, PLATTE = 6.3, .0, .17                       # Breite des Ganzen, Dicke des Bretts zwischen den Zeilen
+TIEF = {'6': .80, 'M': .64}                              # Dicke der Zeichen
+f = instancer.instantiateVariableFont(TTFont(sys.argv[1]), dict(wght=900, wdth=125))
+gs, cm, hm = f.getGlyphSet(), f.getBestCmap(), f['hmtx']
 
 
-def zug(ch):
-    p = DecomposingRecordingPen(gs)
-    gs[cm[ord(ch)]].draw(p)
-    return p.value
-
-
-def kasten(v):
-    P = [q for _, a in v for q in a if q]
-    return min(x for x, _ in P), min(y for _, y in P), max(x for x, _ in P), max(y for _, y in P)
-
-
-def flach(v, n=14):
-    """Kontur in Vielecke auflösen"""
-    ringe, r, c = [], [], None
+def flach(v, n=8):
+    R, r, c = [], [], None
     for op, a in v:
         if op == 'moveTo':
             r, c = [a[0]], a[0]
@@ -42,111 +27,75 @@ def flach(v, n=14):
             pts = list(a)
             for i in range(len(pts) - 1):
                 k = pts[i]
-                e = pts[-1] if i == len(pts) - 2 else ((pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2)
-                for j in range(1, n + 1):
-                    t = j / n
-                    r.append(tuple((1 - t) ** 2 * c[m] + 2 * t * (1 - t) * k[m] + t * t * e[m] for m in (0, 1)))
-                c = e
-        elif op == 'curveTo':
-            k1, k2, e = a
-            for j in range(1, n + 1):
-                t = j / n
-                r.append(tuple((1 - t) ** 3 * c[m] + 3 * t * (1 - t) ** 2 * k1[m] + 3 * t * t * (1 - t) * k2[m] + t ** 3 * e[m] for m in (0, 1)))
-            c = e
-        elif op == 'closePath':
-            ringe.append(r)
-    P = sorted((Polygon(r) for r in ringe), key=lambda q: -q.area)
-    g = P[0]
-    for q in P[1:]:                                       # gleiche Laufrichtung = Teil der Form, andere = Loch
-        g = g.union(q) if q.exterior.is_ccw == P[0].exterior.is_ccw else g.difference(q)
-    return g.buffer(0)
-
-
-def z(x):
-    s = f'{x:.1f}'
-    return s[:-2] if s.endswith('.0') else s
-
-
-def pfad(v):
-    o = ''
-    for op, a in v:
-        if op == 'moveTo':
-            o += f'M{z(a[0][0])} {z(a[0][1])}'
-        elif op == 'lineTo':
-            o += f'L{z(a[0][0])} {z(a[0][1])}'
-        elif op == 'qCurveTo':
-            pts = list(a)
-            for i in range(len(pts) - 1):
-                k = pts[i]
                 e = pts[-1] if i == len(pts) - 2 else ((k[0] + pts[i + 1][0]) / 2, (k[1] + pts[i + 1][1]) / 2)
-                o += f'Q{z(k[0])} {z(k[1])} {z(e[0])} {z(e[1])}'
-        elif op == 'curveTo':
-            o += 'C' + ' '.join(f'{z(x)} {z(y)}' for x, y in a)
+                r += [tuple((1 - t) ** 2 * c[m] + 2 * t * (1 - t) * k[m] + t * t * e[m] for m in (0, 1)) for t in (j / n for j in range(1, n + 1))]
+                c = e
         elif op == 'closePath':
-            o += 'z'
+            R.append(Polygon(r))
+    o = max(R, key=lambda q: q.area).exterior.is_ccw      # gleiche Laufrichtung = Teil der Form, andere = Loch
+    g = unary_union([q.buffer(0) for q in R if q.exterior.is_ccw == o])
+    weg = [q.buffer(0) for q in R if q.exterior.is_ccw != o]
+    return g.difference(unary_union(weg)) if weg else g
+
+
+def zeile(text, tausch=None):
+    """Zeichen nebeneinander, auf gleiche Gesamtbreite gebracht, jedes steht mit der Unterkante auf 0"""
+    x, Z = 0, []
+    for ch in text:
+        p = DecomposingRecordingPen(gs); gs[cm[ord(ch)]].draw(p)
+        Z.append([ch, x, flach(p.value)]); x += hm[cm[ord(ch)]][0]
+    l = min(q[1] + q[2].bounds[0] for q in Z); r = max(q[1] + q[2].bounds[2] for q in Z); k = BREIT / (r - l)
+    o = []
+    for ch, x, g in Z:
+        a, b, c, d = g.bounds; mal = 1.12 if ch == '×' else 1
+        cx = (x + (a + c) / 2 - l) * k - BREIT / 2
+        o.append((ch, cx, [[(( px - (a + c) / 2) * k * mal, (py - b) * k * mal) for px, py in list(q.coords)[:-1]] for q in [g.exterior, *g.interiors]], (d - b) * k * mal, (c - a) * k * mal))
     return o
 
 
-def ring(co):
-    co = list(co)[:-1]
-    return 'M' + 'L'.join(f'{z(x)} {z(y)}' for x, y in co) + 'z'
+unten, oben = zeile('6×6'), zeile('MINI')
+h66 = max(q[3] for q in unten); y1 = h66 + PLATTE
+alles = [(q, 0.0) for q in unten] + [(q, y1) for q in oben]
+# Ringe ausdünnen: nur so viele Punkte wie nötig
+def duenn(r):
+    q = Polygon(r).simplify(.0022); c = list(q.exterior.coords)[:-1]
+    if q.exterior.is_ccw != Polygon(r).exterior.is_ccw: c.reverse()
+    return c
+teile = []
+for (ch, cx, R, h, b), y0 in alles:
+    R = [duenn(r) for r in R]
+    if not Polygon(R[0]).exterior.is_ccw: R[0].reverse()  # außen links herum, Löcher rechts herum
+    for i in range(1, len(R)):
+        if Polygon(R[i]).exterior.is_ccw: R[i].reverse()
+    teile.append(dict(ch=ch, x=cx, y=y0, h=h, b=b, R=R))
+welt = [Polygon([(x + t['x'], y + t['y']) for x, y in t['R'][0]], [[(x + t['x'], y + t['y']) for x, y in r] for r in t['R'][1:]]) for t in teile] + [box(-BREIT / 2 - .06, h66, BREIT / 2 + .06, y1), box(-9, -1, 9, 0)]
+W = unary_union([g.buffer(-.002) for g in welt])
 
 
-sechs, mal = zug('6'), zug('×')
-b6, bx = kasten(sechs), kasten(mal)
-k = H / (b6[3] - b6[1])                                   # Einheiten der Schrift -> Zeicheneinheiten
-breit6, breitx = (b6[2] - b6[0]) * k, (bx[2] - bx[0]) * k
-luft = 4.2
-schritt = breit6 + breitx + 2 * luft
-schritt = round(schritt / (2 * F)) * 2 * F                # beide Sechsen bekommen dasselbe Muster
-luft = (schritt - breit6 - breitx) / 2
+def dunkel(x, y, nx, ny, D=1.1, n=17):
+    """Anteil des verdeckten Halbraums vor einem Wandpunkt, nahe Wände zählen mehr"""
+    s = g = 0
+    for i in range(n):
+        a = (i + .5) / n * math.pi - math.pi / 2; c = math.cos(a); dx = nx * c - ny * math.sin(a); dy = ny * c + nx * math.sin(a)
+        l = LineString([(x + nx * .008, y + ny * .008), (x + dx * D, y + dy * D)]).intersection(W); g += c
+        if not l.is_empty:
+            s += c * (1 - LineString([(x, y), (x, y + 1e-9)]).distance(l) / D)
+    return s / g
 
 
-def setze(v, dx, dy, b):
-    return [(op, [((x - b[0]) * k + dx, H - (y - b[1]) * k + dy) if (x, y) else None for x, y in a]) for op, a in v]
-
-
-rand = .8
-x0 = rand
-Z = [setze(sechs, x0, 0, b6), setze(mal, x0 + breit6 + luft, -(H - (bx[3] - bx[1]) * k) / 2, bx), setze(sechs, x0 + schritt, 0, b6)]
-B = x0 + schritt + breit6 + rand
-FL = [flach(v) for v in Z]
-
-
-def schub(g, d):
-    """Fläche nach unten geschoben: überstrichene Fläche"""
-    teile = [g, translate(g, 0, d)]
-    for poly in ([g] if isinstance(g, Polygon) else g.geoms):
-        for r in [poly.exterior, *poly.interiors]:
-            c = list(r.coords)
-            for (ax, ay), (bx_, by) in zip(c, c[1:]):
-                q = Polygon([(ax, ay), (bx_, by), (bx_, by + d), (ax, ay + d)])
-                if q.area > 1e-9:
-                    teile.append(q.buffer(0))
-    return unary_union(teile).buffer(0)
-
-
-seite = ''
-for g in FL:
-    s = schub(g, DICKE).simplify(.05)
-    for poly in ([s] if isinstance(s, Polygon) else s.geoms):
-        seite += ring(poly.exterior.coords) + ''.join(ring(r.coords) for r in poly.interiors)
-# Das Malzeichen besteht in der Schrift aus zwei gekreuzten Balken, hier zählt nur der Umriss
-kreuz = FL[1].simplify(.02)
-front = pfad(Z[0]) + ring(kreuz.exterior.coords) + pfad(Z[2])
-ph = (x0 + breit6 / 2 - F / 2) % F                        # Mitte der 6 = Mitte eines Feldes
-hell = ''
-for r in range(REIHEN):
-    c = [c for c in range(-1, int(B // F) + 2) if (r + c) % 2 == 0 and ph + c * F < B]
-    hell += f'M{z(ph + c[0] * F)} {z(r * F)}' + f'm{z(2 * F)} 0'.join([f'h{z(F)}v{z(F)}h-{z(F)}z'] * len(c))
-netz = ''.join(f'M{z(ph + c * F)} 0v{z(H)}' for c in range(int(B // F) + 1)) + ''.join(f'M0 {z(r * F)}h{z(B)}' for r in range(1, REIHEN))
-box = f'viewBox="0 {z(-rand)} {z(B)} {z(H + DICKE + 2 * rand)}"'
-html = (f'<svg class="dr" {box}><path class="nz" clip-path="url(#zk)" d="{netz}"/><use href="#zs"/><use href="#zf"/></svg>'
-        f'<svg class="vo" {box}><clipPath id="zk"><path id="zf" pathLength="1" d="{front}"/></clipPath>'
-        f'<path id="zs" pathLength="1" d="{seite}"/><use href="#zf" class="du"/><path class="he" clip-path="url(#zk)" d="{hell}"/><use href="#zf" class="ka"/></svg>'
-        f'<svg class="sn" {box}><use href="#zs"/><use href="#zf"/></svg>')
-ziel = WURZEL + '/3d/index.html'
-t = open(ziel, encoding='utf-8').read()
-a, e = t.index('<!--6x6-->') + 10, t.index('<!--/6x6-->')
-open(ziel, 'w', encoding='utf-8').write(t[:a] + html + t[e:])
-print(len(html), 'Zeichen, Seitenverhältnis', round(B / (H + DICKE + 2 * rand), 4))
+o = []
+for t in teile:
+    Q = []
+    for r in t['R']:
+        n = len(r); q = []
+        for i, (x, y) in enumerate(r):
+            a, b = r[i - 1], r[(i + 1) % n]; tx, ty = b[0] - a[0], b[1] - a[1]; l = math.hypot(tx, ty) or 1
+            q += [round(x * 1000), round(y * 1000), min(9, round(9 * dunkel(x + t['x'], y + t['y'], ty / l, -tx / l)))]
+        Q.append(q)
+    o.append('{x:%.3f,y:%.3f,h:%.3f,b:%.3f,t:%.2f,r:%s}' % (t['x'], t['y'], t['h'], t['b'], TIEF['6' if t['ch'] in '6×' else 'M'], str(Q).replace(' ', '')))
+ziel = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '3d', 'schrift.js')
+open(ziel, 'w').write('// Schriftzug „MINI 6×6“: Umrisse der Zeichen, erzeugt mit tools/titel.py aus der Schrift Archivo (OFL 1.1)\n'
+    '// x, y: Mitte unten, h: Höhe, b: Breite, t: Dicke, r: Ringe (außen, dann Löcher) mit x, y in Tausendsteln und Abdunklung 0 bis 9\n'
+    'export const ZEICHEN=[\n' + ',\n'.join(o) + '];\n'
+    'export const PLATTE={y:%.3f,h:%.3f,b:%.3f,t:.98},MASS={b:%.3f,h:%.3f};\n' % (h66, PLATTE, BREIT + .12, BREIT, y1 + max(q[3] for q in oben)))
+print('Punkte', sum(len(r) for t in teile for r in t['R']), 'Höhe unten', round(h66, 2), 'gesamt', round(y1 + max(q[3] for q in oben), 2), os.path.getsize(ziel), 'Byte')
