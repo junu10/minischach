@@ -1,5 +1,5 @@
 // Klang: Effekte mit Stereo-Position, Hintergrundgrollen, Musik
-const FILES=['zug1','zug2','zug3','schlag','schnitt','klack','klick','select','ui','licht','herz','hieb','rutsch','wusch','king','promote','join','win','lose','ambient'];
+const FILES=['zug1','zug2','zug3','schlag','schnitt','klack','klick','select','ui','dunkel','riss','knall','regen','stein1','stein2','stein3','promote','join','win','lose','ambient'];
 const A={on:true,music:false,ctx:null,buf:{},el:null,amb:null};
 try{const p=JSON.parse(localStorage.getItem('ms3d-audio')||'{}');if(typeof p.on==='boolean')A.on=p.on;}catch(e){}
 export const audio=A;
@@ -16,12 +16,13 @@ function ambient(){
   A.amb.gain.setTargetAtTime(A.on?.16:0,A.ctx.currentTime,.6);
 }
 let flip=1;export const setFlip=b=>{flip=b?-1:1;};
-export function sfx(name,{x=0,v=1,r=1}={}){
-  const klick=name==='zug'||name==='schlag';if(name==='zug')name='zug'+(1+Math.random()*3|0);
+/* direkt: am Kompressor vorbei, damit der große Knall seine Wucht behält */
+export function sfx(name,{x=0,v=1,r=1,direkt=false}={}){
+  const klick=name==='zug'||name==='schlag';if(name==='zug'||name==='stein')name+=1+Math.random()*3|0;
   if(!A.on||!A.ctx||!A.buf[name])return;
-  try{const c=A.ctx,s=c.createBufferSource(),g=c.createGain();s.buffer=A.buf[name];g.gain.value=v;s.playbackRate.value=r*(.96+Math.random()*.08);s.connect(g);
+  try{const c=A.ctx,s=c.createBufferSource(),g=c.createGain();s.buffer=A.buf[name];g.gain.value=v;s.playbackRate.value=direkt?r:r*(.96+Math.random()*.08);s.connect(g);
     if(klick&&!x){g.connect(A.alle);s.start();return;} // Ziehen und Schlagen klingen genau wie im 2D-Spiel: derselbe trockene Holzklick, ohne Raum und ohne Stereo
-    if(c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=Math.max(-.7,Math.min(.7,x*flip*.24));g.connect(p);p.connect(A.out);}else g.connect(A.out);s.start();
+    if(direkt)g.connect(A.alle);else if(c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=Math.max(-.7,Math.min(.7,x*flip*.24));g.connect(p);p.connect(A.out);}else g.connect(A.out);s.start();
     return d=>{try{g.gain.setTargetAtTime(0,c.currentTime,d/4);s.stop(c.currentTime+d*1.5);}catch(e){}}; // zum vorzeitigen Ausblenden
   }catch(e){}
 }

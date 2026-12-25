@@ -2,3 +2,8 @@ Figuren: eigene CAD-Modelle, erzeugt mit tools/cad.py.
 Nur der Pferdekopf geht auf eine Vorlage zurueck: "Chess Set" von Riley Queen, https://polyhaven.com/a/chess_set,
 CC0 1.0 (frei nutzbar, https://creativecommons.org/publicdomain/zero/1.0/). Kopf vergroessert, Auge, Maul und Maehne neu geschnitzt.
 Studiolicht: aus der Sammlung @pmndrs/assets (CC0), Vorlagen von https://polyhaven.com
+
+Bruchstuecke des Koenigs: berechnet mit tools/bruch.py.
+Klaenge zum Koenigsschlag (dunkel, riss, knall, regen, stein1-3): gemischt mit tools/sfx_explosion.py aus eigenen Klaengen und Aufnahmen,
+alle CC0 1.0: "100 CC0 SFX", "25 CC0 bang / firework SFX", "75 CC0 breaking / falling / hit sfx" und "80 CC0 RPG SFX" von rubberduck (opengameart.org),
+"Sci-fi Sounds" und "Impact Sounds" von Kenney (kenney.nl).

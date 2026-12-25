@@ -21,14 +21,23 @@ void main(){vec4 m=texture2D(tMap,vUv);m.rgb=min(m.rgb,vec3(6.));gl_FragColor=ve
     this.mDown=M(`uniform sampler2D tMap;uniform vec2 uPx;uniform float uHell,uAcc;vec3 M(vec2 u){vec4 t=texture2D(tMap,u);return uAcc>0.?t.rgb/max(t.a,1.):t.rgb;}void main(){vec3 c=M(vUv)*4.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);c+=min(M(vUv+o*uPx),vec3(12.));}c/=8.;
 if(uHell>0.){float l=max(c.r,max(c.g,c.b));c*=max(0.,l-uHell)/max(l,1e-4);}gl_FragColor=vec4(c,1.);}`,{tMap:v(null),uPx:V(),uHell:v(0),uAcc:v(0)});
     this.mUp=M(`uniform sampler2D tMap;uniform vec2 uPx;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);c+=texture2D(tMap,vUv+o*uPx*.5).rgb*2.+texture2D(tMap,vUv+(i<2?vec2(o.y,0.):vec2(0.,o.y))*uPx).rgb;}gl_FragColor=vec4(c/12.,1.);}`,{tMap:v(null),uPx:V()},PLUS);
-    this.mOut=M(`uniform sampler2D tMap,tGlow;uniform float uAcc,uExp,uGlow,uVig,uScharf;uniform vec2 uPx,uAsp;uniform vec4 uSpot;uniform float uSeit;${TIEF(10)}
+    /* uSpot: Scheinwerfer von oben (x, z, Radius, wie dunkel es ringsum wird), uKn: Feuerball aus Licht (Ort, Stärke), uRing: Druckwelle, die das Bild verzerrt (Mitte, Radius, Stärke), uNeg: Negativbild beim Treffer */
+    this.mOut=M(`uniform sampler2D tMap,tGlow;uniform float uAcc,uExp,uGlow,uVig,uScharf,uSeit,uTf,uNeg;uniform vec2 uPx,uAsp;uniform vec4 uSpot,uKn,uRing,uPr;uniform vec3 uSs;uniform mat4 uWelt;${TIEF(10)}
 vec3 neutral(vec3 c){float x=min(c.r,min(c.g,c.b));c-=x<.044?x-x*x*11.36:.022;float s=.84,p=max(c.r,max(c.g,c.b));if(p<s)return c;float d=1.-s,n=1.-d*d/(p+d-s);c*=n/p;return mix(c,vec3(n),1.-1./(.12*(p-n)+1.));}
-vec3 G;float VI;vec3 ton(vec3 h){vec3 c=neutral(max((h+G)*VI,0.));return sqrt(max(mix(c,c*c*(3.-2.*c),.10),0.));}vec4 M(vec2 u){vec4 t=texture2D(tMap,u);return uAcc>0.?vec4(t.rgb/max(t.a,1.),1.):t;}vec3 hol(vec2 o){return M(vUv+o).rgb;}
-void main(){VI=uExp*(1.-uVig*smoothstep(.42,1.05,length((vUv-.5)*uAsp)*1.25))*(1.-uSpot.w*smoothstep(uSpot.z*.55,uSpot.z*1.45,length((vUv-uSpot.xy)*vec2(uSeit,1.12))));G=texture2D(tGlow,vUv).rgb*uGlow;vec4 m=M(vUv);vec3 f=form(vUv,m),dz=f-m.rgb,c=ton(f);
+vec2 U;vec3 G,VI;vec3 ton(vec3 h){vec3 c=neutral(max((h+G)*VI,0.));return sqrt(max(mix(c,c*c*(3.-2.*c),.10),0.));}vec4 M(vec2 u){vec4 t=texture2D(tMap,u);return uAcc>0.?vec4(t.rgb/max(t.a,1.),1.):t;}vec3 hol(vec2 o){return M(U+o).rgb;}
+void main(){U=vUv;vec2 rv=vec2(0.);if(uRing.w>0.){vec2 v=(vUv-uRing.xy)*vec2(uSeit,1.);float r=length(v),b=.035+.13*uRing.z,q=(r-uRing.z)/b;rv=v/max(r,1e-4)/vec2(uSeit,1.)*q*exp(-q*q)*uRing.w*b*smoothstep(0.,.08,r);U=clamp(vUv-rv,0.,1.);}
+VI=vec3(uExp*(1.-uVig*smoothstep(.42,1.05,length((vUv-.5)*uAsp)*1.25)));vec3 plus=vec3(0.);float lit=1.;
+if(uSpot.w+uKn.w>0.){vec3 kn=vec3(0.);if(uTf>.5){vec3 o=uWelt[3].xyz,w=(uWelt*vec4(((U*2.-1.)+uPr.zw)*uPr.xy*weit(U),-weit(U),1.)).xyz,d=w-o,q=w-uKn.xyz;lit=1.-smoothstep(uSpot.z*.74,uSpot.z*1.42,length(w.xz-uSpot.xy)/max(1.-w.y*.13,.2));
+  float t=clamp(dot(uSpot.xy-o.xz,d.xz)/max(dot(d.xz,d.xz),1e-4),0.,1.),y=o.y+d.y*t,R=uSpot.z*max(1.-y*.13,.15),a=length(o.xz+d.xz*t-uSpot.xy)/R;plus=vec3(.80,1.,.93)*uSpot.w*.055*exp(-a*a*2.2)*smoothstep(-.1,1.3,y);
+  t=clamp(dot(uKn.xyz-o,d)/max(dot(d,d),1e-4),0.,1.);vec3 e=o+d*t-uKn.xyz;kn=uKn.w*vec3(1.,.50,.34)/(1.+dot(q,q)*1.7);plus+=vec3(1.,.36,.24)*uKn.w*.16*exp(-dot(e,e)*3.4);}
+ else{float l=length((vUv-uSs.xy)*vec2(uSeit,1.12));lit=1.-smoothstep(uSs.z*.55,uSs.z*1.45,l);kn=uKn.w*vec3(.5,.25,.17)*exp(-l*l*14.);plus=vec3(1.,.36,.24)*uKn.w*.14*exp(-l*l*20.);}
+ VI*=1.-uSpot.w*(1.-lit)+kn;}
+G=texture2D(tGlow,U).rgb*uGlow;vec4 m=M(U);if(uRing.w>0.){m.r=M(U-rv*.10).r;m.b=M(U+rv*.10).b;}vec3 f=form(U,m),dz=f-m.rgb,c=ton(f);
 vec3 a=ton(max(hol(vec2(uPx.x,0.))+dz,0.)),b=ton(max(hol(-vec2(uPx.x,0.))+dz,0.)),d=ton(max(hol(vec2(0.,uPx.y))+dz,0.)),e=ton(max(hol(-vec2(0.,uPx.y))+dz,0.));
-c=clamp(c+(c-(a+b+d+e)*.25)*uScharf,min(c,min(min(a,b),min(d,e)))-.02,max(c,max(max(a,b),max(d,e)))+.02);c=max(c,0.);c*=c;
+c=clamp(c+(c-(a+b+d+e)*.25)*uScharf,min(c,min(min(a,b),min(d,e)))-.02,max(c,max(max(a,b),max(d,e)))+.02);c=max(c,0.);c*=c;c+=plus*(1.-c);
+if(uNeg>0.){bool fig=m.a<.4||(m.a>.75&&m.a<.95);c=mix(c,fig?vec3(.018,.010,.010):mix(vec3(.86,.15,.085),vec3(1.,.80,.66),lit*lit),uNeg);}
 c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c+(rnd()-.5)/255.,1.);}`,
-      {tMap:v(null),tGlow:v(null),uAcc:v(0),uExp:v(1),uGlow:v(.2),uVig:v(.2),uScharf:v(.5),uPx:V(),uAsp:v(new THREE.Vector2(1,1)),uSpot:v(new THREE.Vector4(.5,.5,1,0)),uSeit:v(1),...D});
+      {tMap:v(null),tGlow:v(null),uAcc:v(0),uExp:v(1),uGlow:v(.2),uVig:v(.2),uScharf:v(.5),uPx:V(),uAsp:v(new THREE.Vector2(1,1)),uSeit:v(1),uTf:v(0),uNeg:v(0),uSpot:v(new THREE.Vector4()),uKn:v(new THREE.Vector4()),uRing:v(new THREE.Vector4()),uPr:v(new THREE.Vector4()),uSs:v(new THREE.Vector3(.5,.5,1)),uWelt:v(new THREE.Matrix4()),...D});
     this.okM=this.test(4);this.okS=this.test(0);
   }
   pass(m,t,clear=true){this.q.material=m;const r=this.r,a=r.autoClear;r.autoClear=clear;r.setRenderTarget(t);r.render(this.sc,this.cam);r.autoClear=a;}
@@ -62,7 +71,8 @@ c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));gl_Frag
   ende(src,acc,p,scharf){
     const u=this.mOut.uniforms;let s=src;for(let i=0;i<this.glow.length;i++){const m=this.mDown.uniforms;m.tMap.value=s.texture;const b=i?1:1.6;m.uPx.value.set(b/s.width,b/s.height);m.uHell.value=i?0:1.04;m.uAcc.value=i?0:acc;this.pass(this.mDown,this.glow[i]);s=this.glow[i];}
     for(let i=this.glow.length-1;i>0;i--){const m=this.mUp.uniforms,t=this.glow[i];m.tMap.value=t.texture;m.uPx.value.set(1/t.width,1/t.height);this.pass(this.mUp,this.glow[i-1],false);}
-    u.tMap.value=src.texture;u.tGlow.value=this.glow[0].texture;u.uAcc.value=acc;u.uExp.value=p.exp;u.uGlow.value=p.glow;u.uVig.value=p.vig;u.uScharf.value=scharf;u.uPx.value.set(1/src.width,1/src.height);const a=this.w/this.h;u.uAsp.value.set(a>1?1:a,a>1?1/a:1);u.uSeit.value=a;if(p.spot)u.uSpot.value.set(...p.spot);else u.uSpot.value.w=0;
+    u.tMap.value=src.texture;u.tGlow.value=this.glow[0].texture;u.uAcc.value=acc;u.uExp.value=p.exp;u.uGlow.value=p.glow;u.uVig.value=p.vig;u.uScharf.value=scharf;u.uPx.value.set(1/src.width,1/src.height);const a=this.w/this.h;u.uAsp.value.set(a>1?1:a,a>1?1/a:1);u.uSeit.value=a;
+    const e=p.effekt;u.uTf.value=acc||!this.D.tDepth.value?0:1;u.uNeg.value=e?e.neg:0;if(e){u.uSpot.value.set(...e.spot);u.uSs.value.set(...e.schirm);u.uKn.value.set(...e.knall);u.uRing.value.set(...e.ring);u.uPr.value.set(...e.lin);u.uWelt.value.copy(e.welt);}else u.uSpot.value.w=u.uKn.value.w=u.uRing.value.w=0;
     this.pass(this.mOut,null);
   }
 }

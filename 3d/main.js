@@ -42,7 +42,7 @@ function draw(){
   $('pMain').classList.toggle('has',!($('resume').hidden=!(playing||store.get('game')||store.get('net'))));
 }
 const marks=()=>world.mark(sel,moves,S.last,S.b);
-function save(){if(S.mode!=='net')store.set('game',S.win?null:{S,level});}
+function save(){if(S.mode!=='net'&&!q.has('finale'))store.set('game',S.win?null:{S,level});}
 const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
 function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
 function side(snap){const b=S.mode==='net'?me==='b':S.mode==='two'?S.turn==='b':false;world.setSide(b,snap);setFlip(b);}
@@ -142,6 +142,8 @@ function init(){
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),700);
   const h=cleanCode(location.hash.slice(1));
   if(h.length===5){history.replaceState(null,'',location.pathname+location.search);const n=store.get('net');join(h,!!(n&&n.code===h&&n.host));}
+  // Adresse mit ?finale: Probestellung, in der beide Damen sofort den König schlagen können. Gespeicherte Partien bleiben unberührt
+  else if(q.has('finale'))begin({...fresh('two'),b:['r..k.r','p.p..p','.n....','.p.Q..','P.P.qP','.N.K.R'].map(r=>[...r].map(c=>c==='.'?null:c))},false);
   if(dbg)window.dbg={world,play,tap,get sel(){return sel;},clear(){sel=null;moves=[];marks();},get S(){return S;},set S(v){S=v;},begin,get lock(){return lock;}};
 }
 

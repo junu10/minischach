@@ -1,15 +1,16 @@
 # Baut 3d/satz/: Schachfiguren als CAD-Modelle (Drehprofile, Zinnen, Krone, Kreuz) mit Konstruktionskanten.
 # Nur der Pferdekopf stammt aus einer frei nutzbaren Vorlage: "Chess Set" von Riley Queen, polyhaven.com (CC0), umgeformt und nachgeschnitten.
 # Aufruf: gcc -O3 -march=native -fassociative-math -fno-signed-zeros -fno-trapping-math -fno-math-errno -fopenmp -o /tmp/ao tools/ao.c -lm && python3 -I tools/cad.py <Ordner mit chess_set_2k.gltf>   (braucht numpy, scipy, manifold3d)
-import json,sys,os,subprocess,numpy as np,manifold3d as m3
+import json,sys,os,subprocess,functools,numpy as np,manifold3d as m3
 from scipy.interpolate import PchipInterpolator as PC
-SRC=sys.argv[1];OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','3d','satz');Q=.0579;SEG=56   # ein Feld = 57,9 mm
-g=json.load(open(SRC+'/chess_set_2k.gltf'));B=open(SRC+'/chess_set.bin','rb').read()
+SRC=sys.argv[1] if len(sys.argv)>1 else '';OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','3d','satz');Q=.0579;SEG=56   # ein Feld = 57,9 mm
+@functools.lru_cache(None)
+def vorlage(): return json.load(open(SRC+'/chess_set_2k.gltf')),open(SRC+'/chess_set.bin','rb').read()
 def acc(i):
-    a=g['accessors'][i];b=g['bufferViews'][a['bufferView']];o=b.get('byteOffset',0)+a.get('byteOffset',0)
+    g,B=vorlage();a=g['accessors'][i];b=g['bufferViews'][a['bufferView']];o=b.get('byteOffset',0)+a.get('byteOffset',0)
     return np.frombuffer(B,{5126:'<f4',5123:'<u2',5125:'<u4'}[a['componentType']],a['count']*{'SCALAR':1,'VEC2':2,'VEC3':3}[a['type']],o).reshape(a['count'],-1)
 def mesh(n):
-    m=g['meshes'][[x for x in g['nodes'] if x.get('name')==n][0]['mesh']]['primitives'];assert len(m)==1;at=m[0]['attributes']
+    g=vorlage()[0];m=g['meshes'][[x for x in g['nodes'] if x.get('name')==n][0]['mesh']]['primitives'];assert len(m)==1;at=m[0]['attributes']
     return acc(at['POSITION']).astype(float)/Q,acc(at['NORMAL']).astype(float),acc(at['TEXCOORD_0']).astype(float),acc(m[0]['indices']).reshape(-1,3).astype(int)
 # Pferd: alte Hoehe -> neue Hoehe, Breitenfaktor
 K={'N':[(0,0,1.0),(.2,.19,1.0),(.27,.25,1.02),(.5,.43,1.05),(.7,.62,1.16),(.9,.82,1.26),(1.3,1.22,1.26)]}
