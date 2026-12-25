@@ -39,41 +39,25 @@ function draw(){
   $('again').disabled=S.mode==='net'&&!(net&&net.ready());
   for(const[ids,an,n,i]of[[['sfxB','sfxH'],audio.on,'Ton','#iTon'],[['musB','musH'],audio.music,'Musik','#iMusik']])for(const id of ids){const b=$(id);b.lastElementChild.textContent=n+(an?' an':' aus');b.setAttribute('aria-pressed',an);b.querySelector('use').setAttribute('href',i+(an?'':'Aus'));}
   {const n=STUFE[level]||STUFE.mid,b=$('lv');b.firstElementChild.textContent=n;b.setAttribute('aria-label','Stufe: '+n+'. Antippen zum Ändern');}
-  $('pMain').classList.toggle('has',!($('resume').hidden=!(playing&&(!S.win||S.mode==='net')||store.get('game')||store.get('net'))));
+  $('pMain').classList.toggle('has',!($('resume').hidden=!(playing||store.get('game')||store.get('net'))));
 }
 const marks=()=>world.mark(sel,moves,S.last,S.b);
 function save(){if(S.mode!=='net'&&!q.has('finale'))store.set('game',S.win?null:{S,level});}
 const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
-function pads(){const q=quer.matches;if(!$('pMain').hidden)$('pMain').style.setProperty('--m',$('ctl').offsetHeight+'px');world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
+function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
 function side(snap){const b=S.mode==='net'?me==='b':S.mode==='two'?S.turn==='b':false;world.setSide(b,snap);setFlip(b);}
-
-/* ---------- Startseite: Musterpartien spielen sich von selbst, ohne Ton. Je Zug vier Ziffern: von Reihe und Spalte, nach Reihe und Spalte ---------- */
-const PARTIEN=['5433042342321222322322332314031452023344534405024030024245354241','42321020433304254131203144343140342501223322405152510050515011225052022054421425','40301121302102205020012041311021312015254434132342322534322134452112041254350535','51321020403001224131203142312230503012223211021131221322300011004333002053432021','44341121433315253425042541311020403020314231051552432130513013234535030431211221'];
-const ruhig=matchMedia('(prefers-reduced-motion: reduce)');let schau=null; // schau: laufende Vorführung, sonst null
-async function vorfuehren(frisch){
-  if(ruhig.matches)return;const id=schau={},da=()=>schau===id;let n=Math.random()*PARTIEN.length|0;
-  for(let k=0;k<6;k++){
-    let D=fresh('two');if(!frisch)world.setBoard(D,true);frisch=false;const Z=k<5?PARTIEN[(n+k)%PARTIEN.length]:''; // nach fünf Partien bleibt die Grundstellung stehen
-    await world.pause(2.6);
-    for(let i=0;i<Z.length&&da();i+=4){const m=[...Z.slice(i,i+4)].map(Number),p=D.b[m[0]][m[1]],c=D.b[m[2]][m[3]],N=next(D,m),ch=N.b[m[2]][m[3]];await world.animateMove(m,c,ch!==p?ch:null);D=N;await world.pause(c?.95:.70);}
-    await world.pause(2);if(!da())return;
-  }
-}
-/* Die eigene Partie wieder aufs Brett stellen */
-function zurueckstellen(){if(schau){schau=null;world.setBoard(S,false,true);marks();}}
 
 /* ---------- Ablauf ---------- */
 function begin(state,intro=true,sanft=false){
-  gid++;ducken(false);S=state;sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;schau=null;
+  gid++;ducken(false);S=state;sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
   world.setBoard(S,intro,sanft);world.setTurn(S.win?null:S.turn,true);show(null);side(true);marks();draw();save();
   if(S.win)end(false);else ai();
 }
-let bereit=false;
-const farbe=()=>{document.body.classList.toggle('start',inMenu);const t=document.querySelector('meta[name=theme-color]');if(t)t.content=getComputedStyle(document.body).backgroundColor;}; // Startseite dunkel, Spiel grün, auch in der Leiste des Browsers
 function show(p){ // p: null = Brett, sonst Menüseite
+  const aus=p==='pMain'&&playing&&S.win&&S.mode!=='net';if(aus){gid++;ducken(false);playing=lock=false;S=fresh(S.mode);hist=[];sel=null;moves=[];} // zu Ende gespielt: Die Startseite zeigt wieder die Grundstellung
   inMenu=!!p;$('hud').hidden=!!p;$('menu').hidden=!p;for(const i of['pMain','pNet','pRules'])$(i).hidden=i!==p;
   if(p)$('end').hidden=true;else if(S.win&&playing)$('end').hidden=false;
-  draw();pads();world.setMenu(!!p);farbe();if(!p){zurueckstellen();side(true);}else if(p==='pMain'&&!schau&&!(playing&&!S.win))vorfuehren(!bereit);bereit=true;
+  draw();pads();world.setMenu(!!p);if(aus){world.setBoard(S,true);marks();}if(!p)side(true);
 }
 async function play(m,remote){
   const g=gid,p=S.b[m[0]][m[1]],cap=S.b[m[2]][m[3]],n=next(S,m),ch=n.b[m[2]][m[3]];
@@ -118,7 +102,7 @@ function getNet(){
       if(S.mode==='net')draw();},
     onPeer(){sfx('join');if(inMenu&&!$('pNet').hidden&&S.mode==='net')show(null);},
     onState(n,first){n={...n,mode:'net'};
-      if(first){me=net.isHost?'w':'b';store.set('net',{code:net.code,host:net.isHost});const waitHere=net.isHost&&!n.last;gid++;hist=[];S=n;if(waitHere){sel=null;moves=[];lock=false;playing=true;schau=null;world.setBoard(S,false);draw();}else begin(n);return;}
+      if(first){me=net.isHost?'w':'b';store.set('net',{code:net.code,host:net.isHost});const waitHere=net.isHost&&!n.last;gid++;hist=[];S=n;if(waitHere){sel=null;moves=[];lock=false;playing=true;world.setBoard(S,false);draw();}else begin(n);return;}
       queue.push(n);if(!lock)drain();}
   }));
 }
@@ -154,7 +138,8 @@ function init(){
   on('again',again);on('endB',again);
   addEventListener('resize',pads);if(document.fonts)document.fonts.ready.then(pads);
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});
-  const bg=()=>{world.setBg(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());farbe();};bg();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',bg);
+  addEventListener('gesturestart',e=>e.preventDefault()); // iPhone: Seite nicht mit zwei Fingern vergrößern
+  const bg=()=>{const c=getComputedStyle(document.body).backgroundColor;world.setBg(c);const t=document.querySelector('meta[name=theme-color]');if(t)t.content=c;};bg();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',bg);
   world.setBoard(S,true);show('pMain');
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),700);
   const h=cleanCode(location.hash.slice(1));
@@ -168,7 +153,7 @@ function init(){
 async function start(){
   const c=document.createElement('canvas');if(!c.getContext('webgl2'))throw Object.assign(Error('webgl'),{gl:true});
   const A=await loadAssets(p=>{$('bal').style.transform='scaleX('+p+')';});
-  world=createWorld($('cv'),(...a)=>schau&&inMenu?null:sfx(...a),A,{onTap:tap,leise:ducken,buzz:p=>{if(!schau&&audio.on&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}},manual:q.has('manual'),level:q.has('q')?+q.get('q'):undefined});
+  world=createWorld($('cv'),sfx,A,{onTap:tap,leise:ducken,buzz:p=>{if(audio.on&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}},manual:q.has('manual'),level:q.has('q')?+q.get('q'):undefined});
   init();
 }
 start().catch(e=>{console.error(e);$('load')?.remove();$('menu').hidden=true;$('fail').hidden=false;if(!e.gl){$('failT').textContent='Das Laden hat nicht geklappt. Prüfe deine Verbindung und lade die Seite neu.';$('failH').textContent='Ups';}});
