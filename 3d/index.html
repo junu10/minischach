@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#00463c">
+<meta name="theme-color" content="#03201b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mini-Schach">
@@ -23,7 +23,10 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0b2420;--card:#123530}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+/* Startseite: dunkles Studio, im Spiel dann das Grün des 2D-Spiels */
+#menu,#load{--bg:#03201b;--card:#10433b}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overscroll-behavior:none}
+body.start{background:#03201b}
 #stage{position:fixed;inset:0}
 canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 canvas.zieht{cursor:grabbing}
@@ -49,7 +52,7 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #sub{font-size:14px;color:var(--soft);min-height:20px;text-shadow:0 1px 6px rgba(0,30,26,.7)}
 /* Menü */
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
-#pMain{width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;--m:220px;background:linear-gradient(rgba(0,26,22,.60),rgba(0,26,22,.28) 14%,transparent 23%),linear-gradient(transparent calc(100% - var(--m) - 30px),color-mix(in srgb,var(--bg) 82%,transparent) calc(100% - var(--m) + 34px),var(--bg) calc(100% - var(--m) + 130px))} /* --m: Höhe der Knöpfe */
+#pMain{width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;--m:220px;background:linear-gradient(rgba(1,16,13,.50),transparent 20%),linear-gradient(transparent calc(100% - var(--m) - 60px),rgba(1,16,13,.72) calc(100% - var(--m) + 60px),rgba(1,16,13,.92))} /* --m: Höhe der Knöpfe */
 #hd{padding:calc(24px + var(--st)) 16px 14px;text-align:center}
 /* 6.68em = Breite des Titels, damit schließt er links und rechts mit den Knöpfen ab */
 #hd h1{white-space:nowrap;font:900 min(calc((100vw - 32px)/6.68),84px)/1 "Big Shoulders","Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.004em;text-shadow:0 2px 18px rgba(0,30,26,.55)}
@@ -85,7 +88,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 #load div{width:min(240px,60vw);height:6px;border-radius:3px;background:var(--card);overflow:hidden}
 #bal{display:block;height:100%;background:var(--soft);transform:scaleX(0);transform-origin:left;transition:transform .3s}
 /* Breite Bildschirme: Menü links auf einem weichen dunklen Verlauf, damit es auch vor Figuren gut lesbar bleibt */
-@media(orientation:landscape) and (min-width:540px){#menu::before{content:"";position:absolute;inset:0 auto 0 0;width:min(66%,calc(6vw + 690px));background:linear-gradient(90deg,rgba(0,34,29,.90),rgba(0,34,29,.84) 38%,rgba(0,34,29,.52) 66%,transparent)}#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}#pMain,.sheet{position:relative;max-width:440px;background:none}#pMain{justify-content:center}#hd{text-align:left;padding:0 16px 4px}#hd h1{font-size:61px}#ctl{padding-top:14px}.sheet{padding:18px}}
+@media(orientation:landscape) and (min-width:540px){#menu::before{content:"";position:absolute;inset:0 auto 0 0;width:min(66%,calc(6vw + 690px));background:linear-gradient(90deg,rgba(1,18,15,.86),rgba(1,18,15,.76) 38%,rgba(1,18,15,.42) 66%,transparent)}#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}#pMain,.sheet{position:relative;max-width:440px;background:none}#pMain{justify-content:center}#hd{text-align:left;padding:0 16px 4px}#hd h1{font-size:61px}#ctl{padding-top:14px}.sheet{padding:18px}}
 @media(orientation:landscape) and (min-width:540px) and (max-height:560px){#menu{padding-left:20px}#pMain,.sheet{max-width:360px}#hd{padding:0}#hd h1{font-size:53.8px}#ctl{gap:6px;padding:8px 0 4px}#ctl>button,#ctl .r button,#ctl .go,.ki,.has .ki,.sheet button,.sheet .btn{min-height:46px;font-size:16px}#go,.has #go{font-size:16px}#ctl{gap:8px}.sheet{padding:10px 0}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}}
 @media(orientation:portrait) and (max-height:680px){#hd{padding-top:calc(12px + var(--st));padding-bottom:6px}#ctl{gap:8px;padding-top:16px}#ctl>button,#ctl .r button,.has .ki{min-height:48px}#ctl .go,.ki{min-height:54px}.sheet h2{font-size:34px}}
 @media(orientation:landscape) and (min-width:540px) and (max-height:345px){#hd h1{font-size:40px}#ctl{padding-top:5px}}
@@ -95,9 +98,9 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 @media(orientation:landscape) and (min-width:900px) and (min-height:561px){#top{grid-template-columns:minmax(0,1fr)}#sfxH,#musH{position:fixed;left:clamp(24px,8vw,160px);width:96px;min-height:68px;font-size:14px;gap:4px;border-radius:10px}#sfxH{bottom:calc(50% + 6px)}#musH{top:calc(50% + 6px)}.tg:hover{background:var(--card)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=16","./pieces.js":"./pieces.js?v=14","./linien.js":"./linien.js?v=14","./post.js":"./post.js?v=14","./assets.js":"./assets.js?v=14","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./fahrt.js":"./fahrt.js?v=16","./bruch.js":"./bruch.js?v=14"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=17","./pieces.js":"./pieces.js?v=17","./linien.js":"./linien.js?v=14","./post.js":"./post.js?v=17","./assets.js":"./assets.js?v=14","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
 </head>
-<body>
+<body class="start">
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
 <svg hidden aria-hidden="true"><defs>
 <symbol id="iTon" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500H4zM15.500 8.500a5 5 0 0 1 0 7M18 6a8.500 8.500 0 0 1 0 12"/></symbol>
@@ -166,6 +169,6 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
-<script type="module" src="main.js?v=17"></script>
+<script type="module" src="main.js?v=18"></script>
 </body>
 </html>

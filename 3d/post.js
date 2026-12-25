@@ -21,6 +21,8 @@ void main(){vec4 m=texture2D(tMap,vUv);m.rgb=min(m.rgb,vec3(6.));gl_FragColor=ve
     this.mDown=M(`uniform sampler2D tMap;uniform vec2 uPx;uniform float uHell,uAcc;vec3 M(vec2 u){vec4 t=texture2D(tMap,u);return uAcc>0.?t.rgb/max(t.a,1.):t.rgb;}void main(){vec3 c=M(vUv)*4.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);c+=min(M(vUv+o*uPx),vec3(12.));}c/=8.;
 if(uHell>0.){float l=max(c.r,max(c.g,c.b));c*=max(0.,l-uHell)/max(l,1e-4);}gl_FragColor=vec4(c,1.);}`,{tMap:v(null),uPx:V(),uHell:v(0),uAcc:v(0)});
     this.mUp=M(`uniform sampler2D tMap;uniform vec2 uPx;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);c+=texture2D(tMap,vUv+o*uPx*.5).rgb*2.+texture2D(tMap,vUv+(i<2?vec2(o.y,0.):vec2(0.,o.y))*uPx).rgb;}gl_FragColor=vec4(c/12.,1.);}`,{tMap:v(null),uPx:V()},PLUS);
+    // Spiegelbild weichzeichnen und verkleinern. uS: benutzter Teil der Vorlage
+    this.mWeich=M(`uniform sampler2D tMap;uniform vec2 uPx,uS;void main(){vec2 u=vUv*uS;vec3 c=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)c+=min(texture2D(tMap,min(u+vec2(float(i),float(j))*uPx*1.5,uS-uPx*.5)).rgb,vec3(3.))*(i==0?2.:1.)*(j==0?2.:1.);gl_FragColor=vec4(c/16.,1.);}`,{tMap:v(null),uPx:V(),uS:V()});
     /* uSpot: Scheinwerfer von oben (x, z, Radius, wie dunkel es ringsum wird), uKn: Feuerball aus Licht (Ort, Stärke), uRing: Druckwelle, die das Bild verzerrt (Mitte, Radius, Stärke), uNeg: Negativbild beim Treffer */
     this.mOut=M(`uniform sampler2D tMap,tGlow;uniform float uAcc,uExp,uGlow,uVig,uScharf,uSeit,uTf,uNeg;uniform vec2 uPx,uAsp;uniform vec4 uSpot,uKn,uRing,uPr;uniform vec3 uSs;uniform mat4 uWelt;${TIEF(10)}
 vec3 neutral(vec3 c){float x=min(c.r,min(c.g,c.b));c-=x<.044?x-x*x*11.36:.022;float s=.84,p=max(c.r,max(c.g,c.b));if(p<s)return c;float d=1.-s,n=1.-d*d/(p+d-s);c*=n/p;return mix(c,vec3(n),1.-1./(.12*(p-n)+1.));}
@@ -41,6 +43,7 @@ c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));gl_Frag
     this.okM=this.test(4);this.okS=this.test(0);
   }
   pass(m,t,clear=true){this.q.material=m;const r=this.r,a=r.autoClear;r.autoClear=clear;r.setRenderTarget(t);r.render(this.sc,this.cam);r.autoClear=a;}
+  weich(a,b,vb,vh,w,h){const u=this.mWeich.uniforms;u.tMap.value=a.texture;u.uPx.value.set(1/a.width,1/a.height);u.uS.value.set(vb/a.width,vh/a.height);b.viewport.set(0,0,w,h);this.pass(this.mWeich,b);}
   rt(w,h,o={}){return new THREE.WebGLRenderTarget(Math.max(1,Math.round(w)),Math.max(1,Math.round(h)),{type:THREE.HalfFloatType,depthBuffer:false,...o});}
   // Liest das Gerät Tiefenwerte richtig zurück? Falls nicht, entfällt nur die Abdunklung.
   test(n){

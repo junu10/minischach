@@ -1,7 +1,7 @@
 // Figuren als CAD-Modelle: Volumenkörper mit Konstruktionskanten, Drahtmodell und Einzelteilen für die Explosionszeichnung
 import * as THREE from 'three';
 import {linien,linienMat,uMaske,uPx,DREH} from './linien.js';
-export const HEIGHT={},FOOT={};
+export const HEIGHT={},FOOT={},uGlanz={value:new THREE.Vector2(.22,0)}; // uGlanz: Rauheit im Studio und wie stark sie gilt (Startseite)
 export const FARBE={w:{koerper:'#e9e6dd',kante:'#2f403b',rauh:.42},b:{koerper:'#2a3034',kante:'#a9bcb6',rauh:.40},schnitt:'#ff6f59',schnittF:'#ffe6da',achse:'#e6f5c8',
   draht:{w:['#fbf8ef','#2b4039'],b:['#1b2427','#93aaa3'],s:['#ff7a62','#9a3322'],t:['#f8f774','#55520f']}}; // Draht: Mitte und Rand, je für Weiß, Schwarz, geschlagene Teile und Tipp
 
@@ -24,12 +24,13 @@ export function buildPieces(A){
    Mit T (Lage je Stück: Ort und Größe, Drehung) zeichnet sie alle Bruchstücke des Königs auf einmal, innen glüht das Material (uGl) ---------- */
 const WARN=new THREE.Color(FARBE.schnitt),FL=new THREE.Color(FARBE.schnittF),LAGE=T=>`attribute float aT;uniform vec4 uT[${T.value.length/4}];${DREH}`;
 export function flaeche(weiss,schnitt,T){
-  const F=weiss?FARBE.w:FARBE.b,u={uSel:{value:0},uEb:{value:new THREE.Vector2(-9,9)},uLa:{value:99},uHu:{value:1},uMaske,uPx,uWarn:{value:WARN},uFl:{value:FL},uGl:{value:0}},m=new THREE.MeshStandardMaterial({color:F.koerper,roughness:F.rauh,metalness:0,envMapIntensity:weiss?1:1.5,side:schnitt?THREE.DoubleSide:THREE.FrontSide});if(T)u.uT=T;m.userData.u=u;
+  const F=weiss?FARBE.w:FARBE.b,u={uSel:{value:0},uEb:{value:new THREE.Vector2(-9,9)},uLa:{value:99},uHu:{value:1},uMaske,uPx,uGlanz,uWarn:{value:WARN},uFl:{value:FL},uGl:{value:0}},m=new THREE.MeshStandardMaterial({color:F.koerper,roughness:F.rauh,metalness:0,envMapIntensity:weiss?1:1.5,side:schnitt?THREE.DoubleSide:THREE.FrontSide});if(T)u.uT=T;m.userData.u=u;
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aDk;varying float vDk;varying vec3 vP;'+(schnitt?'varying vec3 vAu;':'')+(T?'varying vec3 vF;'+LAGE(T):'')).replace('#include <begin_vertex>',(T?'vec3 transformed=dreh(tB,position)*tA.w+tA.xyz;vF=normal;':'#include <begin_vertex>')+'\nvDk=aDk;vP=position;'+(schnitt?'vAu=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;':''));
     if(T)sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','vec4 tA=uT[int(aT)*2],tB=uT[int(aT)*2+1];vec3 objectNormal=dreh(tB,normal);');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n#define SUCH .011\nuniform float uSel,uMaske,uLa,uHu,uPx,uGl;uniform vec2 uEb;uniform vec3 uWarn,uFl;varying float vDk;varying vec3 vP;'+(schnitt?'varying vec3 vAu;':'')+(T?'varying vec3 vF;':''))
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n#define SUCH .011\nuniform float uSel,uMaske,uLa,uHu,uPx,uGl;uniform vec2 uEb,uGlanz;uniform vec3 uWarn,uFl;varying float vDk;varying vec3 vP;'+(schnitt?'varying vec3 vAu;':'')+(T?'varying vec3 vF;':''))
       .replace('#include <color_fragment>','#include <color_fragment>\n'+(schnitt?'if(vP.y<uEb.x||vP.y>uEb.y)discard;\n':''))
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,uGlanz.x,uGlanz.y);')
       .replace('#include <aomap_fragment>',`float nv=clamp(dot(geometryNormal,geometryViewDir),0.,1.),fr=pow(1.-nv,3.),ao=1.-vDk;
 reflectedLight.indirectDiffuse*=ao;reflectedLight.directDiffuse*=mix(1.,ao,.35);reflectedLight.indirectSpecular*=computeSpecularOcclusion(nv,ao,material.roughness);
 totalEmissiveRadiance+=vec3(.96,.92,.14)*uSel*(${weiss?'.02+fr*.5':'.03+fr*.6'});`)
