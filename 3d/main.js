@@ -8,7 +8,7 @@ let vt=0;
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),dbg=q.has('debug');
 const store={get(k){try{return JSON.parse(localStorage.getItem('ms3d-'+k));}catch(e){return null;}},set(k,v){try{v===null?localStorage.removeItem('ms3d-'+k):localStorage.setItem('ms3d-'+k,JSON.stringify(v));}catch(e){}}};
 
-let S=fresh('ai'),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',me='w',inMenu=true,playing=false,net=null,netInfo={},queue=[];
+let S=fresh('ai'),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',me='w',inMenu=false,playing=false,net=null,netInfo={},queue=[];
 let world;
 
 /* ---------- Computergegner im Hintergrund, damit nichts ruckelt ---------- */
@@ -54,6 +54,7 @@ function begin(state,intro=true,sanft=false){
   if(S.win)end(false);else ai();
 }
 function show(p){ // p: null = Brett, sonst Menüseite
+  if(p)$('hd').classList.toggle('da',!inMenu); // der Schriftzug baut sich beim Öffnen und nach einer Partie auf, nicht nach jeder Unterseite
   inMenu=!!p;$('hud').hidden=!!p;$('menu').hidden=!p;for(const i of['pMain','pNet','pRules'])$(i).hidden=i!==p;
   if(p)$('end').hidden=true;else if(S.win&&playing)$('end').hidden=false;
   draw();pads();world.setMenu(!!p);if(!p)side(true);
