@@ -121,6 +121,7 @@ function join(c,asHost){c=cleanCode(c);if(c.length!==5){$('codeIn').focus();retu
 function leaveNet(){if(net)net.stop();store.set('net',null);}
 
 function init(){
+  window.belegt=()=>playing||!inMenu||!!(net&&net.code); // dann lädt sich die Seite nicht von selbst neu (siehe index.html)
   const on=(i,f)=>$(i).addEventListener('click',()=>{unlock();sfx('ui');f();});
   on('lv',()=>{const L=Object.keys(STUFE);level=L[(L.indexOf(level)+1)%L.length];store.set('level',level);draw();});
   on('go',()=>{leaveNet();hist=[];begin(fresh('ai'));});

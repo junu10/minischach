@@ -170,6 +170,16 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
-<script type="module" src="main.js?v=20"></script>
+<script type="module" src="main.js?v=21"></script>
+<script>
+/* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */
+(()=>{const V=/main\.js\?v=(\d+)/,alt=document.querySelector('script[src^="main.js"]').src.match(V)[1];let zuletzt=0;
+async function neueste(){
+  if(document.hidden||Date.now()-zuletzt<20000)return;zuletzt=Date.now();
+  try{const r=await fetch(location.href.split('#')[0],{cache:'no-cache'}),neu=r.ok&&((await r.text()).match(V)||[])[1];
+    if(neu&&neu!==alt&&!(window.belegt&&belegt())&&sessionStorage.getItem('ms3d-neu')!==neu){sessionStorage.setItem('ms3d-neu',neu);location.reload();}}catch(e){}
+}
+neueste();document.addEventListener('visibilitychange',neueste);addEventListener('pageshow',e=>{if(e.persisted)neueste();});})();
+</script>
 </body>
 </html>
