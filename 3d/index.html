@@ -17,6 +17,7 @@
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Inter Tight";font-weight:700;font-display:swap;src:url(../fonts/inter-tight-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Big Shoulders";font-weight:900;font-display:swap;src:url(../fonts/big-shoulders-latin-900-normal.woff2) format("woff2")}
 /* Farben wie im 2D-Spiel */
 :root{color-scheme:light dark;--bg:#00463c;--card:#0a5a4e;--ink:#fff;--soft:#e6f5c8;--acc:#ff6f59;--on:#00463c;--rand:rgba(230,245,200,.18);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root{--bg:#0b2420;--card:#123530}}
@@ -48,9 +49,10 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #sub{font-size:14px;color:var(--soft);min-height:20px;text-shadow:0 1px 6px rgba(0,30,26,.7)}
 /* Menü */
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
-#pMain{width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;--m:220px;background:linear-gradient(transparent calc(100% - var(--m) - 30px),color-mix(in srgb,var(--bg) 82%,transparent) calc(100% - var(--m) + 34px),var(--bg) calc(100% - var(--m) + 130px))} /* --m: Höhe der Knöpfe */
-/* Der Titel „MINI 6×6“ steht als 3D-Körper in der Szene (titel.js), hier bleibt nur der Abstand nach oben */
-#hd{height:calc(16px + var(--st))}
+#pMain{width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;--m:220px;background:linear-gradient(rgba(0,26,22,.60),rgba(0,26,22,.28) 14%,transparent 23%),linear-gradient(transparent calc(100% - var(--m) - 30px),color-mix(in srgb,var(--bg) 82%,transparent) calc(100% - var(--m) + 34px),var(--bg) calc(100% - var(--m) + 130px))} /* --m: Höhe der Knöpfe */
+#hd{padding:calc(24px + var(--st)) 16px 14px;text-align:center}
+/* 6.68em = Breite des Titels, damit schließt er links und rechts mit den Knöpfen ab */
+#hd h1{white-space:nowrap;font:900 min(calc((100vw - 32px)/6.68),84px)/1 "Big Shoulders","Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.004em;text-shadow:0 2px 18px rgba(0,30,26,.55)}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #ctl{pointer-events:auto;width:100%;max-width:480px;margin:0 auto;padding:28px 16px calc(8px + var(--sb));display:flex;flex-direction:column;gap:10px}
 #ctl>button,#ctl .r button{min-height:54px;font-size:17px;border-radius:12px}
@@ -83,16 +85,17 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 #load div{width:min(240px,60vw);height:6px;border-radius:3px;background:var(--card);overflow:hidden}
 #bal{display:block;height:100%;background:var(--soft);transform:scaleX(0);transform-origin:left;transition:transform .3s}
 /* Breite Bildschirme: Menü links auf einem weichen dunklen Verlauf, damit es auch vor Figuren gut lesbar bleibt */
-@media(orientation:landscape) and (min-width:540px){#menu::before{content:"";position:absolute;inset:0 auto 0 0;width:min(66%,calc(6vw + 690px));background:linear-gradient(90deg,rgba(0,34,29,.90),rgba(0,34,29,.84) 38%,rgba(0,34,29,.52) 66%,transparent)}#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}#pMain,.sheet{position:relative;max-width:440px;background:none}#pMain{justify-content:center}#hd{height:0}#ctl{padding-top:8px}.sheet{padding:18px}}
-@media(orientation:landscape) and (min-width:540px) and (max-height:560px){#menu{padding-left:20px}#pMain,.sheet{max-width:360px}#ctl{gap:6px;padding:8px 0 4px}#ctl>button,#ctl .r button,#ctl .go,.ki,.has .ki,.sheet button,.sheet .btn{min-height:46px;font-size:16px}#go,.has #go{font-size:16px}#ctl{gap:8px}.sheet{padding:10px 0}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}}
-@media(orientation:portrait) and (max-height:680px){#hd{height:calc(8px + var(--st))}#ctl{gap:8px;padding-top:16px}#ctl>button,#ctl .r button,.has .ki{min-height:48px}#ctl .go,.ki{min-height:54px}.sheet h2{font-size:34px}}
+@media(orientation:landscape) and (min-width:540px){#menu::before{content:"";position:absolute;inset:0 auto 0 0;width:min(66%,calc(6vw + 690px));background:linear-gradient(90deg,rgba(0,34,29,.90),rgba(0,34,29,.84) 38%,rgba(0,34,29,.52) 66%,transparent)}#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}#pMain,.sheet{position:relative;max-width:440px;background:none}#pMain{justify-content:center}#hd{text-align:left;padding:0 16px 4px}#hd h1{font-size:61px}#ctl{padding-top:14px}.sheet{padding:18px}}
+@media(orientation:landscape) and (min-width:540px) and (max-height:560px){#menu{padding-left:20px}#pMain,.sheet{max-width:360px}#hd{padding:0}#hd h1{font-size:53.8px}#ctl{gap:6px;padding:8px 0 4px}#ctl>button,#ctl .r button,#ctl .go,.ki,.has .ki,.sheet button,.sheet .btn{min-height:46px;font-size:16px}#go,.has #go{font-size:16px}#ctl{gap:8px}.sheet{padding:10px 0}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}}
+@media(orientation:portrait) and (max-height:680px){#hd{padding-top:calc(12px + var(--st));padding-bottom:6px}#ctl{gap:8px;padding-top:16px}#ctl>button,#ctl .r button,.has .ki{min-height:48px}#ctl .go,.ki{min-height:54px}.sheet h2{font-size:34px}}
+@media(orientation:landscape) and (min-width:540px) and (max-height:345px){#hd h1{font-size:40px}#ctl{padding-top:5px}}
 /* Handy quer: Text, Ton und Musik links, Knöpfe rechts, damit das Brett die ganze Höhe bekommt */
 @media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#end h2{font-size:28px}}
 /* PC: Ton und Musik an der Seite, links neben dem Brett */
 @media(orientation:landscape) and (min-width:900px) and (min-height:561px){#top{grid-template-columns:minmax(0,1fr)}#sfxH,#musH{position:fixed;left:clamp(24px,8vw,160px);width:96px;min-height:68px;font-size:14px;gap:4px;border-radius:10px}#sfxH{bottom:calc(50% + 6px)}#musH{top:calc(50% + 6px)}.tg:hover{background:var(--card)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=15","./pieces.js":"./pieces.js?v=14","./linien.js":"./linien.js?v=14","./post.js":"./post.js?v=14","./assets.js":"./assets.js?v=14","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./fahrt.js":"./fahrt.js?v=15","./bruch.js":"./bruch.js?v=14","./titel.js":"./titel.js?v=15","./schrift.js":"./schrift.js?v=15"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=16","./pieces.js":"./pieces.js?v=14","./linien.js":"./linien.js?v=14","./post.js":"./post.js?v=14","./assets.js":"./assets.js?v=14","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./fahrt.js":"./fahrt.js?v=16","./bruch.js":"./bruch.js?v=14"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -118,7 +121,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 </div>
 <div id="menu">
   <section id="pMain">
-    <header id="hd"><h1 class="sr">6×6 Mini-Schach</h1></header>
+    <header id="hd"><h1>6×6 Mini-Schach</h1></header>
     <div id="ctl">
       <button class="go" id="resume" hidden>Weiterspielen</button>
       <div class="ki"><button id="go">Gegen den Computer</button><button id="lv" title="Stufe ändern"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 9.500 12 5l4.500 4.500M7.500 14.500 12 19l4.500-4.500"/></svg></button></div>
@@ -163,6 +166,6 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
-<script type="module" src="main.js?v=16"></script>
+<script type="module" src="main.js?v=17"></script>
 </body>
 </html>

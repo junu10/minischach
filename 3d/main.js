@@ -44,7 +44,7 @@ function draw(){
 const marks=()=>world.mark(sel,moves,S.last,S.b);
 function save(){if(S.mode!=='net'&&!q.has('finale'))store.set('game',S.win?null:{S,level});}
 const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
-function pads(){const q=quer.matches;if(!$('pMain').hidden)$('pMain').style.setProperty('--m',$('ctl').offsetHeight+'px');world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,titel:!$('pMain').hidden,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
+function pads(){const q=quer.matches;if(!$('pMain').hidden)$('pMain').style.setProperty('--m',$('ctl').offsetHeight+'px');world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
 function side(snap){const b=S.mode==='net'?me==='b':S.mode==='two'?S.turn==='b':false;world.setSide(b,snap);setFlip(b);}
 
 /* ---------- Ablauf ---------- */
