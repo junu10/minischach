@@ -23,7 +23,8 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overscroll-behavior:none}
 #stage{position:fixed;inset:0}
-canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+canvas.zieht{cursor:grabbing}
 h1,h2,#status,#code{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.05;text-wrap:balance}
 button,input,.btn{font:600 16px Inter,system-ui,sans-serif;min-height:48px;border-radius:8px;border:0;color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1px var(--rand)}
 svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -46,7 +47,7 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #sub{font-size:14px;color:var(--soft);min-height:20px;text-shadow:0 1px 6px rgba(0,30,26,.7)}
 /* Menü */
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
-#pMain{width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(transparent 62%,color-mix(in srgb,var(--bg) 80%,transparent) 72%,var(--bg) 88%)}
+#pMain{width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(rgba(0,26,22,.62),rgba(0,26,22,.30) 17%,transparent 27%),linear-gradient(transparent 62%,color-mix(in srgb,var(--bg) 80%,transparent) 72%,var(--bg) 88%)}
 #hd{text-align:center;padding:calc(26px + var(--st)) 16px 30px}
 #hd h1{white-space:nowrap;font-size:clamp(46px,14.2vw,80px);letter-spacing:-.035em;text-shadow:0 3px 24px rgba(0,30,26,.5)}
 #hd h1 span{color:var(--soft)}
@@ -79,14 +80,17 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 #load{transition:opacity .6s;pointer-events:none}
 #load div{width:min(240px,60vw);height:6px;border-radius:3px;background:var(--card);overflow:hidden}
 #bal{display:block;height:100%;background:var(--soft);transform:scaleX(0);transform-origin:left;transition:transform .3s}
-@media(orientation:landscape) and (min-width:540px){#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}#pMain,.sheet{position:relative;max-width:440px;background:none}#pMain{justify-content:center}#hd{text-align:left;padding:0 16px 6px}#hd h1{font-size:68px}#ctl{padding-top:18px}.sheet{padding:18px}}
+/* Breite Bildschirme: Menü links auf einem weichen dunklen Verlauf, damit es auch vor Figuren gut lesbar bleibt */
+@media(orientation:landscape) and (min-width:540px){#menu::before{content:"";position:absolute;inset:0 auto 0 0;width:min(66%,calc(6vw + 690px));background:linear-gradient(90deg,rgba(0,34,29,.90),rgba(0,34,29,.84) 38%,rgba(0,34,29,.52) 66%,transparent)}#menu{align-items:center;justify-content:flex-start;padding-left:max(24px,6vw)}#pMain,.sheet{position:relative;max-width:440px;background:none}#pMain{justify-content:center}#hd{text-align:left;padding:0 16px 6px}#hd h1{font-size:68px}#ctl{padding-top:18px}.sheet{padding:18px}}
 @media(orientation:landscape) and (min-width:540px) and (max-height:560px){#menu{padding-left:20px}#pMain,.sheet{max-width:360px}#hd h1{font-size:44px}#hd p{display:none}#ctl{gap:6px;padding:8px 0 4px}#ctl>button,#ctl .r button,#ctl .go,#pMain.has #go,.sheet button,.sheet .btn{min-height:44px;font-size:16px}.ic button,.ic .btn{min-height:48px}.sheet{padding:10px 0}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}}
 @media(orientation:portrait) and (max-height:680px){#hd{padding-top:calc(12px + var(--st))}#hd h1{font-size:46px}#hd p{margin-top:2px;font-size:16px}#ctl{gap:8px;padding-top:20px}#ctl>button,#ctl .r button,#pMain.has #go{min-height:46px}#ctl .go{min-height:50px}.ic button,.ic .btn{min-height:50px}.sheet h2{font-size:34px}}
 /* Handy quer: Text, Ton und Musik links, Knöpfe rechts, damit das Brett die ganze Höhe bekommt */
 @media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#end h2{font-size:28px}}
+/* PC: Ton und Musik an der Seite, links neben dem Brett */
+@media(orientation:landscape) and (min-width:900px) and (min-height:561px){#top{grid-template-columns:minmax(0,1fr)}#sfxH,#musH{position:fixed;left:clamp(24px,8vw,160px);width:96px;min-height:68px;font-size:14px;gap:4px;border-radius:10px}#sfxH{bottom:calc(50% + 6px)}#musH{top:calc(50% + 6px)}.tg:hover{background:var(--card)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=12","./pieces.js":"./pieces.js?v=12","./linien.js":"./linien.js?v=12","./post.js":"./post.js?v=12","./assets.js":"./assets.js?v=12","./sound.js":"./sound.js?v=12"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=13","./pieces.js":"./pieces.js?v=13","./linien.js":"./linien.js?v=13","./post.js":"./post.js?v=13","./assets.js":"./assets.js?v=13","./sound.js":"./sound.js?v=13","./physik.js":"./physik.js?v=13","./fahrt.js":"./fahrt.js?v=13"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -147,8 +151,8 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <li>Es gibt kein Schachmatt: <b>Wer den König schlägt, gewinnt.</b></li>
       <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
       <li>Weiß beginnt. Die Uhr zeigt nur eure Bedenkzeit an, sie läuft nicht ab.</li>
-      <li><b>Kamera:</b> mit einem Finger drehen, mit zwei Fingern zoomen. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
-      <li><b>Ton und Musik</b> schaltest du im Spiel oben links und rechts ein und aus.</li>
+      <li><b>Kamera:</b> mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad – auch auf der Startseite. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
+      <li><b>Ton und Musik</b> schaltest du direkt im Spiel ein und aus: am Handy oben, am PC links neben dem Brett.</li>
       <li><b>Als App:</b> Wähle im Browser-Menü „Zum Startbildschirm“, dann startet das Spiel im Vollbild.</li>
     </ul>
     <small>Pferdekopf nach „Chess Set“ von Riley Queen, Poly Haven (CC0)</small>
@@ -158,6 +162,6 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
-<script type="module" src="main.js?v=12"></script>
+<script type="module" src="main.js?v=13"></script>
 </body>
 </html>

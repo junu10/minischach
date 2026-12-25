@@ -1,8 +1,10 @@
 // 3D-Welt im CAD-Stil: Zeichenfläche, Brett, Figuren, Kamera, Ablauf der Züge
 import * as THREE from 'three';
-import {linien,linienMat,strich,kanten,gitter,TRICHTER,trG,uBild,uMaske,uPx} from './linien.js';
+import {linien,linienMat,strich,kanten,gitter,klinge,uBild,uMaske,uPx} from './linien.js';
 import {buildPieces,flaeche,schattenMat,kantenMat,drahtMat,netzMat,FARBE,HEIGHT,FOOT} from './pieces.js';
 import {Post} from './post.js';
+import {masse,physik} from './physik.js';
+import {fahrt,DAUER} from './fahrt.js';
 import {N,isW} from './engine.js';
 const TABLE=-.62,TAU=Math.PI*2;
 const X=c=>c-(N-1)/2,Z=r=>r-(N-1)/2,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t;
@@ -64,32 +66,14 @@ float ra=max(raster(vQ*5.,.36)*.36,raster(vQ,.5)*.9)*(1.-smoothstep(6.,15.,rd));
   const L_HOLZ='#d9b48c',koerper=(geo,mat,x,y,z,linie=L_HOLZ,ziel=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;m.add(strich(kanten(geo),linie.isMaterial?linie:linienMat({farbe:linie,breite:.9})));ziel.add(m);if(ziel===scene)m.renderOrder=m.children[0].renderOrder=-3;return m;};
   /* Quader mit Fase f an allen Kanten, Ursprung in der Mitte */
   const quader=(w,h,d,f)=>{const a=w/2-f,b=d/2-f,s=new THREE.Shape([[-a,-b-f],[a,-b-f],[a+f,-b],[a+f,b],[a,b+f],[-a,b+f],[-a-f,b],[-a-f,-b]].map(([x,y])=>new THREE.Vector2(x,y))),g=new THREE.ExtrudeGeometry(s,{depth:h-2*f,bevelEnabled:true,bevelThickness:f,bevelSize:f,bevelOffset:-f,bevelSegments:1});g.translate(0,0,f-h/2);g.rotateX(-Math.PI/2);return g;};
-  const uTr={value:new THREE.Vector4()},uTs={value:new THREE.Vector2()};
-  // Wo sich der Trichter öffnet, wirft auch das Brett keinen Schatten mehr: Figuren am Hang bleiben im Licht
-  const offen=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});offen.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uTr,uTs});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vW;'+TRICHTER).replace('#include <clipping_planes_fragment>','if(max(abs(vW.x),abs(vW.y))<3.&&trG(vW)*uTr.z>.02)discard;\n#include <clipping_planes_fragment>');};offen.customProgramCacheKey=()=>'offen';
-  koerper(quader(6.46,.40,6.46,.055),new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.5,metalness:0,envMapIntensity:.8}),0,-.206,0).customDepthMaterial=offen;
-  koerper(quader(5.9,.24,5.9,.03),new THREE.MeshStandardMaterial({color:0x17231f,roughness:.5,envMapIntensity:.8}),0,-.51,0,'#4c6a60').customDepthMaterial=offen;
+  koerper(quader(6.46,.40,6.46,.055),new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.5,metalness:0,envMapIntensity:.8}),0,-.206,0);
+  koerper(quader(5.9,.24,5.9,.03),new THREE.MeshStandardMaterial({color:0x17231f,roughness:.5,envMapIntensity:.8}),0,-.51,0,'#4c6a60');
   const cL=new THREE.Color('#f0d9b5'),cD=new THREE.Color('#b58863');
-  /* Mit tr=true lässt sich die Spielfläche zu einem Trichter ziehen, das Feldmuster wandert dabei mit in die Tiefe */
-  const feldMat=tr=>{const m=new THREE.MeshStandardMaterial({roughness:.62,metalness:0,envMapIntensity:.5});
-    m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uL:{value:cL},uD:{value:cD},uPx,uTr,uTs});
-      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;varying float vTf;'+(tr?TRICHTER:'')).replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position.xz+3.;vTf=0.;');
-      if(tr)sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','vec2 tq=position.xz;vec3 tP=trP(tq);vec3 objectNormal=normalize(cross(trP(tq+vec2(0.,.02))-tP,trP(tq+vec2(.02,0.))-tP));')
-        .replace('#include <project_vertex>','vTf=smoothstep(0.,3.,-tP.y);vec4 mvPosition=viewMatrix*vec4(tP+vec3(0.,.0005,0.),1.);gl_Position=projectionMatrix*mvPosition;');
-      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uL,uD;uniform float uPx;varying vec2 vQ;varying float vTf;').replace('#include <color_fragment>',`#include <color_fragment>
-vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.rgb=mix(uL,uD,step(.5,mod(zf.x+zf.y,2.)));diffuseColor.rgb=mix(diffuseColor.rgb,uD*.34,1.-smoothstep(.10,.50,min(q.x,q.y)));`)
-        .replace('#include <opaque_fragment>',(tr?'outgoingLight*=mix(1.,.012,pow(clamp(vTf,1e-4,1.),.62));\n':'')+'#include <opaque_fragment>');};
-    m.customProgramCacheKey=()=>'feld'+!!tr;return m;};
-  const felder=new THREE.Mesh(new THREE.PlaneGeometry(6,6).rotateX(-Math.PI/2),feldMat(false));felder.position.y=.0005;felder.receiveShadow=true;scene.add(felder);
-  /* Trichter für den Königsschlag: Erst wird die Tiefe im Umriss der Spielfläche gelöscht (ein Loch im Brett), dann die in die
-     Tiefe gezogene Fläche hineingezeichnet, darüber das Drahtgitter. T: Mitte x, Mitte z, Tiefe, Drall. Die Achse S neigt sich so weit zum Betrachter,
-     dass man auch am vorderen Brettrand noch in den Schlund sieht */
-  const T=uTr.value,S_=uTs.value,trichter=(()=>{const g=new THREE.Group(),li=linienMat({farbe:FARBE.draht.w[0],rand:FARBE.draht.w[1],breite:1.35,misch:true,trichter:{uTr,uTs},vor:.0009}),
-      loch=new THREE.Mesh(new THREE.PlaneGeometry(5.98,5.98).rotateX(-Math.PI/2),new THREE.ShaderMaterial({colorWrite:false,depthFunc:THREE.AlwaysDepth,vertexShader:'void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);p.z=p.w*.99999;gl_Position=p;}',fragmentShader:'void main(){gl_FragColor=vec4(0.);}'})),
-      fl=new THREE.Mesh(new THREE.PlaneGeometry(6,6,120,120).rotateX(-Math.PI/2),feldMat(true)),dr=strich(gitter(3,24,96),li);
-    loch.renderOrder=-2;fl.renderOrder=-1;dr.renderOrder=2;loch.frustumCulled=fl.frustumCulled=false;fl.receiveShadow=true;g.add(loch,fl,dr);g.visible=false;scene.add(g);
-    return{g,netz(a){li.uniforms.uA.value=a;},auf(x,z){T.set(x,z,0,0);g.visible=true;felder.visible=false;},zu(){T.set(0,0,0,0);S_.set(0,0);g.visible=false;felder.visible=true;}};})();
+  const feldM=new THREE.MeshStandardMaterial({roughness:.62,metalness:0,envMapIntensity:.5});
+  feldM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uL:{value:cL},uD:{value:cD},uPx});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position.xz+3.;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uL,uD;uniform float uPx;varying vec2 vQ;').replace('#include <color_fragment>',`#include <color_fragment>
+vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.rgb=mix(uL,uD,step(.5,mod(zf.x+zf.y,2.)));diffuseColor.rgb=mix(diffuseColor.rgb,uD*.34,1.-smoothstep(.10,.50,min(q.x,q.y)));`);};
+  const felder=new THREE.Mesh(new THREE.PlaneGeometry(6,6).rotateX(-Math.PI/2),feldM);felder.position.y=.0005;felder.receiveShadow=true;scene.add(felder);
 
   /* ---------- Schachuhr mit Ziffernanzeige ---------- */
   const clock=(()=>{const g=new THREE.Group();rig.add(g);const mk='#6f8f85',grau=new THREE.MeshStandardMaterial({color:0x22302c,roughness:.5,envMapIntensity:1}),taste=[new THREE.MeshStandardMaterial({color:FARBE.w.koerper,roughness:.4}),new THREE.MeshStandardMaterial({color:0x10181a,roughness:.4})];
@@ -113,19 +97,15 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
      von vorne. In der flachen Ansicht stehen sie ganz normal gerade. */
   const BLICK=.60,ob={a:0,flach:1,tilt:0,x:0,z:-1,off:0,yaw:0,cot:0,q:new THREE.Quaternion()};
   const _e=new THREE.Euler(0,0,0,'ZXY'),_q=new THREE.Quaternion(),_t=new THREE.Quaternion(),_o=new THREE.Vector3(),_s=new THREE.Vector3(),v3=new THREE.Vector3(),ax=new THREE.Vector3(),_m=new THREE.Matrix4();
-  function oblique(){const d=camera.getWorldDirection(_s),h=Math.hypot(d.x,d.z)||1e-6,el=Math.asin(clamp(-d.y,.02,1));ob.x=d.x/h;ob.z=d.z/h;ob.tilt=Math.max(0,el-BLICK);ob.cot=Math.cos(el)/Math.sin(el);ob.a=Math.atan2(ob.x,ob.z);ob.flach=ob.tilt>0?lerp(1,Math.sin(BLICK)/Math.sin(el),.8):1;ob.off=-.21*clamp((el-.75)/.3,0,1);ob.yaw=cam.az*(1-mb*mb*(3-2*mb));ax.set(ob.z,0,-ob.x);}
+  function oblique(){const d=camera.getWorldDirection(_s),h=Math.hypot(d.x,d.z)||1e-6,el=Math.asin(clamp(-d.y,.02,1));ob.x=d.x/h;ob.z=d.z/h;const m=1-mb*mb*(3-2*mb);ob.tilt=Math.max(0,el-BLICK)*m;ob.cot=Math.cos(el)/Math.sin(el);ob.a=Math.atan2(ob.x,ob.z);ob.flach=ob.tilt>0?lerp(1,Math.sin(BLICK)/Math.sin(el),.8):1;ob.off=-.21*clamp((el-.75)/.3,0,1)*m;ob.yaw=cam.az*m;ax.set(ob.z,0,-ob.x);}
   function pose(p,x,y,z){const a=ob.tilt*p.k,lift=FOOT[p.type]*Math.sin(a)*p.s*.94,f=ob.off*p.k*p.s-lift*ob.cot;_e.set(p.rx,p.ry+ob.yaw*p.k,p.rz,'ZXY');
     _q.setFromAxisAngle(ax,a).multiply(_t.setFromEuler(_e));if(p.kipp)_q.premultiply(p.kipp);p.m.matrix.compose(_o.set(x+ob.x*f,y+lift,z+ob.z*f),_q,_s.setScalar(Math.max(.0001,p.s)));p.m.matrixWorldNeedsUpdate=true;p.b.position.x=x+ob.x*ob.off*p.k*p.s;p.b.position.z=z+ob.z*ob.off*p.k*p.s;}
-  /* Figur am Rand des Trichters: sinkt mit der Fläche ab und neigt sich zur Mitte */
-  function achse(){const a=clamp(T.x*ob.x+T.y*ob.z+3-.32,.12,1.25);S_.set(ob.x,ob.z).multiplyScalar(ob.cot-a/3);}
-  function senke(p){const g=(x,z)=>-T.z*trG(x,z,T.x,T.y),e=.03,a=(g(p.x+e,p.z)-g(p.x-e,p.z))/(2*e),b=(g(p.x,p.z+e)-g(p.x,p.z-e))/(2*e),k=Math.hypot(a,b),w=Math.atan(k);
-    _s.set(-b,0,a).divideScalar(k||1);(p.kipp||(p.kipp=new THREE.Quaternion())).setFromAxisAngle(_s,Math.min(.5,w*.6+.03*T.z));p.b.quaternion.setFromAxisAngle(_s,w).multiply(_t.setFromAxisAngle(_o.set(0,1,0),ob.a));return g(p.x,p.z);}
   function makePiece(ch){const ice=isW(ch),type=ch.toUpperCase(),m=new THREE.Mesh(set.voll[type],flaeche(ice)),k=new THREE.Mesh(set.kante[type],KM[+ice]);m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=k.matrixAutoUpdate=false;m.add(k);
     const b=new THREE.Mesh(blobG,blobM[type]);b.renderOrder=1;scene.add(b);scene.add(m);return{m,l:k,b,ch,ice,type,x:0,y:0,z:0,s:1,r:0,c:0,float:0,lift:0,rx:0,ry:type==='N'?Math.PI-.3:0,rz:0,k:1,grund:0,schnitt:null};}
   /* Aufgeschnittener Zustand: unter der Schnitthöhe fester Körper, darüber Drahtgeflecht. tw: Verdrehung, bx/bz: Biegung des Drahts */
   function schneide(p,voll,draht,tw=0,bx=0,bz=0){
     if(voll===null){if(!p.schnitt)return;const c=p.schnitt;p.schnitt=null;p.m.material=c.m0;p.m.customDepthMaterial=undefined;p.l.material=KM[+p.ice];p.m.remove(p.d);p.d.material.dispose();c.m.dispose();c.t.dispose();c.k.dispose();p.d=null;p.m.castShadow=true;p.grund=0;return;}
-    if(!p.schnitt){const m=flaeche(p.ice,true),u=m.userData.u,t=schattenMat(u),k=kantenMat(p.ice),c={m,t,k,u,m0:p.m.material};p.schnitt=c;p.m.material=m;p.m.customDepthMaterial=t;p.l.material=k;p.d=new THREE.Mesh(set.draht[p.type],drahtMat(p.opfer?'s':p.ice?'w':'b'));p.d.matrixAutoUpdate=false;p.m.add(p.d);}
+    if(!p.schnitt){const m=flaeche(p.ice,true),u=m.userData.u,t=schattenMat(u),k=kantenMat(p.ice),c={m,t,k,u,m0:p.m.material};p.schnitt=c;p.m.material=m;p.m.customDepthMaterial=t;p.l.material=k;p.d=new THREE.Mesh(set.draht[p.type],drahtMat(p.ice?'w':'b'));p.d.matrixAutoUpdate=false;p.m.add(p.d);}
     const c=p.schnitt,h=HEIGHT[p.type],y=voll>=1?9:voll<=0?-9:voll*h,d=p.d.material.uniforms;c.voll=voll;c.draht=draht;c.form=tw+bx*7+bz*13;c.u.uEb.value.set(-9,y);c.k.uniforms.uE.value.set(-9,y);d.uE.value.set(voll*h,draht*h+.001);d.uForm.value.x=tw;d.uBieg.value.set(bx,bz);p.m.castShadow=voll>.02;p.grund=1-Math.max(voll,.25*draht);
   }
   const neu=p=>p.akt=(p.akt||0)+1; // jede neue Drahtbewegung löst die vorige derselben Figur ab
@@ -136,7 +116,7 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   function addTrophy(ch,sicht=true){const ice=isW(ch),i=trophies.filter(t=>t.ice===ice).length,p=makePiece(ch);p.x=-2.9+i*.62;p.z=ice?-4.0:3.98;p.y=TABLE;p.s=TR_S;p.trophy=true;p.m.visible=p.b.visible=sicht;trophies.push(p);return p;}
   /* intro: Alle Figuren entstehen aus Draht, sanft: nur die geänderten (beim Zurücknehmen) */
   function setBoard(S,intro,sanft){
-    const alt={};if(sanft)for(const p of pieces)alt[p.r+','+p.c]=p.ch;tweens.length=0;slow.t=0;slow.v=1;fin=false;dimT=0;raeumen();mark(null);pieces.forEach(kill);trophies.forEach(kill);pieces=[];trophies=[];bild=0;rest=null;bew=[];
+    const alt={};if(sanft)for(const p of pieces)alt[p.r+','+p.c]=p.ch;tweens.length=0;slow.t=0;slow.v=1;dimT=0;raeumen();mark(null);pieces.forEach(kill);trophies.forEach(kill);pieces=[];trophies=[];bild=0;rest=null;bew=[];
     for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(S.b[r][c]){const p=makePiece(S.b[r][c]);put(p,r,c);if(S.dreh&&S.dreh[r+','+c]!==undefined)p.ry=S.dreh[r+','+c];pieces.push(p);if(calm)continue;
       if(intro){const d=.12+(c+Math.abs(r-2.5)*1.2)*.07;schneide(p,0,0);wait(d).then(()=>{if(c%2===0)sfx('klick',{v:.4,x:p.x,r:.8+c*.05});return aufbauen(p,.72,{ab:0,tw:.9});});}
       else if(sanft&&alt[r+','+c]!==p.ch){schneide(p,0,1);aufbauen(p,.5);}}
@@ -210,7 +190,7 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     D.schnitt=t=>{const y=lerp(h+.10,-.42,t),an=clamp(t*9,0,1)*clamp((y+.10)*9,0,1);let o=.10*E.out(clamp((.05-y)/.40,0,1));D.liste.forEach((p,i)=>{if(i&&!p.los&&y<G[i].y0){p.los=true;sfx('klack',{v:.42,r:1.18-.07*(G.length-i),x:v.x});}if(i)o+=gap*E.back(clamp((G[i].y0-y)/.40,0,1));p.off=o;p.laser(y>-.05?y:99);setze(p);});hi.ebene.set(M,y,an);D.top=h+o;hi.achse.set(M,-.06,D.top+.24*clamp(t*5,0,1),clamp(t*6,0,1));};
     D.setze=setze;D.frei=()=>{for(const p of D.liste)p.frei();for(const p of D.liste){const i=teile.indexOf(p);if(i>=0)teile.splice(i,1);}};return D;
   }
-  function raeumen(){for(const p of teile.splice(0))p.frei();for(const g of draehte.slice())g.frei();wogen.length=0;zeigt=null;for(const q of hi.alle){q.m.visible=false;q.a=0;}trichter.zu();if(sogAus){sogAus(.2);sogAus=null;}}
+  function raeumen(){for(const p of teile.splice(0))p.frei();for(const g of draehte.slice())g.frei();wogen.length=0;zeigt=null;for(const q of hi.alle){q.m.visible=false;q.a=0;}abraeumen();}
   /* Teile fliegen als verdrehtes Drahtgeflecht auf die Ablage und werden dort wieder zusammengesetzt */
   async function ablegen(D,ziel){
     oblique();pose(ziel,ziel.x,ziel.y,ziel.z);D.ziel=ziel;D.bogen=1.0;const off=D.liste.map(p=>p.off),x=ziel.x;tween(.22,t=>hi.achse.set(D.M,-.06,D.top+.24,1-t));
@@ -234,7 +214,7 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     await tween(fahrt,t=>{go(N?E.weich(t):E.io(t));p.y=h+4*t*(1-t)*hoch;const f=-Math.sin(t*TAU);if(p.akt===id)schneide(p,0,1,0,b.x*f,b.z*f);if(t>(n+1)/(K+1)&&n<K){n++;nachbild(p,.5,.38);}});
     await tween(.07,t=>{p.y=h*(1-E.in(t));});da();welle(x1,z1,{von:.25,weit:1.05,hoch:.09,breit:.20,d:.46,a:.8,dick:1.2,hebt:false});aufbauen(p,.40,{bg:b});
   }
-  let dim=0,dimT=0,fin=false,finT=0,finA=0,sogAus=null;
+  let dim=0,dimT=0;
   /* Angreifer wird zu Draht und fährt bis vor das Feld */
   async function anfahrt(p,x0,z0,x1,z1,d,go,h,halt){
     const N=p.type==='N';tween(.12,t=>hi.weg.set(x0,z0,x1,z1,t));if(!calm)abbauen(p,.14).then(ok=>ok&&nachbild(p,.8,.6,true));
@@ -249,38 +229,75 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     if(!calm)aufbauen(p,.44,{bg:b});welle(x1,z1);
   }
 
-  /* ---------- Königsschlag: Das Brett wird zum Drahtgitter, gibt unter dem König nach und zieht ihn und seine Figuren in die Tiefe ---------- */
-  const TIEFE=3,nah=(x,z)=>(a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z),fort=p=>{weg(p);pieces=pieces.filter(q=>q!==p);kill(p);};
-  /* Figur rutscht als Drahtgeflecht in den Trichter, dreht sich dabei nach innen ein, wird kleiner und verschwindet im Dunkeln */
-  async function sturz(p,d){
-    const dx=p.x-T.x,dz=p.z-T.y,r=Math.hypot(dx,dz),a=Math.atan2(dz,dx),y=p.ry;abbauen(p,.28);let f=null;
-    await tween(d,t=>{const e=t*t*(1.6-.6*t),q=r*(1-e),w=a+3.4*Math.pow(e,6);p.x=clamp(T.x+q*Math.cos(w),-2.8,2.8);p.z=clamp(T.y+q*Math.sin(w),-2.8,2.8);p.ry=y+4.5*e*e;const u=clamp(trG(p.x,p.z,T.x,T.y)*T.z/TIEFE,0,1);p.s=lerp(1,.16,Math.pow(u,1.3));
-      if(p.d){const m=p.d.material.uniforms;if(!f)f=[m.uC.value.clone(),m.uR.value.clone()];const k=1-.94*u*u;m.uC.value.copy(f[0]).multiplyScalar(k);m.uR.value.copy(f[1]).multiplyScalar(k);}});
-    fort(p);
+  /* ---------- Königsschlag: Licht aus, Herzklopfen, ein Hieb – Stille – der König rutscht schräg auseinander.
+     Dann schlägt der Angreifer auf dem Feld ein, und die gegnerischen Figuren fallen mit echter Physik um ---------- */
+  const KUG={P:[[.17,.24],[.62,.21]],R:[[.18,.27],[.45,.20],[.68,.27]],N:[[.18,.28],[.50,.28],[.85,.30]],Q:[[.18,.28],[.50,.20],[.98,.27]],K:[[.18,.28],[.55,.20],[1.0,.27],[1.33,.14]]},DATEN={},daten=t=>DATEN[t]||(DATEN[t]=masse(set.voll[t]));
+  const wrack=[],spot={a:0,aT:0,x:0,z:0,r:.3},blitz={v:0},beben={a:0,t:0},kl=klinge(),SCHNITT_H=.86;kl.m.visible=false;scene.add(kl.m);let ph=null,klangT=0,klangN=0;
+  const nah=(x,z)=>(a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z);
+  function abraeumen(){for(const w of wrack.splice(0))w.frei();ph=null;spot.a=spot.aT=blitz.v=beben.a=0;kl.m.visible=false;regieAus();}
+  const quer=(x,z,w)=>new THREE.Quaternion().setFromAxisAngle(_s.set(z,0,-x),w); // kippt eine Figur um den Winkel w in Richtung x,z
+  /* Figur der Physik übergeben: Ab jetzt fällt und rollt sie frei */
+  function fallen(p,v,w){
+    if(!pieces.includes(p)||!ph)return;pieces=pieces.filter(q=>q!==p);neu(p);schneide(p,null);p.b.visible=false;const a=teileM(p.m.matrix),kp=ph.koerper(daten(p.type),a.p.toArray(),a.q.toArray(),KUG[p.type]);kp.ton=1.34-.52*HEIGHT[p.type];ph.los(kp,v,w);
+    const W={m:p.m,box:set.voll[p.type].boundingBox,kp,lage:()=>p.m.matrix.elements.slice(),frei(){weg(W);kill(p);}};wrack.push(W);
   }
-  /* So hoch kann eine Figur der Höhe h schweben, ohne oben aus dem Bild zu ragen – gerechnet für die Kamera am Ende ihrer Bewegung */
-  function platz(x,z,h,y){const c=camera.clone(),el=Math.min(cam.elT,.95),q=Math.max(0,el-BLICK);place(c,cam.az,el,cam.fit*cam.zoomT*1.12);c.setViewOffset(W,H,0,cam.offY,W,H);c.updateMatrixWorld();for(;y>1.05;y-=.05){v3.set(x+ob.x*h*Math.sin(q),y+h*Math.cos(q),z+ob.z*h*Math.sin(q)).project(c);if(v3.y<.95)break;}return y;}
+  /* Eine Hälfte des Königs: alles, was unter der Ebene E liegt, die Schnittfläche schraffiert wie in einer Zeichnung */
+  function haelfte(v,E,M){
+    const mat=flaeche(v.ice,'schraeg'),u=mat.userData.u,ds=schattenMat(u,true),k=kantenMat(v.ice,{ebene:u.uPl}),m=new THREE.Mesh(set.voll.K,mat),l=strich(set.kante.K,k);u.uPl.value.set(...E);u.uEb.value.set(-99,0);k.uniforms.uE.value.set(-99,0);
+    m.customDepthMaterial=ds;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.matrixAutoUpdate=l.matrixAutoUpdate=false;m.matrix.copy(M);m.matrixWorldNeedsUpdate=true;m.add(l);scene.add(m);
+    const W={m,u,box:set.voll.K.boundingBox,kp:null,lage:()=>m.matrix.elements.slice(),frei(){weg(W);scene.remove(m);mat.dispose();ds.dispose();k.dispose();}};wrack.push(W);return W;
+  }
+  /* Aufprall hörbar machen: derselbe Holzklick wie beim Ziehen, je nach Wucht und Größe */
+  function klang(b,s){const n=uTime.value;if(n-klangT<.035||klangN>46)return;klangT=n;klangN++;sfx(s>2.6?'schlag':'zug',{v:clamp((s-.3)/4.6,.07,.85),r:b.ton||1,x:b.x[0]||.01});}
+  /* Wo steht die Kamera beim Hieb? Schräg zur Angriffsrichtung, möglichst nah am jetzigen Blick und mit freier Sicht auf den König */
+  function schauplatz(x,z,a,p,v){
+    let best=1e9,az=0,verdeckt=[];const t=Math.atan2(a[0],a[1]);for(const w of[t+.85,t-.85,t+Math.PI+.85,t+Math.PI-.85]){const c=[Math.sin(w),Math.cos(w)],D=[];let k=Math.abs(Math.atan2(Math.sin(w-cam.az),Math.cos(w-cam.az)));
+      for(const q of pieces){if(q===p||q===v)continue;const f=(q.x-x)*c[0]+(q.z-z)*c[1],l=Math.abs((q.x-x)*c[1]-(q.z-z)*c[0]);if(f>.3&&f<3.6&&l<.66){k+=.45*HEIGHT[q.type]*(1-l);D.push(q);}}if(k<best){best=k;az=w;verdeckt=D;}}
+    return{az,verdeckt,c:[Math.sin(az),Math.cos(az)]};
+  }
   async function koenig(p,v,x0,z0,x1,z1,d,go,zug){
-    const b=calm?null:richtung(p,x1-x0,z1-z0,HAUCH),L=pieces.filter(q=>q.ice===v.ice&&q!==v).sort(nah(x1,z1));if(opt.leise)opt.leise(true);
-    if(calm){sfx('king');await Promise.all([anfahrt(p,x0,z0,x1,z1,d,go,.4,clamp(1-.92/d,.04,1)),abbauen(v,.4)]);fort(v);const xa=p.x,za=p.z;await tween(.2,t=>{p.x=lerp(xa,x1,t);p.z=lerp(za,z1,t);p.y=.4*(1-t);hi.weg.set(x0,z0,x1,z1,1-t);});hi.weg.set(x0,z0,x1,z1,0);for(const q of L)abbauen(q,.4);return;}
-    // Der Angreifer steigt als Drahtmodell auf und schwebt über den König
-    sogAus=sfx('sog')||null;const HO=platz(x1,z1,HEIGHT[p.type],2.25);let zu=false;dimT=.08;p.frei=v.opfer=true;for(const q of L)q.opfer=true;const schweben=()=>tween(1.1,t=>{if(!zu)p.y=HO+.05*(1-Math.cos(t*TAU));}).then(()=>{if(!zu)schweben();});abbauen(p,.16).then(ok=>ok&&nachbild(p,.9,.6,true));
-    const flug=tween(.62,t=>{go(E.io(t));p.y=HO*E.io(Math.min(1,t*1.25));}).then(()=>{schweben();schwingen(p,2.4,0,.03);});await wait(.30);
-    // Das Drahtgitter erscheint, das Feld unter dem König gibt nach
-    fin=true;finT=0;finA=cam.azT;trichter.auf(x1,z1);mark(null);tween(.40,t=>trichter.netz(E.io(t)));const y=v.ry;
-    await tween(.60,t=>{T.z=.70*E.io(t);T.w=.4*t*t;v.ry=y+.5*t*t*t;v.x=x1+Math.sin(t*46)*.018*t;});v.x=x1;
-    // Der König stürzt, seine Figuren rutschen hinterher
-    const alle=[tween(.85,t=>{T.z=lerp(.70,TIEFE,E.io(t));T.w=lerp(.4,2.4,E.io(t));}),sturz(v,1),flug];
-    L.forEach((q,i)=>alle.push(wait(.34+i*.085).then(()=>sturz(q,.66+.07*Math.hypot(q.x-x1,q.z-z1))).then(()=>sfx('klick',{v:.5,r:.86-i*.035,x:x1}))));
-    await Promise.all(alle);
-    // Das Brett schnappt zu, der Angreifer schlägt auf dem leeren Feld ein
-    const BU=.30;zu=true;if(sogAus){sogAus(.30);sogAus=null;}tween(.26,t=>{T.z=lerp(TIEFE,-BU,E.in(t));T.w=2.4*(1-t);});const ya=p.y;await tween(.20,t=>{p.y=lerp(ya,HO+.35,E.out(t));});await tween(.15,t=>{p.y=lerp(HO+.35,BU,t*t);});
-    p.y=0;p.frei=false;sfx('king',{x:x1});if(opt.buzz)opt.buzz([40,40,90]);dimT=0;aufbauen(p,.44,{bg:b});[0,.17,.36].forEach((w,i)=>wait(w).then(()=>welle(x1,z1,{hoch:.50-.14*i,breit:.60,weit:7,d:1.4,dick:1.6})));
-    await tween(.85,t=>{const w=t*13;T.z=-BU*Math.exp(-5.5*t)*(Math.cos(w)-1.25*Math.sin(w))*(1-t*t);trichter.netz(1-E.io(t));});trichter.zu();mark(null,[],zug);
+    const L=pieces.filter(q=>q.ice===v.ice&&q!==v),a=[(x1-x0)/d,(z1-z0)/d];if(opt.leise)opt.leise(true);mark(null);
+    if(calm){sfx('king');await Promise.all([anfahrt(p,x0,z0,x1,z1,d,go,.4,clamp(1-.92/d,.04,1)),abbauen(v,.4)]);weg(v);pieces=pieces.filter(q=>q!==v);kill(v);const xa=p.x,za=p.z;await tween(.2,t=>{p.x=lerp(xa,x1,t);p.z=lerp(za,z1,t);p.y=.4*(1-t);hi.weg.set(x0,z0,x1,z1,1-t);});hi.weg.set(x0,z0,x1,z1,0);for(const q of L)abbauen(q,.4);mark(null,[],zug);return;}
+    // Vorbereitung: Kamera, Richtung des Schnitts (die obere Hälfte rutscht immer zur Kamera hin), freier Landeplatz hinter dem König
+    const S=schauplatz(x1,z1,a,p,v),steigt=a[0]*S.c[0]+a[1]*S.c[1]<0?1:-1,hx=-steigt*a[0],hz=-steigt*a[1],C=Math.cos(.66),I=Math.sin(.66),frei=(x,z)=>[...pieces.filter(q=>q!==p&&q!==v),...trophies].every(q=>Math.hypot(q.x-x,q.z-z)>.74);let lx=0,ly=1.2,lz=0,ln=1.6;
+    for(const w of[1.45,1.75,2.1,2.5,2.9]){const x=x1+a[0]*w,z=z1+a[1]*w,r=Math.max(Math.abs(x),Math.abs(z));if((r<3.0||r>3.66)&&frei(x,z)){ln=w;ly=r<3.0?0:TABLE;break;}}lx=x1+a[0]*ln;lz=z1+a[1]*ln;
+    const T=pads.t,B=pads.b,ck=clock.g.getWorldPosition(new THREE.Vector3()),nahP={az:S.az,el:.40,fov:30,x:x1,y:.72,z:z1,s:Math.log(Math.max(2.6/W,2.7/(H-T-B))*H),ox:0,oy:H/2-(T+H-B)/2};
+    ph=physik({klang,hart:clock.g.visible?[[ck.x-1.66,TABLE,ck.z-.74,ck.x+1.66,.5,ck.z+.74]]:[]});klangT=klangN=0;for(const q of pieces)if(q.ice!==v.ice&&q!==p)ph.dazu(q.x,q.z,0,1,KUG[q.type]);for(const q of trophies)ph.dazu(q.x,q.z,TABLE,TR_S,KUG[q.type]);
+    const al=richtung(v,a[0],a[1],1),E1=[-steigt*I*al.x,C,-steigt*I*al.z,C*SCHNITT_H],E2=E1.map(x=>-x);let DU,DO;wait(.1).then(()=>{DU=masse(set.voll.K,E1);});wait(.2).then(()=>{DO=masse(set.voll.K,E2);});[...new Set(L.map(q=>q.type))].forEach((t,i)=>wait(.3+.09*i).then(()=>daten(t)));
+    // Licht aus, ein Scheinwerfer bleibt auf dem König. Was die Sicht verdeckt, wird zu Draht
+    sfx('licht');spot.x=x1;spot.z=z1;spot.r=clamp(1.55*H/Math.exp(nahP.s)/H,.14,.5);spot.aT=.88;if(!post)dimT=.35;schwenk(nahP,1.12);for(const q of S.verdeckt)abbauen(q,.3);v.kipp=new THREE.Quaternion();p.kipp=new THREE.Quaternion();
+    [[.34,.7],[.76,.85],[1.10,1]].forEach(([t,k])=>wait(t).then(()=>{sfx('herz',{v:k});if(opt.buzz)opt.buzz(16);const w=Math.random()*6;tween(.24,t=>{if(v.kipp)v.kipp.setFromAxisAngle(_s.set(Math.cos(w),0,Math.sin(w)),.038*k*(1-t)*Math.sin(t*34));});}));
+    await wait(.52);const hs=steigt>0?.10:.86;await tween(.62,t=>{const e=E.io(t);p.x=x0-a[0]*.26*e;p.z=z0-a[1]*.26*e;p.y=hs*E.out(t);p.kipp.copy(quer(a[0],a[1],-.24*e));});await wait(.10);
+    // Der Hieb: Angreifer schießt als Draht mitten durch den König
+    sfx('hieb',{v:1});await wait(.05);const id=neu(p);schneide(p,0,1);p.b.visible=false;const xs=p.x,zs=p.z,he=steigt>0?ly+1.0:ly+.16,bahn=t=>[lerp(xs,lx,t),lerp(hs,he,t),lerp(zs,lz,t)];p.kipp.copy(quer(a[0],a[1],.42));
+    let uh,oh;
+    await tween(.07,t=>{[p.x,p.y,p.z]=bahn(t*.55);});
+    {const m=[a[0]*C,steigt*I,a[1]*C],q=new THREE.Vector3(x1,SCHNITT_H,z1),l=2.1;kl.m.visible=true;tween(.34,t=>{const k=-l+2*l*E.out(Math.min(1,t*2.6)),b=-l+2*l*E.in(clamp((t-.30)/.70,0,1));kl.u.uVon.value.set(q.x+m[0]*b,q.y+m[1]*b,q.z+m[2]*b);kl.u.uBis.value.set(q.x+m[0]*k,q.y+m[1]*k,q.z+m[2]*k);kl.u.uB.value=lerp(26,3,t)*clamp(H/800,1,1.6);kl.u.uA.value=1-t*t;}).then(()=>{kl.m.visible=false;});}
+    blitz.v=.5;weg(v);pieces=pieces.filter(q=>q!==v);v.kipp=null;pose(v,v.x,v.y,v.z);uh=haelfte(v,E1,v.m.matrix);oh=haelfte(v,E2,v.m.matrix);const VM=v.m.matrix.clone();kill(v);for(const h of[uh,oh]){h.u.uRi.value.set(al.x,0,al.z,-.5);h.u.uGl.value=1.5;}tween(.09,t=>{for(const h of[uh,oh])h.u.uRi.value.w=-.5+t;});tween(1.5,t=>{for(const h of[uh,oh])h.u.uGl.value=1.5*(1-t)*(1-t);});
+    await tween(.06,t=>{[p.x,p.y,p.z]=bahn(lerp(.55,1,t));});spur(p,bahn);
+    // Stille. Der Angreifer landet und wird wieder fest, der König steht noch
+    p.k=1;const y1=p.y;tween(.52,t=>{p.y=lerp(y1,ly,E.io(t));p.kipp.copy(quer(a[0],a[1],.42*(1-E.io(t))));}).then(()=>{p.kipp=null;sfx('klick',{v:.4,r:.8});});aufbauen(p,.5);await wait(.62);
+    // Die obere Hälfte rutscht ab und fällt aufs Brett
+    sfx('rutsch',{v:.9});if(opt.buzz)opt.buzz([10,30,10,30,10,30,10]);const ab=[hx*C,-I,hz*C],WEG=.40;await tween(.60,t=>{const e=WEG*t*t*(1.25-.25*t);oh.m.matrix.makeTranslation(ab[0]*e,ab[1]*e,ab[2]*e).multiply(VM);oh.m.matrixWorldNeedsUpdate=true;});
+    {const q=teileM(oh.m.matrix);ph.dazu(x1,z1,0,1,[[.18,.26],[.50,.16]]);oh.kp=ph.koerper(DO,q.p.toArray(),q.q.toArray(),[[1.0,.26],[1.33,.15]]);oh.kp.ton=1.05;ph.los(oh.kp,[hx*1.5,-.5,hz*1.5],[hz*3.0+.4,.5,-hx*3.0]);}
+    await wait(.60);
+    // Einschlag: Der Angreifer springt auf das Feld, das Licht geht an, die Druckwelle wirft alle Gegner um
+    for(const q of S.verdeckt)if(pieces.includes(q))aufbauen(q,.3);sfx('wusch');const xa=p.x,ya=p.y,za=p.z,HO=1.75;p.kipp=new THREE.Quaternion();schwenk(totale(S.az),1.35,E.io);
+    await tween(.34,t=>{const e=E.io(t);p.x=lerp(xa,x1,e);p.z=lerp(za,z1,e);p.y=lerp(ya,HO,E.out(t));p.kipp.copy(quer(a[0],a[1],-.30*Math.sin(t*Math.PI)));});p.kipp=null;await tween(.12,t=>{p.y=HO*(1-t*t);});
+    p.x=x1;p.z=z1;p.y=0;p.b.visible=true;sfx('king',{x:x1});if(opt.buzz)opt.buzz([50,40,110]);slow.t=.11;slow.k=.10;spot.aT=0;dimT=0;blitz.v=.75;beben.a=1;beben.t=0;mark(null,[],zug);
+    {const q=teileM(uh.m.matrix),k=Math.random()<.5?1:-1;ph.festLeeren();for(const o of pieces)if(o.ice!==v.ice)ph.dazu(o===p?x1:o.x,o===p?z1:o.z,0,1,KUG[o.type]);for(const o of trophies)ph.dazu(o.x,o.z,TABLE,TR_S,KUG[o.type]);uh.kp=ph.koerper(DU,[q.p.x+hx*.30,.05,q.p.z+hz*.30],q.q.toArray(),[[.18,.28],[.55,.18]]);uh.kp.ton=.9;uh.kp.geist=.32;ph.los(uh.kp,[hx*2.2+hz*1.1*k,3.2,hz*2.2-hx*1.1*k],[hz*6,2*k,-hx*6]);}
+    [[0,.44],[.16,.26]].forEach(([w,h])=>wait(w).then(()=>welle(x1,z1,{hoch:h,breit:.55,weit:7.6,d:1.15,dick:1.6})));
+    for(const q of L){const r=Math.max(.6,Math.hypot(q.x-x1,q.z-z1)),e=[(q.x-x1)/r,(q.z-z1)/r];wait(r/10.5).then(()=>{const f=1.12-.05*r,z=()=>Math.random()-.5;fallen(q,[(e[0]*1.7+z()*.5)*f,(2.7+Math.random()*.9)*f,(e[1]*1.7+z()*.5)*f],[e[1]*4.8*f+z()*1.6,z()*3,-e[0]*4.8*f+z()*1.6]);});}
+    await wait(1.35);
   }
-  /* Partie vorbei: Über die Sieger läuft der Reihe nach ein Drahtnetz */
+  /* Nachbilder entlang der Flugbahn, am Anfang vergehen sie zuerst */
+  function spur(p,bahn){const alt=[p.x,p.y,p.z];for(let i=0;i<7;i++){const t=i/7;pose(p,...bahn(t));nachbild(p,.25+.5*t,.22+.38*t);}pose(p,...alt);}
+  /* Überblick nach dem Einschlag: flach genug, dass umgefallene Figuren echt wirken, mit Platz für die Tafel am Ende */
+  function totale(az0){const heim=cam.azT,az=heim+.20*Math.sign(Math.sin(az0-heim)||1),q=pads.links,pts=[];for(const x of[-3.3,3.3])for(const[y,z]of[[-.4,3.3],[-.4,-3.3],[1.3,-2.6]])pts.push([x,y,z]);
+    return passt({az,el:.60,fov:24,x:0,y:0,z:0},pts,q?W*.24:8,q?10:pads.t+4,q?W-150:W-8,q?H-10:H-Math.max(pads.b+168,H*.27));}
+  /* Partie vorbei: Die Sieger hüpfen der Reihe nach vor Freude */
   async function ende(sieger){
-    if(!fin){fin=true;finT=0;finA=cam.azT;}if(!calm)pieces.filter(p=>p.ice===sieger).sort(nah(0,0)).forEach((p,i)=>wait(.05+i*.09).then(()=>{netz(p,true);return wait(.62);}).then(()=>netz(p,false)));await wait(.5);
+    R.laeuft=false;R.t=0;if(!calm)pieces.filter(p=>p.ice===sieger).sort(nah(0,0)).forEach((p,i)=>wait(.05+i*.07).then(()=>tween(.36,t=>{p.y=1.9*t*(1-t);})).then(()=>{p.y=0;sfx('zug',{v:.30,r:1.1});}));await wait(.45);
   }
   /* Bauer am Ziel: Das Drahtgeflecht des Bauern verdreht sich, wächst zur Dame und füllt sich mit Material */
   async function umbauen(p,ch){
@@ -292,25 +309,33 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     for(let i=0;i<3&&da();i++){await tween(.72,t=>{if(!da())return;const e=calm?1:E.io(t);pose(q,lerp(x0,x1,e),.04+4*e*(1-e)*hoch,lerp(z0,z1,e));g.a=Math.min(1,t*5)*.95;u.uA.value=g.a;u.uE.value.set(-99,99);});if(i<2){await wait(.34);await tween(.26,t=>{if(!da())return;g.a=.95*(1-t);u.uA.value=g.a;u.uE.value.x=h*t;});}}
   }
   /* Vorführung auf dem Startbild: Eine Welle läuft durch das Brett, die Figuren werden zu Draht und wieder fest */
-  let schauN=0;
-  function schau(){const k=schauN++%3,weite=k===1?p=>Math.hypot(p.x,p.z)/3.6:k===0?p=>(p.x+3)/6:p=>(3-p.z)/6;
+  function schau(k){const weite=k===1?p=>Math.hypot(p.x,p.z)/3.6:k===0?p=>(p.x+3)/6:p=>(3-p.z)/6;
     if(k===1)welle(0,0,{hoch:.34,breit:.5,weit:5.4,d:1.7,a:1});else welle(k===0?-60:0,k===0?0:60,{von:56.4,weit:7.2,hoch:.34,breit:.5,d:1.8,a:1});
     for(const p of pieces.slice()){const w=Math.max(0,weite(p));wait(.12+w*.85).then(()=>abbauen(p,.40)).then(ok=>ok&&schwingen(p,.62,.25,.05)).then(()=>{if(pieces.includes(p)&&p.schnitt&&p.schnitt.voll===0)return aufbauen(p,.62);});}
   }
 
   /* ---------- Kamera ---------- */
-  const cam={az:0,azT:0,el:1,elT:1,zoom:1,zoomT:1,fz:0,fit:14,home:1,side:0,offY:0,fov:24,uhr:true};
-  let W=1,H=1,menu=true,pads={t:90,b:90},level=0,mb=1; // mb: 1 = Startbild, 0 = Spiel
+  /* Eine Kamerastellung: Winkel az, Neigung el, Bildwinkel fov, Blickpunkt x y z, s = Logarithmus der Bildhöhe in Feldern am Blickpunkt, ox oy = Verschiebung in Bildpunkten */
+  const cam={az:0,azT:0,el:1,elT:1,zoom:1,zoomT:1,fit:14,home:1,side:0,offY:0,fov:24,uhr:true};
+  let W=1,H=1,menu=true,stufe=0,pads={t:90,b:90},level=0,mb=1; // mb: 1 = Startbild, 0 = Spiel
   const VIEWS=[[1.2,1.08],[1.48,1.48],[.86,.72]];let view=0;try{view=clamp(+localStorage.getItem('ms3d-view')||0,0,2);}catch(e){}
-  const HERO={t:[0,.1,.1],d:40,el:.72,fov:20,az:-.22,x:0,y:0};
+  const HERO={az:-.22,el:.72,fov:20,x:0,y:.1,z:.1,s:3,ox:0,oy:0},platz={x0:0,y0:0,x1:1,y1:1},ENDE=2*DAUER;
+  const gross=(d,fov)=>Math.log(2*d*Math.tan(fov*Math.PI/360)),nahe=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a)),sanft=t=>t*t*(3-2*t);
+  const misch=(a,b,e)=>{const p={az:lerp(a.az,nahe(a.az,b.az),e)};for(const k of['el','fov','x','y','z','s','ox','oy'])p[k]=lerp(a[k],b[k],e);return p;};
   function place(c,az,el,d,x=0,y=0,z=0){c.position.set(x+Math.sin(az)*Math.cos(el)*d,y+Math.sin(el)*d,z+Math.cos(az)*Math.cos(el)*d);c.lookAt(x,y,z);}
+  /* Kamera wirklich dorthin stellen */
+  function stellen(P,wx=0,wy=0){camera.fov=P.fov;camera.aspect=W/H;camera.near=mb>0||R.w>0?.4:1;place(camera,P.az,Math.max(.05,P.el),Math.exp(P.s)/(2*Math.tan(P.fov*Math.PI/360)),P.x,P.y,P.z);camera.setViewOffset(W,H,vo.x=P.ox+wx,vo.y=P.oy+wy,W,H);camera.updateProjectionMatrix();camera.updateMatrixWorld();}
+  /* Größe und Verschiebung, mit denen alle Punkte genau in ein Rechteck am Bildschirm passen */
+  function passt(P,pts,x0,y0,x1,y1){
+    camera.fov=P.fov;camera.aspect=W/H;camera.clearViewOffset();camera.updateProjectionMatrix();let lo=4,hi=220,q;
+    const box=d=>{place(camera,P.az,P.el,d,P.x,P.y,P.z);camera.updateMatrixWorld();const r=[1e9,1e9,-1e9,-1e9];for(const[x,y,z]of pts)punkt(r,x,y,z);return r;};
+    for(let i=0;i<22;i++){const d=(lo+hi)/2;q=box(d);if(q[2]-q[0]>x1-x0||q[3]-q[1]>y1-y0)lo=d;else hi=d;}q=box(hi);if(pose0)stellen(pose0);return{...P,s:gross(hi,P.fov),ox:(q[0]+q[2])/2-(x0+x1)/2,oy:(q[1]+q[3])/2-(y0+y1)/2};
+  }
   /* Startbild: ganzes Brett so groß wie möglich in den freien Platz neben bzw. über den Knöpfen setzen */
   function fitHero(){
-    const wide=W>H&&W>=540,x0=wide?(pads.mr||W*.4)+W*.01:0,x1=W,y0=wide?H*.03:(pads.mt||H*.15),y1=wide?H*.97:H-(pads.m||H*.42),aw=(x1-x0)*(wide?.95:.965),ah=(y1-y0)*.95;HERO.az=wide?-.34:-.22;let best=1e9,b=null;
-    camera.fov=HERO.fov;camera.aspect=W/H;camera.clearViewOffset();camera.updateProjectionMatrix();
-    const box=(el,d)=>{place(camera,HERO.az,el,d,...HERO.t);camera.updateMatrixWorld();let a=9,c=-9,e=9,f=-9;for(const x of[-3.22,3.22])for(const[y,z]of[[0,3.22],[-.42,3.22],[0,-3.22],[1.45,-2.5],[1.45,2.5]]){v3.set(y>1?x*.72:x,y,z).project(camera);a=Math.min(a,v3.x);c=Math.max(c,v3.x);e=Math.min(e,-v3.y);f=Math.max(f,-v3.y);}return[(a+1)/2*W,(c+1)/2*W,(e+1)/2*H,(f+1)/2*H];};
-    for(const el of[.46,.54,.62,.70,.78,.86]){let lo=12,hi=160;for(let i=0;i<20;i++){const d=(lo+hi)/2,q=box(el,d);if(q[1]-q[0]>aw||q[3]-q[2]>ah)lo=d;else hi=d;}const w=hi*(1+Math.abs(el-.74)*.8);if(w<best){best=w;b=[el,hi];}}
-    HERO.el=b[0];HERO.d=b[1];const q=box(b[0],b[1]);HERO.x=(q[0]+q[1])/2-(x0+x1)/2;HERO.y=(q[2]+q[3])/2-(y0+y1)/2;
+    const wide=W>H&&W>=540,F=platz;F.x0=wide?(pads.mr||W*.4)+W*.01:0;F.x1=W;F.y0=wide?H*.03:(pads.mt||H*.15);F.y1=wide?H*.97:H-(pads.m||H*.42);const mw=(F.x1-F.x0)*(wide?.025:.0175),mh=(F.y1-F.y0)*.025;HERO.az=wide?-.34:-.22;let best=1e9,b=null;
+    const pts=[];for(const x of[-3.22,3.22])for(const[y,z]of[[0,3.22],[-.42,3.22],[0,-3.22],[1.45,-2.5],[1.45,2.5]])pts.push([y>1?x*.72:x,y,z]);
+    for(const el of[.46,.54,.62,.70,.78,.86]){const q=passt({...HERO,el},pts,F.x0+mw,F.y0+mh,F.x1-mw,F.y1-mh),w=Math.exp(q.s)*(1+Math.abs(el-.74)*.8);if(w<best){best=w;b=q;}}Object.assign(HERO,b);
   }
   function fitCam(){
     fitHero();
@@ -322,25 +347,42 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     cam.fit=hi;const cy=(y0+y1)/2,want=(B-T)/H-(port?Math.max(0,av-(y1-y0)/2)*.5:0);cam.offY=(want-cy)*H/2;
     cam.uhr=!port;cam.uz=-5.6;if(port)for(const z of[-5.6,-5.45,-5.3,-5.15]){v3.set(0,TABLE+1.16,z-.5).project(camera);if((1-v3.y)/2*H-cam.offY>T-13){cam.uhr=true;cam.uz=z;break;}}wake(); // Uhr so weit zum Brett rücken, dass sie frei unter der Schrift steht, sonst weglassen
   }
-  const vo={x:0,y:0};let pv=[0,0,0,0,0,0,0],still=0,mt=0;
+  /* Startseite: Die Kamera fährt von selbst ums Brett. Wer zieht oder zoomt, übernimmt sie; kurz nach dem Loslassen fährt sie weiter */
+  const hand={w:0,an:false,ruhe:9,p:null,sT:3,vaz:0,vel:0,x:0,y:0,z:0},ruck={s:0,ox:0,oy:0};
+  function fahrtP(){const F=platz;return calm||mt>=ENDE?HERO:fahrt(mt,HERO,(F.x1-F.x0)*.95,(F.y1-F.y0)*.92,H,W/2-(F.x0+F.x1)/2,H/2-(F.y0+F.y1)/2);}
+  function menuP(dt){
+    let P=fahrtP();
+    if(hand.w>0){const h=hand.p,q=1-Math.exp(-dt*9);
+      if(!hand.an){h.az+=hand.vaz*dt;h.el+=hand.vel*dt;const k=Math.exp(-dt*3.1);hand.vaz*=k;hand.vel*=k;}h.el=clamp(h.el,.06,1.5);h.s+=(hand.sT-h.s)*q;for(const k of['x','y','z'])h[k]+=(hand[k]-h[k])*q;
+      hand.ruhe+=dt;if(hand.an||hand.ruhe<4)hand.w=1;else{hand.w=Math.max(0,hand.w-dt/3.2);if(!hand.w&&mt>=ENDE)mt=0;}P=misch(P,h,sanft(hand.w));}
+    const k=Math.exp(-dt*4.5);for(const q in ruck){ruck[q]*=k;P={...P,[q]:P[q]+ruck[q]};}return P;
+  }
+  function greifen(){if(hand.w<1){hand.p={...menuP(0)};hand.sT=hand.p.s;for(const k of['x','y','z'])hand[k]=hand.p[k];hand.vaz=hand.vel=0;}hand.w=1;hand.ruhe=0;wake();}
+  /* Zoomen zu der Stelle unter dem Finger, beim Herauszoomen zurück zur Brettmitte */
+  function lupe(f,px,py){greifen();const a=hand.sT,b=clamp(a+Math.log(f),Math.log(Math.max(1.5,1.9*H/(platz.y1-platz.y0),6.4*Math.tan(hand.p.fov*Math.PI/360))),HERO.s+.22);hand.sT=b;
+    if(b<a){ray.setFromCamera(new THREE.Vector2(px/W*2-1,1-py/H*2),camera);plane.constant=-.35;if(ray.ray.intersectPlane(plane,v3)){const k=1-Math.exp(b-a);hand.x=lerp(hand.x,clamp(v3.x,-2.9,2.9),k);hand.z=lerp(hand.z,clamp(v3.z,-2.9,2.9),k);hand.y=lerp(hand.y,.5,k);}plane.constant=0;}
+    else{const k=1-Math.exp((a-b)*1.6);for(const q of['x','y','z'])hand[q]=lerp(hand[q],HERO[q],k);}}
+  /* Regie beim Königsschlag: eigene Kamerafahrt, danach geht es sanft zurück in die Spielansicht */
+  const R={w:0,wT:0,p:null,t:0,laeuft:false};
+  function schwenk(ziel,d,e=E.weich){if(menu)return wait(d);const a={...(R.w>0?R.p:pose0)};R.p=a;R.w=R.wT=1;R.laeuft=true;const id=R.id=(R.id||0)+1;return tween(d,t=>{if(R.id===id)R.p=misch(a,ziel,e(t));});}
+  function regieAus(behalten){if(R.w>0&&pose0)R.p={...pose0};if(R.wT&&behalten){const P=R.p;cam.az=cam.azT=nahe(cam.az,P.az);cam.el=cam.elT=P.el;cam.zoom=cam.zoomT=clamp(Math.exp(P.s-gross(cam.fit,cam.fov)),.4,1.5);}R.wT=0;R.laeuft=false;R.id=(R.id||0)+1;}
+  const vo={x:0,y:0};let pv=[],still=0,mt=0,pose0=null;
   function updateCam(dt){
-    if(fin&&!calm&&finT<14){finT+=dt;cam.azT=finA+Math.sin(finT*.6)*.18*Math.exp(-finT*.16);}const f=1-Math.exp(-dt*(fin?2.2:5)),g=1-Math.exp(-dt*3.2);cam.fz+=((fin&&!calm?1:0)-cam.fz)*f;if(!fin&&cam.fz<4e-4)cam.fz=0;
-    cam.az+=(cam.azT-cam.az)*g;cam.el+=(cam.elT+(fin&&!calm?Math.min(0,.95-cam.elT):0)-cam.el)*f;cam.zoom+=(cam.zoomT-cam.zoom)*f;if(!fin){if(Math.abs(cam.azT-cam.az)<6e-4)cam.az=cam.azT;if(Math.abs(cam.elT-cam.el)<6e-4)cam.el=cam.elT;if(Math.abs(cam.zoomT-cam.zoom)<6e-4)cam.zoom=cam.zoomT;} // unsichtbaren Rest der Bewegung abschneiden, damit das Bild früher ganz scharf wird
+    const f=1-Math.exp(-dt*5),g=1-Math.exp(-dt*3.2);cam.az+=(cam.azT-cam.az)*g;cam.el+=(cam.elT-cam.el)*f;cam.zoom+=(cam.zoomT-cam.zoom)*f;if(Math.abs(cam.azT-cam.az)<6e-4)cam.az=cam.azT;if(Math.abs(cam.elT-cam.el)<6e-4)cam.el=cam.elT;if(Math.abs(cam.zoomT-cam.zoom)<6e-4)cam.zoom=cam.zoomT; // unsichtbaren Rest der Bewegung abschneiden, damit das Bild früher ganz scharf wird
     const rt=cam.side+Math.round((rigA-cam.side)/TAU)*TAU;rigA+=(rt-rigA)*g;if(Math.abs(rt-rigA)<6e-4)rigA=rt;rig.rotation.y=rigA;scene.environmentRotation.y=rigA;
-    mb=clamp(mb+(menu?dt/1.1:-dt/(calm?.01:1.25)),0,1);if(menu)mt+=dt;const e=mb*mb*(3-2*mb),L=(a,b)=>lerp(a,b,e),ein=calm||mt>2.6?0:Math.exp(-mt*2.4); // Startbild: kurze Bewegung, dann ruhig und scharf
-    const ga=e>0?Math.atan2(Math.sin(cam.az),Math.cos(cam.az)):cam.az,hd=HERO.d*(1+ein*.05),d=Math.exp(L(Math.log(cam.fit*cam.zoom*(1+.12*cam.fz)),Math.log(hd)));
-    camera.fov=L(cam.fov,HERO.fov);place(camera,L(ga,HERO.az+ein*.12),Math.max(.1,L(cam.el,HERO.el)),d,L(0,HERO.t[0]),L(0,HERO.t[1]),L(0,HERO.t[2]));
-    vo.x=HERO.x*e;vo.y=L(cam.offY,HERO.y);camera.setViewOffset(W,H,vo.x,vo.y,W,H);
+    mb=clamp(mb+(menu?dt/1.1:-dt/(calm?.01:1.25)),0,1);const e=sanft(mb);if(menu&&hand.w<.35&&mt<ENDE){const a=mt%DAUER;mt+=dt;for(const[z,k]of[[1.0,0],[21.5,1],[42,2]])if(a<z&&mt%DAUER>=z&&!calm&&mb===1&&!document.hidden)schau(k);}
+    let P={az:cam.az,el:cam.el,fov:cam.fov,x:0,y:0,z:0,s:gross(cam.fit*cam.zoom,cam.fov),ox:0,oy:cam.offY};if(e>0)P=misch(P,menuP(dt),e);
+    R.w=R.wT?1:Math.max(0,R.w-dt/.95);if(R.w>0){if(!R.laeuft&&R.wT){R.t+=dt;const q=R.p;P={...q,az:q.az+.17*Math.sin(R.t*.55)*Math.exp(-R.t*.16)*(1-sanft(clamp((R.t-9)/6,0,1)))};}else P=misch(P,R.p,sanft(R.w));}pose0=P;
+    const wb=beben.a>0?beben.a*Math.max(5,H*.012):0;stellen(P,wb*Math.sin(beben.t*71),wb*Math.cos(beben.t*57));
     clock.g.visible=e<.96&&cam.uhr;const pt=H>W;clock.g.position.set(pt?0:pads.links?-5.2:5.7,TABLE,(pt?cam.uz:pads.links?2.1:0)-e*24);
-    camera.updateProjectionMatrix();camera.updateMatrixWorld();
-    const nv=[camera.position.x,camera.position.y,camera.position.z,camera.rotation.x,camera.rotation.y,camera.rotation.z,camera.fov];still=Math.max(...nv.map((v,i)=>Math.abs(v-pv[i])));pv=nv;
+    const nv=[camera.position.x,camera.position.y,camera.position.z,camera.rotation.x,camera.rotation.y,camera.rotation.z,camera.fov,vo.x*.01,vo.y*.01];still=pv.length?Math.max(...nv.map((v,i)=>Math.abs(v-pv[i]))):1;pv=nv;
   }
   function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;rigA=base;}wake();}
-  function nextView(){const off=Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=(view+1)%3;try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();return view;}
-  function resetView(){fin=false;setSide(cam.side>1);cam.elT=cam.home;cam.zoomT=1;}
+  function nextView(){const off=R.wT||Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=(view+1)%3;try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();return view;}
+  function resetView(){regieAus();setSide(cam.side>1);cam.elT=cam.home;cam.zoomT=1;}
 
   /* ---------- Bedienung: Tippen, Drehen, Zoomen ---------- */
-  const ptr=new Map();let moved=0,pinch=0,multi=false;const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+  const ptr=new Map();let moved=0,pinch=0,multi=false,zuletzt=0;const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
   const BREIT={P:.22,R:.32,N:.36,Q:.33,K:.27}; // halbe Breite des Oberteils
   /* Liefert das Feld unter dem Finger und die Figur, der er am nächsten ist (gemessen an ihrer sichtbaren Mitte) */
   function pick(px,py){
@@ -354,12 +396,15 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     return{sq,pc,sd,pd};
   }
   canvas.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});try{canvas.setPointerCapture(e.pointerId);}catch(_){}if(ptr.size===1){moved=0;multi=false;}else{multi=true;pinch=0;}});
-  canvas.addEventListener('pointermove',e=>{const q=ptr.get(e.pointerId);if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;if(menu)return;
-    if(ptr.size===1&&!multi){moved+=Math.hypot(dx,dy);if(moved>9){cam.azT-=dx/W*3.2*(W>H?1.4:1);cam.elT=clamp(cam.elT+dy/H*2.6,.3,1.5);fin=false;wake();}}
-    else if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)cam.zoomT=clamp(cam.zoomT*pinch/d,.4,1.5);pinch=d;wake();}});
-  const up=e=>{const had=ptr.delete(e.pointerId);if(had&&e.type==='pointerup'&&!ptr.size&&!multi&&moved<=9&&!menu&&opt.onTap){const b=canvas.getBoundingClientRect();opt.onTap(pick(e.clientX-b.left,e.clientY-b.top));}};
+  canvas.addEventListener('pointermove',e=>{const q=ptr.get(e.pointerId);if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
+    if(ptr.size===1&&!multi){moved+=Math.hypot(dx,dy);if(moved<=9)return;const a=-dx/W*3.2*(W>H?1.4:1),b=dy/H*2.6;canvas.classList.add('zieht');
+      if(menu){greifen();hand.an=true;hand.p.az+=a;hand.p.el=clamp(hand.p.el+b,.06,1.5);const n=performance.now(),t=Math.max(.008,(n-zuletzt)/1000);zuletzt=n;if(t<.12){hand.vaz=lerp(hand.vaz,clamp(a/t,-5,5),.4);hand.vel=lerp(hand.vel,clamp(b/t,-2,2),.4);}else hand.vaz=hand.vel=0;}
+      else if(!R.laeuft){if(R.wT)regieAus(true);cam.azT+=a;cam.elT=clamp(cam.elT+b,.3,1.5);wake();}}
+    else if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){if(menu){lupe(pinch/d,(a.x+b.x)/2,(a.y+b.y)/2);hand.an=true;hand.vaz=hand.vel=0;hand.p.az-=dx/W*1.2;}else if(!R.laeuft){if(R.wT)regieAus(true);cam.zoomT=clamp(cam.zoomT*pinch/d,.4,1.5);wake();}}pinch=d;}});
+  const up=e=>{const had=ptr.delete(e.pointerId);if(!ptr.size){canvas.classList.remove('zieht');if(hand.an){hand.an=false;hand.ruhe=0;if(performance.now()-zuletzt>90)hand.vaz=hand.vel=0;}}
+    if(had&&e.type==='pointerup'&&!ptr.size&&!multi&&moved<=9){const b=canvas.getBoundingClientRect(),q=pick(e.clientX-b.left,e.clientY-b.top);if(!menu){if(opt.onTap)opt.onTap(q);}else if(q.sq&&!calm&&wogen.length<4){sfx('select',{x:q.sq[1]-2.5});welle(X(q.sq[1]),Z(q.sq[0]),{von:.1,weit:5.6,hoch:.30,breit:.45,d:1.3});}}}; // auf der Startseite löst Antippen eine Welle aus
   canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
-  canvas.addEventListener('wheel',e=>{e.preventDefault();if(!menu){cam.zoomT=clamp(cam.zoomT*Math.exp(e.deltaY*.001),.4,1.5);wake();}},{passive:false});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(clamp(e.deltaY*(e.deltaMode?18:1),-160,160)*.0014);if(menu)lupe(f,e.clientX,e.clientY);else if(!R.laeuft){if(R.wT)regieAus(true);cam.zoomT=clamp(cam.zoomT*f,.4,1.5);wake();}},{passive:false});
 
   /* ---------- Bild ---------- */
   // Zurück aus einer anderen App: neu zeichnen, bei Bedarf Licht und Zwischenbilder neu aufbauen
@@ -373,7 +418,7 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     bild=0;rest=null;bew=[];wake();
   }
   function resize(){const b=canvas.parentElement.getBoundingClientRect();W=Math.max(1,b.width);H=Math.max(1,b.height);fitCam();build();}
-  const werte=()=>{const e=mb*mb*(3-2*mb);return{exp:1-dim,glow:.20,vig:lerp(.18,.32,e),ao:lerp(.62,.55,e),kon:1,px:[1/W,1/H],pr:(t=>[t*H/W,t])(1/Math.tan(camera.fov*Math.PI/360))};};
+  const werte=()=>{const e=mb*mb*(3-2*mb);let sp=[.5,.5,1,0];if(spot.a>.001){v3.set(spot.x,.62,spot.z).project(camera);sp=[(v3.x+1)/2,(v3.y+1)/2,spot.r,spot.a];}return{spot:sp,exp:(1-dim)*(1+blitz.v),glow:.20,vig:lerp(.18,.32,e),ao:lerp(.62,.55,e),kon:1,px:[1/W,1/H],pr:(t=>[t*H/W,t])(1/Math.tan(camera.fov*Math.PI/360))};};
   function render(){
     renderer.shadowMap.needsUpdate=true;sun.shadow.radius=QUAL[level].taps;
     if(!post){renderer.toneMappingExposure=1-dim;renderer.setRenderTarget(null);renderer.render(scene,camera);return;}
@@ -392,13 +437,13 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   const kiste=(M,x0,y0,z0,x1,y1,z1,g)=>{const r=[1e9,1e9,-1e9,-1e9];for(let i=0;i<8;i++){v3.set(i&1?x1:x0,i&2?y1:y0,i&4?z1:z0).applyMatrix4(M);const{x,y,z}=v3,k=(y-g)/sonne.y;punkt(r,x,y,z);punkt(r,x-sonne.x*k,g,z-sonne.z*k);}return r;}; // samt Schatten
   const bereich=p=>{if(!p.b){const a=p.box.min,b=p.box.max,r=kiste(p.m.matrix,a.x,a.y,a.z,b.x,b.y,b.z,0);return[r[0]-8,r[1]-8,r[2]+8,r[3]+8];}
     const a=set.voll[p.type].boundingBox.min,b=set.voll[p.type].boundingBox.max,r=kiste(p.m.matrix,a.x,a.y,a.z,b.x,b.y,b.z,p.trophy?TABLE:0),q=p.b.position,w=.9*p.s;for(const x of[-w,w])for(const z of[-w,w])punkt(r,q.x+x,q.y,q.z+z);return[r[0]-8,r[1]-8,r[2]+8,r[3]+8];};
-  const lage=p=>p.lage?p.lage():[p.x,p.y,p.z,p.rx,p.ry,p.rz,p.s,p.lift,p.m.visible?1:0,p.schnitt?p.schnitt.voll:2,p.schnitt?p.schnitt.draht:0,p.schnitt?p.schnitt.form:0,p.nt||0,p.hub||0],dinge=()=>[...pieces,...trophies,...teile,...draehte,...hi.alle],mk=m=>m.visible?m.material.id:0,feld=m=>{const r=[1e9,1e9,-1e9,-1e9],q=m.position;for(const x of[-.5,.5])for(const z of[-.5,.5])punkt(r,q.x+x,q.y,q.z+z);return[r[0]-3,r[1]-3,r[2]+3,r[3]+3];};
+  const lage=p=>p.lage?p.lage():[p.x,p.y,p.z,p.rx,p.ry,p.rz,p.s,p.lift,p.m.visible?1:0,p.schnitt?p.schnitt.voll:2,p.schnitt?p.schnitt.draht:0,p.schnitt?p.schnitt.form:0,p.nt||0,p.hub||0],dinge=()=>[...pieces,...trophies,...teile,...wrack,...draehte,...hi.alle],mk=m=>m.visible?m.material.id:0,feld=m=>{const r=[1e9,1e9,-1e9,-1e9],q=m.position;for(const x of[-.5,.5])for(const z of[-.5,.5])punkt(r,q.x+x,q.y,q.z+z);return[r[0]-3,r[1]-3,r[2]+3,r[3]+3];};
   const uhrR=()=>{const r=kiste(clock.g.matrixWorld,-1.75,0,-1.1,1.75,1.5,1.1,TABLE);return[r[0]-14,r[1]-14,r[2]+14,r[3]+14];};
   let uhrNeu=false;
   function merken(){uhrNeu=false;camera.updateMatrixWorld();sonne.copy(sun.position).applyAxisAngle(ax.set(0,1,0),rigA).normalize();oblique();for(const p of dinge()){p.rk=p.m.visible?bereich(p):null;p.lg=lage(p);}for(const m of marks)m.k0=mk(m);clock.k0=clock.but.w.position.y+'|'+clock.sec;}
   function vergleichen(){for(const p of dinge()){const l=lage(p);if(!p.lg||l.length!==p.lg.length||l.some((v,i)=>Math.abs(v-p.lg[i])>1e-4)){const n=p.m.visible?bereich(p):null,z=dazu(p.rk,n);if(z)bew.push(z);p.rk=n;p.lg=l;}}
     for(const m of marks)if(mk(m)!==m.k0){m.k0=mk(m);bew.push(feld(m));}const u=clock.but.w.position.y+'|'+clock.sec;if(u!==clock.k0){clock.k0=u;uhrNeu=false;if(clock.g.visible)bew.push(uhrR());}}
-  const teilbar=()=>post&&bild>=2&&(mb===0||mb===1)&&still<2e-5&&Math.abs(dim)<.002&&!fin;
+  const teilbar=()=>post&&bild>=2&&(mb===0||mb===1)&&still<2e-5&&Math.abs(dim)<.002&&spot.a+blitz.v+beben.a<.002;
   function ausschnitt(R,neu,mal,schatten=neu){
     const D=dprNow,x0=Math.max(0,Math.floor(R[0]*D)),y0=Math.max(0,Math.floor(R[1]*D)),x1=Math.min(Math.round(W*D),Math.ceil(R[2]*D)),y1=Math.min(Math.round(H*D),Math.ceil(R[3]*D)),w=x1-x0,h=y1-y0;if(w<4||h<4)return;
     const p=werte(),k=mal||clamp(Math.floor(QUAL[level].mp/(w*h)),1,6);renderer.shadowMap.needsUpdate=schatten;
@@ -417,11 +462,13 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     dt=Math.min(dt,.05);if(slow.t>0){slow.t-=dt;slow.v+=(slow.k-slow.v)*(1-Math.exp(-dt*40));}else slow.v+=(1-slow.v)*(1-Math.exp(-dt*9));
     const g=dt*slow.v;uTime.value+=g;tickClock(dt);
     for(const t of tweens.slice()){if(!tweens.includes(t))continue;t.t+=g;const q=Math.min(1,t.t/t.d);t.f(q);if(q>=1){tweens.splice(tweens.indexOf(t),1);t.res();}}
-    updateCam(dt);oblique();if(trichter.g.visible)achse();let lifting=0;
-    for(const p of pieces){const l=p.lift+(p.float-p.lift)*(1-Math.exp(-dt*11));lifting=Math.max(lifting,Math.abs(l-p.lift));p.lift=l;p.m.material.userData.u.uSel.value=l;const an=trichter.g.visible&&!p.frei,u=an?senke(p):0,w=p.hub=u+(wogen.length&&p.r>=0?hub(p.x,p.z):0),f=l*.20+w;if(!an&&p.kipp){p.kipp=null;p.b.rotation.set(0,ob.a,0);}p.b.position.y=.006+u;pose(p,p.x-S_.x*u,p.y+f,p.z-S_.y*u);const h=Math.max(0,p.y+f-u),bs=p.s*Math.max(.001,(1-h*.5)*(1-p.grund));if(!an)p.b.rotation.y=ob.a;p.b.scale.set(bs,bs,bs*ob.flach);}
+    if(ph){ph.weiter(g);for(const w of wrack)if(w.kp){w.m.matrix.compose(_o.fromArray(ph.ort(w.kp)),_q.fromArray(w.kp.q),_s.set(1,1,1));w.m.matrixWorldNeedsUpdate=true;}}
+    {const z=menu?0:spot.aT;spot.a+=(z-spot.a)*(1-Math.exp(-dt*(z?7:13)));if(!z&&spot.a<.002)spot.a=0;}blitz.v*=Math.exp(-dt*9);if(blitz.v<.002)blitz.v=0;beben.a*=Math.exp(-dt*7);beben.t+=dt;if(beben.a<.01)beben.a=0;
+    updateCam(dt);oblique();let lifting=0;
+    for(const p of pieces){const l=p.lift+(p.float-p.lift)*(1-Math.exp(-dt*11));lifting=Math.max(lifting,Math.abs(l-p.lift));p.lift=l;p.m.material.userData.u.uSel.value=l;const w=p.hub=wogen.length&&p.r>=0?hub(p.x,p.z):0,f=l*.20+w;p.b.position.y=.006;pose(p,p.x,p.y+f,p.z);const h=Math.max(0,p.y+f),bs=p.s*Math.max(.001,(1-h*.5)*(1-p.grund));p.b.rotation.y=ob.a;p.b.scale.set(bs,bs,bs*ob.flach);}
     for(const p of trophies){p.b.position.y=TABLE+.008;pose(p,p.x,p.y,p.z);p.b.rotation.y=ob.a;const bs=p.s*Math.max(.001,1-p.grund);p.b.scale.set(bs,bs,bs*ob.flach);}
     dim+=(dimT-dim)*(1-Math.exp(-dt*(dimT>dim?5:4)));
-    if((menu&&(mb<1||(mt<2.6&&!calm)))||(!menu&&mb>0)||tweens.length||(fin&&!calm&&finT<14)||lifting>.0004||still>2e-5||Math.abs(dim-dimT)>.002)need=3;
+    if((menu&&(mb<1||hand.w>0||(mt<ENDE&&!calm)))||(!menu&&mb>0)||tweens.length||R.laeuft||(R.wT&&R.t<16)||(R.w>0&&!R.wT)||(ph&&!ph.ruhig())||spot.a+blitz.v+beben.a>.002||lifting>.0004||still>2e-5||Math.abs(dim-dimT)>.002)need=3;
   }
   function tickClock(dt){const c=clock;if(c.on&&!menu)c.t[c.on]+=dt;const sec=Math.floor(c.t.w)+'/'+Math.floor(c.t.b)+(c.on||'x');
     if(sec!==c.sec){c.sec=sec;if(c.g.visible||menu){c.anzeige();uhrNeu=true;}}
@@ -435,18 +482,20 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     // Tempo messen (mittlerer Wert, einzelne Ruckler zählen nicht) und bei Bedarf sparsamer zeichnen
     if(!ab)ab=now+1200;if(now<ab)return;let ms=0;
     if(raw>=.25){if(++lahm>=4)ms=999;}else{lahm=0;if(fr.push(raw)>=48){fr.sort((a,b)=>a-b);ms=fr[28]*1000;fr.length=0;}}
-    if(ms>24&&level<QUAL.length-1){level=Math.min(QUAL.length-1,level+(ms>60?2:1));fr.length=lahm=0;ab=now+800;try{localStorage.setItem('ms3d-q2',level);}catch(e){}build();}
+    if(ms>24&&level<QUAL.length-1){level=Math.min(QUAL.length-1,level+(ms>60?2:1));fr.length=lahm=0;ab=now+800;if(!menu)try{localStorage.setItem('ms3d-q2',level);}catch(e){}build();}
   }
   try{const q=+localStorage.getItem('ms3d-q2');if(q>0&&q<QUAL.length)level=Math.max(level,q-1);}catch(e){}
-  if(opt.level!==undefined)level=opt.level;
+  if(opt.level!==undefined)level=opt.level;stufe=level;
   addEventListener('resize',resize);resize();cam.el=cam.elT=cam.home;clock.anzeige();
   /* Alle Darstellungen einmal unsichtbar hinter dem Ladebild zeichnen: So ruckelt es beim ersten Schlagen nicht */
-  {const q=['P','p'].map(c=>{const p=makePiece(c);put(p,2,2);schneide(p,.5,1);return p;});_t.identity();const M=new THREE.Matrix4();hi.ebene.set(M,.3,1);hi.achse.set(M,0,1,1);hi.weg.set(0,0,0,1,1);const g1=drahtbild(set.draht.P,drahtMat('w',{misch:true}),null),g2=drahtbild(GN,linienMat({farbe:'#000',misch:true,welle:true}),null);marks.slice(0,4).forEach((m,i)=>{m.material=MM[['move','hit','sel','last'][i]];m.visible=true;});trichter.auf(0,0);
-    updateCam(0);oblique();render();q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g1.m,g2.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
+  {updateCam(0);oblique();render(); // erst ein leeres Bild: Die Schattenprogramme richten sich nach dem Licht des vorigen Bildes
+    const q=['P','p'].map(c=>{const p=makePiece(c);put(p,2,2);schneide(p,.5,1);return p;});_t.identity();const M=new THREE.Matrix4();hi.ebene.set(M,.3,1);hi.achse.set(M,0,1,1);hi.weg.set(0,0,0,1,1);const g1=drahtbild(set.draht.P,drahtMat('w',{misch:true}),null),g2=drahtbild(GN,linienMat({farbe:'#000',misch:true,welle:true}),null);marks.slice(0,4).forEach((m,i)=>{m.material=MM[['move','hit','sel','last'][i]];m.visible=true;});
+    const hk=['K','k'].map(makePiece),HA=hk.map(k=>haelfte(k,[0,1,0,.8],M));wrack.length=0;kl.m.visible=true;kl.u.uB.value=4;kl.u.uA.value=1;kl.u.uBis.value.set(1,1,1);
+    updateCam(0);oblique();clock.g.visible=true;render();q.push(...hk);q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g1.m,g2.m,...HA.map(h=>h.m));draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
-  if(!opt.manual&&!calm)setInterval(()=>{if(menu&&mb===1&&!tweens.length&&!document.hidden&&schauN<14)schau();},6500);
 
-  return{zeigen,schau,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){ausschnitt(rest,false,1);restN++;post.zeige(werte());}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,fin,slow:slow.v,rest:!!rest,restN}),
-    setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){pads=p;fitCam();},setMenu(on){menu=on;if(on)mt=0;fin=false;if(!on)resetView();fitCam();},
-    screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,trichter:trichter.g.visible,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
+  return{zeigen,schau,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){ausschnitt(rest,false,1);restN++;post.zeige(werte());}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,regie:R.w,mt,hand:hand.w,slow:slow.v,rest:!!rest,restN}),
+    setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){const a=mb===1&&pose0?menuP(0):null;pads=p;fitCam();if(a){ruck.s=ruck.ox=ruck.oy=0;const b=menuP(0);for(const q in ruck)ruck[q]=a[q]-b[q];}},
+    setMenu(on){if(on!==menu){if(on){regieAus();mt=0;hand.w=0;stufe=level;}else if(stufe!==level){level=stufe;build();}}menu=on;if(!on)resetView();fitCam();},
+    screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
 }

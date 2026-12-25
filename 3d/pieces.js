@@ -20,28 +20,32 @@ export function buildPieces(A){
   return{voll,kante,draht,teile,ao,row:t=>A.info.fig.findIndex(f=>f.t===t)};
 }
 
-/* ---------- Oberfläche: glatter, seidenmatter Kunststoff ohne Muster. Mit schnitt=true lässt sich der Körper waagrecht aufschneiden ---------- */
+/* ---------- Oberfläche: glatter, seidenmatter Kunststoff ohne Muster. Mit schnitt=true lässt sich der Körper waagrecht aufschneiden,
+   mit 'schraeg' an einer beliebigen Ebene uPl: Alles darüber fällt weg, die Schnittfläche ist schraffiert. uRi: Richtung und Fortschritt der Schnittlinie, uGl: Glut ---------- */
 const WARN=new THREE.Color(FARBE.schnitt),FL=new THREE.Color(FARBE.schnittF);
 export function flaeche(weiss,schnitt){
-  const F=weiss?FARBE.w:FARBE.b,u={uSel:{value:0},uEb:{value:new THREE.Vector2(-9,9)},uLa:{value:99},uHu:{value:1},uMaske,uPx,uWarn:{value:WARN},uFl:{value:FL}},m=new THREE.MeshStandardMaterial({color:F.koerper,roughness:F.rauh,metalness:0,envMapIntensity:weiss?1:1.5,side:schnitt?THREE.DoubleSide:THREE.FrontSide});m.userData.u=u;
+  const F=weiss?FARBE.w:FARBE.b,u={uSel:{value:0},uEb:{value:new THREE.Vector2(-9,9)},uLa:{value:99},uHu:{value:1},uMaske,uPx,uWarn:{value:WARN},uFl:{value:FL},uPl:{value:new THREE.Vector4(0,1,0,99)},uRi:{value:new THREE.Vector4(1,0,0,-9)},uGl:{value:0}},SR=schnitt==='schraeg',m=new THREE.MeshStandardMaterial({color:F.koerper,roughness:F.rauh,metalness:0,envMapIntensity:weiss?1:1.5,side:schnitt?THREE.DoubleSide:THREE.FrontSide});m.userData.u=u;
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aDk;varying float vDk;varying vec3 vP;'+(schnitt?'varying vec3 vAu;':'')).replace('#include <begin_vertex>','#include <begin_vertex>\nvDk=aDk;vP=position;'+(schnitt?'vAu=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;':''));
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n#define SUCH .011\nuniform float uSel,uMaske,uLa,uHu,uPx;uniform vec2 uEb;uniform vec3 uWarn,uFl;varying float vDk;varying vec3 vP;'+(schnitt?'varying vec3 vAu;':''))
-      .replace('#include <color_fragment>','#include <color_fragment>\n'+(schnitt?'if(vP.y<uEb.x||vP.y>uEb.y)discard;\n':''))
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n#define SUCH .011\nuniform float uSel,uMaske,uLa,uHu,uPx;uniform vec2 uEb;'+(SR?'uniform vec4 uPl,uRi;uniform float uGl;':'')+'uniform vec3 uWarn,uFl;varying float vDk;varying vec3 vP;'+(schnitt?'varying vec3 vAu;':''))
+      .replace('#include <color_fragment>','#include <color_fragment>\n'+(SR?'float pl=dot(uPl.xyz,vP)-uPl.w;if(pl>0.)discard;\n':schnitt?'if(vP.y<uEb.x||vP.y>uEb.y)discard;\n':''))
       .replace('#include <aomap_fragment>',`float nv=clamp(dot(geometryNormal,geometryViewDir),0.,1.),fr=pow(1.-nv,3.),ao=1.-vDk;
 reflectedLight.indirectDiffuse*=ao;reflectedLight.directDiffuse*=mix(1.,ao,.35);reflectedLight.indirectSpecular*=computeSpecularOcclusion(nv,ao,material.roughness);
 totalEmissiveRadiance+=vec3(.96,.92,.14)*uSel*(${weiss?'.02+fr*.5':'.03+fr*.6'});`)
-      .replace('#include <opaque_fragment>',(schnitt?`if(vDk>.995||!gl_FrontFacing){vec3 Q=vP;if(!gl_FrontFacing){float y=vAu.y>uEb.y?uEb.y:uEb.x;vec3 D=vP-vAu;Q=vAu+D*((y-vAu.y)/D.y);}
+      .replace('#include <opaque_fragment>',(SR?`if(!gl_FrontFacing){vec3 D=vP-vAu;vec3 Q=vAu+D*((uPl.w-dot(uPl.xyz,vAu))/dot(uPl.xyz,D));
+float s=(Q.x+Q.y*.9+Q.z*uHu)*7.4,w=max(fwidth(s),1e-4);outgoingLight=mix(uFl*.92,uWarn,1.-smoothstep(.17-w*.5,.17+w*.5,abs(fract(s)-.5)))*(1.+uGl*.5);}
+else{float px=max(fwidth(pl),1e-5)*uPx;outgoingLight=mix(outgoingLight,uWarn*(1.+uGl*3.),step(dot(uRi.xyz,vP),uRi.w)*(1.-smoothstep(1.2,2.4,-pl/px)));}
+`:schnitt?`if(vDk>.995||!gl_FrontFacing){vec3 Q=vP;if(!gl_FrontFacing){float y=vAu.y>uEb.y?uEb.y:uEb.x;vec3 D=vP-vAu;Q=vAu+D*((y-vAu.y)/D.y);}
 float s=(Q.x+Q.z*uHu)*8.6,w=max(fwidth(s),1e-4);outgoingLight=mix(uFl*.92,uWarn,1.-smoothstep(.17-w*.5,.17+w*.5,abs(fract(s)-.5)));}
 else{float px=max(fwidth(vP.y),1e-5)*uPx;outgoingLight=mix(outgoingLight,uWarn,1.-smoothstep(1.,2.,min(uEb.y-vP.y,vP.y-uEb.x)/px));float q=(vP.y-uLa)/px;outgoingLight=mix(outgoingLight,uWarn*2.6,min(1.,exp(-q*q*.8)+.35*exp(-q*q*.05)));}
 `:'')+'gl_FragColor=vec4(outgoingLight,mix(1.,'+(weiss?'.85':'.2')+',uMaske));');
   };
-  m.customProgramCacheKey=()=>'cad'+weiss+!!schnitt;return m;
+  m.customProgramCacheKey=()=>'cad'+weiss+schnitt;return m;
 }
 /* Schatten eines aufgeschnittenen Körpers */
-export function schattenMat(u){const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});m.onBeforeCompile=sh=>{sh.uniforms.uEb=u.uEb;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vHo;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHo=position.y;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vHo;uniform vec2 uEb;').replace('#include <clipping_planes_fragment>','if(vHo<uEb.x||vHo>uEb.y)discard;\n#include <clipping_planes_fragment>');};m.customProgramCacheKey=()=>'cadschatten';return m;}
-export const kantenMat=weiss=>linienMat({farbe:weiss?FARBE.w.kante:FARBE.b.kante,breite:weiss?.80:.74,kenn:weiss?.85:.2});
+export function schattenMat(u,SR){const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});m.onBeforeCompile=sh=>{sh.uniforms.uEb=u.uEb;sh.uniforms.uPl=u.uPl;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vHo;uniform vec4 uPl;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHo='+(SR?'dot(uPl.xyz,position)-uPl.w':'position.y')+';');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vHo;uniform vec2 uEb;').replace('#include <clipping_planes_fragment>','if(vHo<uEb.x||vHo>uEb.y)discard;\n#include <clipping_planes_fragment>');};m.customProgramCacheKey=()=>'cadschatten'+!!SR;return m;}
+export const kantenMat=(weiss,o={})=>linienMat({farbe:weiss?FARBE.w.kante:FARBE.b.kante,breite:weiss?.80:.74,kenn:weiss?.85:.2,...o});
 export const drahtMat=(art,o={})=>linienMat({farbe:FARBE.draht[art][0],rand:FARBE.draht[art][1],breite:1.5,...o});
 /* Netz, das sich beim Auswählen über die feste Figur legt */
 export const netzMat=weiss=>linienMat({farbe:weiss?FARBE.w.kante:FARBE.b.kante,breite:.55,kenn:weiss?.85:.2,vor:.0022});
