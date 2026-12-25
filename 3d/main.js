@@ -8,7 +8,7 @@ let vt=0;
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),dbg=q.has('debug');
 const store={get(k){try{return JSON.parse(localStorage.getItem('ms3d-'+k));}catch(e){return null;}},set(k,v){try{v===null?localStorage.removeItem('ms3d-'+k):localStorage.setItem('ms3d-'+k,JSON.stringify(v));}catch(e){}}};
 
-let S=fresh('ai'),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',me='w',inMenu=true,playing=false,net=null,netInfo={},queue=[];
+let S=fresh('ai'),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',me='w',dreh=store.get('dreh')!==false,blick=false,inMenu=true,playing=false,net=null,netInfo={},queue=[];
 let world;
 
 /* ---------- Computergegner im Hintergrund, damit nichts ruckelt ---------- */
@@ -36,6 +36,7 @@ function draw(){
   else t=NAME[S.turn]+' ist am Zug';
   st.textContent=t;st.className=cls;sub.textContent=s;
   $('undo').disabled=!hist.length||lock||S.mode==='net';$('tip').hidden=S.mode!=='ai';
+  {const b=$('drehB');b.hidden=S.mode!=='two';b.setAttribute('aria-pressed',dreh);b.querySelector('use').setAttribute('href','#iDreh'+(dreh?'':'Aus'));}
   $('again').disabled=S.mode==='net'&&!(net&&net.ready());
   for(const[ids,an,n,i]of[[['sfxB','sfxH'],audio.on,'Ton','#iTon'],[['musB','musH'],audio.music,'Musik','#iMusik']])for(const id of ids){const b=$(id);b.lastElementChild.textContent=n+(an?' an':' aus');b.setAttribute('aria-pressed',an);b.querySelector('use').setAttribute('href',i+(an?'':'Aus'));}
   {const n=STUFE[level]||STUFE.mid,b=$('lv');b.firstElementChild.textContent=n;b.setAttribute('aria-label','Stufe: '+n+'. Antippen zum Ändern');}
@@ -45,7 +46,9 @@ const marks=()=>world.mark(sel,moves,S.last,S.b);
 function save(){if(S.mode!=='net'&&!q.has('finale'))store.set('game',S.win?null:{S,level});}
 const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
 function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
-function side(snap){const b=S.mode==='net'?me==='b':S.mode==='two'?S.turn==='b':false;world.setSide(b,snap);setFlip(b);}
+/* Wer sitzt unten? Online die eigene Farbe, zu zweit am selben Gerät immer der Spieler am Zug – oder bei ausgeschaltetem „Drehen“ durchgehend Weiß */
+const unten=()=>S.mode==='net'?me==='b':S.mode==='two'&&dreh&&S.turn==='b';
+function side(snap){blick=unten();world.setSide(blick,snap);setFlip(blick);}
 
 /* ---------- Ablauf ---------- */
 function begin(state,intro=true,sanft=false){
@@ -69,7 +72,7 @@ async function play(m,remote){
   if(g!==gid)return;
   lock=false;marks();world.setTurn(S.win?null:S.turn);
   if(S.win){end(true);return;}
-  if(S.mode==='two')setTimeout(()=>{if(g===gid&&!lock&&!inMenu)side(false);},cap?1000:250);
+  if(S.mode==='two')setTimeout(()=>{if(g===gid&&!lock&&!inMenu&&unten()!==blick)side(false);},cap?1000:250);
   draw();
   if(brain){lock=true;const[a]=await Promise.all([brain,sleep(460)]);if(g!==gid)return;lock=false;if(a)play(a);}
   else if(queue.length)drain();
@@ -133,6 +136,7 @@ function init(){
   for(const i of['sfxB','sfxH'])on(i,()=>{setSfx(!audio.on);draw();});for(const i of['musB','musH'])on(i,()=>{setMusic(!audio.music);draw();});
   on('menuBtn',()=>show('pMain'));on('view',()=>{const v=world.nextView();side(false);$('sub').textContent='Ansicht: '+['Schräg','Von oben','Flach'][v];clearTimeout(vt);vt=setTimeout(draw,1600);});
   on('tip',tipp);
+  on('drehB',()=>{dreh=!dreh;store.set('dreh',dreh);draw();if(!S.win){$('sub').textContent=dreh?'Brett dreht sich mit':'Brett bleibt stehen';clearTimeout(vt);vt=setTimeout(draw,2400);if(!lock&&unten()!==blick)side(false);}});
   on('undo',()=>{if(lock||!hist.length)return;let s=hist.pop();if(s.mode==='ai'&&s.turn==='b'&&hist.length)s=hist.pop();begin(s,false,true);});
   const again=()=>{const n=fresh(S.mode);if(S.mode==='net'){if(!net.ready())return;net.send(n);}hist=[];begin(n);};
   on('again',again);on('endB',again);

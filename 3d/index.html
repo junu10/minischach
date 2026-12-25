@@ -41,10 +41,10 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #bar button{flex-direction:column;gap:3px;min-height:58px;padding:5px 0;font-size:13px;line-height:1.2}
 #top{display:grid;grid-template-columns:70px minmax(0,1fr) 70px;gap:4px;align-items:start;width:100%;max-width:560px;margin:0 auto;padding:calc(10px + var(--st)) 10px 0;text-align:center}
 #mid{padding-top:3px}
-/* Ton und Musik direkt im Spiel: hell mit Rahmen = an, blass und durchgestrichen = aus */
+/* Ton, Musik und Drehen direkt im Spiel: hell mit Rahmen = an, blass und durchgestrichen = aus */
 .tg{pointer-events:auto;flex-direction:column;gap:2px;min-height:56px;padding:5px 0 4px;font-size:12px;line-height:1.2;white-space:nowrap;background:color-mix(in srgb,var(--card) 82%,transparent)}
-.tg[aria-pressed=true]{color:var(--soft);box-shadow:inset 0 0 0 1.5px var(--soft)}
-.tg[aria-pressed=false]{color:#b9cdc4}
+.tg[aria-pressed=true],#drehB[aria-pressed=true]{color:var(--soft);box-shadow:inset 0 0 0 1.5px var(--soft)}
+.tg[aria-pressed=false],#drehB[aria-pressed=false]{color:#b9cdc4}
 #status{display:inline-block;font-size:clamp(19px,5.6vw,30px);line-height:1.1;text-shadow:0 1px 8px rgba(0,30,26,.7)}
 #sub{font-size:14px;color:var(--soft);min-height:20px;text-shadow:0 1px 6px rgba(0,30,26,.7)}
 /* Menü */
@@ -104,6 +104,8 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <symbol id="iTonAus" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500H4zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
 <symbol id="iMusik" viewBox="0 0 24 24"><path d="M9 18V6l10-2v11.500M9 18a2.600 2.600 0 1 1-5.200 0A2.600 2.600 0 0 1 9 18zM19 15.500a2.600 2.600 0 1 1-5.200 0 2.600 2.600 0 0 1 5.200 0z"/></symbol>
 <symbol id="iMusikAus" viewBox="0 0 24 24"><path d="M9 18V9.500M9 6l10-2v8M9 18a2.600 2.600 0 1 1-5.200 0A2.600 2.600 0 0 1 9 18zM4 4l16 16"/></symbol>
+<symbol id="iDreh" viewBox="0 0 24 24"><path d="M4.500 10.500A7.800 7.800 0 0 1 18.700 8M19.500 4v4.500H15M19.500 13.500A7.800 7.800 0 0 1 5.300 16M4.500 20v-4.500H9"/></symbol>
+<symbol id="iDrehAus" viewBox="0 0 24 24"><path d="M8.200 5.200A7.800 7.800 0 0 1 18.700 8M19.500 4v4.500H15M15.800 18.800A7.800 7.800 0 0 1 5.300 16M4.500 20v-4.500H9M4 4l16 16"/></symbol>
 </defs></svg>
 <div id="hud" hidden>
   <div id="top">
@@ -114,6 +116,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
   <div id="bar">
     <button id="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10.500a5.500 5.500 0 0 1 0 11H8"/></svg>Zurück</button>
     <button id="tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.5.400.8 1 .8 1.700h5.600c0-.700.3-1.300.8-1.700A6 6 0 0 0 12 3.500z"/></svg>Tipp</button>
+    <button id="drehB" hidden title="Brett nach jedem Zug drehen"><svg aria-hidden="true"><use href="#iDreh"/></svg>Drehen</button>
     <button id="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Neu</button>
     <button id="view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500 19.500 8v8L12 20.500 4.500 16V8zM4.500 8 12 12.500 19.500 8M12 12.500v8"/></svg>Kamera</button>
     <button id="menuBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 7h15M4.500 12h15M4.500 17h15"/></svg>Menü</button>
@@ -156,6 +159,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
       <li>Weiß beginnt. Die Uhr zeigt nur eure Bedenkzeit an, sie läuft nicht ab.</li>
       <li><b>Kamera:</b> im Spiel mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
+      <li><b>Zu zweit an einem Gerät:</b> Mit „Drehen“ stellst du ein, ob sich das Brett nach jedem Zug zu dem dreht, der dran ist.</li>
       <li><b>Ton und Musik</b> schaltest du direkt im Spiel ein und aus: am Handy oben, am PC links neben dem Brett.</li>
       <li><b>Als App:</b> Wähle im Browser-Menü „Zum Startbildschirm“, dann startet das Spiel im Vollbild.</li>
     </ul>
@@ -166,6 +170,6 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
-<script type="module" src="main.js?v=19"></script>
+<script type="module" src="main.js?v=20"></script>
 </body>
 </html>
