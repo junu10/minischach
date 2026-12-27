@@ -312,7 +312,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function zerplatzen(vx,vz,S,weit){
     const n=bru.n,helden={};[...Array(n-1).keys()].filter(i=>bru.D[i].m<.0034&&bru.D[i].com[1]>.25).sort(()=>Math.random()-.5).slice(0,6).forEach((i,k)=>{helden[i]=k;}); // sechs Stücke fliegen weit vor und kommen der kreisenden Kamera ganz nah
     st.teile=bru.D.map((D,i)=>{const b=ph.koerper(D,st.o,st.q),m=st.mitte[i],kr=i===n-1,h=clamp(D.com[1]/1.25,0,1),a=Math.atan2(m[2],m[0])+zz1(-.45,.45)*(kr?0:1),el=clamp(.07+1.12*Math.pow(h,1.25)+zz1(-.24,.26),.05,1.42),s=(3.2+7.4*Math.sqrt(Math.random()))*Math.pow(.0038/D.m,.16),w=v3.randomDirection().multiplyScalar(zz1(3.5,14)).toArray();
-      const k=helden[i];if(k!==undefined){const w=S.az+S.dir*KREIS*(k+.55)/6+zz1(-.1,.1),e=k%2?zz1(.55,.75):zz1(-.05,.03),f=weit*zz1(.40,.52)/.115;b.geist=.34;b.ton=1;b.weit=true;ph.los(b,[Math.sin(w)*Math.cos(e)*f,Math.sin(e)*f+.8,Math.cos(w)*Math.cos(e)*f],v3.randomDirection().multiplyScalar(6).toArray());return b;}
+      const k=helden[i];if(k!==undefined){const w=S.az+S.dir*(KREIS*.5+(k-2.5)*.38)+zz1(-.1,.1),e=k%2?zz1(.55,.75):zz1(-.05,.03),f=weit*zz1(.40,.52)/.115;b.geist=.34;b.ton=1;b.weit=true;ph.los(b,[Math.sin(w)*Math.cos(e)*f,Math.sin(e)*f+.8,Math.cos(w)*Math.cos(e)*f],v3.randomDirection().multiplyScalar(6).toArray());return b;}
       b.geist=.34;b.ton=clamp(1.08-50*(D.m-.0033),.72,1.16);b.kr=kr;if(kr)ph.los(b,[vx*2.1,9.6,vz*2.1],[vz*9,3,-vx*9]);else ph.los(b,[Math.cos(a)*Math.cos(el)*s,Math.sin(el)*s,Math.sin(a)*Math.cos(el)*s],w);b.weit=i%5<2;return b;});
     bru.spritzen(st.o[0],st.o[2]);
   }
@@ -328,9 +328,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   /* Aufprall hörbar machen, je nach Wucht und Größe: Figuren klingen wie beim Ziehen, Trümmer wie Stein */
   function klang(b,s){const n=uTime.value,l=b.leicht;if(n-klangT<(l?.05:.035)||klangN>64||(l&&s<1.4))return;klangT=n;klangN++;if(b.kr)sfx('klack',{v:clamp(s/6,.1,.6),r:1.05,x:b.x[0]||.01});else if(l)sfx('stein',{v:clamp((s-.8)/13,.04,.42),r:b.ton,x:b.x[0]||.01});else sfx(s>2.6?'schlag':'zug',{v:clamp((s-.3)/4.6,.07,.85),r:b.ton||1,x:b.x[0]||.01});}
   /* Von wo nach wo kreist die Kamera? Am Ende steht sie wieder auf der Seite des Spielers, dazwischen verdecken möglichst wenige Figuren den Blick */
-  const KREIS=2.75;
+  const KREIS=.6; // etwa 35 Grad: Die Kamera bleibt auf der Seite des Spielers und dreht sich nur leicht
   function schauplatz(x,z,p,v){
-    let best=1e9,S=null;for(const dir of[1,-1])for(const ende of[.12,.42,.75]){const az=cam.azT+dir*(ende-KREIS);let k=ende*.5;for(let i=0;i<=10;i++){const w=az+dir*KREIS*i/10,c=[Math.sin(w),Math.cos(w)];for(const q of pieces){if(q===p||q===v)continue;const f=(q.x-x)*c[0]+(q.z-z)*c[1],l=Math.abs((q.x-x)*c[1]-(q.z-z)*c[0]);if(f>.3&&l<.7)k+=HEIGHT[q.type]*(1-l)/(1+f)*.3;}}if(k<best){best=k;S={az,dir};}}
+    let best=1e9,S=null;for(const dir of[1,-1])for(const ende of[.12,.30,.48]){const az=cam.azT+dir*(ende-KREIS);let k=ende*.5;for(let i=0;i<=10;i++){const w=az+dir*KREIS*i/10,c=[Math.sin(w),Math.cos(w)];for(const q of pieces){if(q===p||q===v)continue;const f=(q.x-x)*c[0]+(q.z-z)*c[1],l=Math.abs((q.x-x)*c[1]-(q.z-z)*c[0]);if(f>.3&&l<.7)k+=HEIGHT[q.type]*(1-l)/(1+f)*.3;}}if(k<best){best=k;S={az,dir};}}
     S.rest=pieces.filter(q=>q!==p&&q!==v);return S;
   }
   async function koenig(p,v,x0,z0,x1,z1,d,go,zug){
