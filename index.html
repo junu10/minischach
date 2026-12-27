@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="fassung" content="7">
+<meta name="fassung" content="8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#00463c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mini-Schach 2D">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="3d/symbol/180.png">
 <title>Mini-Schach 6×6</title>
 <style>
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
@@ -134,6 +139,8 @@ main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15
 <li>Keine Rochade, kein En-passant.</li>
 <li>Bauern werden am Ende automatisch zur Dame.</li>
 <li>Gegen den Computer wechselst du mit dem König neben den Stufen deine Farbe.</li>
+<li>„CAD-Zeichnung“ unter dem Brett zeigt alles als technische Zeichnung.</li>
+<li>Als App: Wähle im Browser-Menü „Zum Startbildschirm“, dann läuft das Spiel auch ohne Internet.</li>
 <li>Online: Wer das Spiel erstellt, beginnt mit Weiß. Bei der Revanche tauscht ihr die Farben.</li>
 </ul>
 </details>
@@ -308,7 +315,7 @@ let helfer=null,frei=null;
 function profiZug(){
   const um=S.turn==='w',f=m=>um?m.map(x=>N-1-x):m,remis=gen(S.b,S.turn).filter(m=>next(S,m).win===REMIS).map(f);
   return new Promise(ok=>{const weg=()=>{helfer=null;ok(null);},uhr=setTimeout(weg,6000);frei=m=>{clearTimeout(uhr);ok(m&&f(m));};
-    try{if(!helfer){helfer=new Worker('3d/ai-worker.js?v=3',{type:'module'});helfer.onmessage=e=>frei&&frei(e.data.m);}helfer.onerror=()=>{clearTimeout(uhr);weg();};helfer.postMessage({id:1,b:um?drehen(S.b):S.b,level:'pro',remis});}catch(e){clearTimeout(uhr);weg();}});
+    try{if(!helfer){helfer=new Worker('3d/ai-worker.js?v=4',{type:'module'});helfer.onmessage=e=>frei&&frei(e.data.m);}helfer.onerror=()=>{clearTimeout(uhr);weg();};helfer.postMessage({id:1,b:um?drehen(S.b):S.b,level:'pro',remis});}catch(e){clearTimeout(uhr);weg();}});
 }
 /* Computer ist dran? */
 let denkt=0;
@@ -618,6 +625,10 @@ const hc=location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g,'');
 S=fresh(hc.length===5?'net':'ai');neuBau();draw();
 if(hc.length===5){history.replaceState(null,'',location.pathname);joinGame(hc);}else rechner(1600);
 }
+</script>
+<script>
+/* Offline: Alles, was die Seite braucht, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['fonts/inter-latin-400-normal.woff2','fonts/inter-latin-600-normal.woff2','fonts/inter-tight-latin-700-normal.woff2','js/mqtt.min.js','3d/ai-worker.js?v=4','3d/profi.js?v=2','3d/engine.js?v=2','app.webmanifest',...'select,place1,place2,place3,capture,promote,join,win,lose'.split(',').map(n=>'audio/'+n+'.mp3?v=2')].map(u=>new URL(u,location.href).href)]),2500)).catch(()=>{}));
 </script>
 <script>
 /* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */

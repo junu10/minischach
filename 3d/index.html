@@ -72,6 +72,13 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 .ic button,.ic .btn{width:56px;min-height:48px;padding:0;background:none;box-shadow:none;color:#d7e6dc}
 .ic [aria-pressed=true]{color:var(--soft)}
 .ic b{display:grid;place-items:center;width:27px;height:22px;border:1.7px solid;border-radius:5px;font:600 12.5px/1 Inter,system-ui,sans-serif}
+#ctl .ic #zeitB{width:auto;gap:4px;font-size:14px;padding:0 6px;font-weight:600}
+@media(max-width:360px){.ic{padding:0}.ic button,.ic .btn{width:46px}#ctl .r button{font-size:15px;padding:0 4px}}
+#sub.eilt{color:var(--acc);font-weight:600}#sub{font-variant-numeric:tabular-nums}
+#grP{position:fixed;left:10px;right:10px;bottom:calc(78px + var(--sb));max-width:360px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding:8px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--rand),0 10px 28px rgba(0,25,21,.45)}
+#grP button{font-size:27px;min-height:52px;padding:0;background:none;box-shadow:none}
+.gruss{position:fixed;left:50%;top:calc(92px + var(--st));margin-left:-46px;width:92px;font-size:64px;line-height:92px;text-align:center;border-radius:46px;background:color-mix(in srgb,var(--card) 92%,transparent);box-shadow:inset 0 0 0 1.5px var(--soft),0 10px 26px rgba(0,25,21,.4);pointer-events:none;animation:gruss 2.3s cubic-bezier(.2,1.3,.4,1) both}.gruss.ich{top:auto;bottom:calc(92px + var(--sb));box-shadow:inset 0 0 0 1px var(--rand)}
+@keyframes gruss{0%{transform:scale(.3);opacity:0}14%,82%{transform:none;opacity:1}100%{transform:scale(.8);opacity:0}}
 .sheet{pointer-events:auto;width:100%;max-width:520px;max-height:100%;overflow-y:auto;padding:64px 18px calc(18px + var(--sb));background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 92%,transparent) 64px,var(--bg) 60%)}
 .sheet h2{font-size:42px}.sheet p{margin:8px 0 12px}.sheet .r{margin-top:10px}
 .sheet ul{margin:10px 0;padding-left:20px}.sheet li{margin:6px 0}.sheet li b{color:var(--soft)}.sheet small{display:block;margin:12px 0 4px;font-size:14px;color:var(--soft)}
@@ -102,7 +109,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 @media(orientation:landscape) and (min-width:900px) and (min-height:561px){#top{grid-template-columns:minmax(0,1fr)}#sfxH,#musH{position:fixed;left:clamp(24px,8vw,160px);width:96px;min-height:68px;font-size:14px;gap:4px;border-radius:10px}#sfxH{bottom:calc(50% + 6px)}#musH{top:calc(50% + 6px)}.tg:hover{background:var(--card)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=25","./engine.js":"./engine.js?v=2","./profi.js":"./profi.js?v=1","./net.js":"./net.js?v=2","./pieces.js":"./pieces.js?v=25","./linien.js":"./linien.js?v=25","./post.js":"./post.js?v=25","./assets.js":"./assets.js?v=23","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=26","./engine.js":"./engine.js?v=2","./profi.js":"./profi.js?v=2","./raetsel.js":"./raetsel.js?v=1","./net.js":"./net.js?v=3","./pieces.js":"./pieces.js?v=25","./linien.js":"./linien.js?v=25","./post.js":"./post.js?v=25","./assets.js":"./assets.js?v=23","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -125,21 +132,24 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
     <button id="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10.500a5.500 5.500 0 0 1 0 11H8"/></svg>Zurück</button>
     <button id="tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.5.400.8 1 .8 1.700h5.600c0-.700.3-1.300.8-1.700A6 6 0 0 0 12 3.500z"/></svg>Tipp</button>
     <button id="drehB" hidden title="Brett nach jedem Zug drehen"><svg aria-hidden="true"><use href="#iDreh"/></svg>Drehen</button>
+    <button id="grB" hidden title="Reaktion schicken"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M8.500 14c.8 1.300 2 2 3.500 2s2.700-.7 3.500-2M9.200 9.700v.1M14.800 9.700v.1"/></svg>Gruß</button>
     <button id="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Neu</button>
     <button id="view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500 19.500 8v8L12 20.500 4.500 16V8zM4.500 8 12 12.500 19.500 8M12 12.500v8"/></svg>Kamera</button>
     <button id="menuBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 7h15M4.500 12h15M4.500 17h15"/></svg>Menü</button>
   </div>
 </div>
+<div id="grP" hidden role="group" aria-label="Reaktionen"><button aria-label="Daumen hoch">👍</button><button aria-label="Lachen">😄</button><button aria-label="Staunen">😮</button><button aria-label="Nachdenken">🤔</button><button aria-label="Klatschen">👏</button></div>
 <div id="menu">
   <section id="pMain">
     <header id="hd"><h1>6×6 Mini-Schach</h1></header>
     <div id="ctl">
       <button class="go" id="resume" hidden>Weiterspielen</button>
       <div class="ki"><button id="go">Gegen den Computer</button><button id="fb" title="Farbe ändern"><svg aria-hidden="true"><use href="#iKoenig"/></svg><span></span></button><button id="lv" title="Stufe ändern"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 9.500 12 5l4.500 4.500M7.500 14.500 12 19l4.500-4.500"/></svg></button></div>
-      <div class="r"><button id="mTwo">Zu zweit</button><button id="mNet">Online</button></div>
+      <div class="r"><button id="mTwo">Zu zweit</button><button id="mNet">Online</button><button id="mPuz">Rätsel</button></div>
       <nav class="ic">
         <button id="sfxB" title="Geräusche"><svg aria-hidden="true"><use href="#iTon"/></svg><span class="sr"></span></button>
         <button id="musB" title="Musik"><svg aria-hidden="true"><use href="#iMusik"/></svg><span class="sr"></span></button>
+        <button id="zeitB" title="Bedenkzeit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 1.800M9.500 3h5M12 3v3"/></svg><span></span></button>
         <button id="rulesB" title="Regeln"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.600a2.600 2.600 0 1 1 3.900 2.250c-.9.520-1.400 1-1.400 1.950M12 16.700v.050"/></svg><span class="sr">Regeln</span></button>
         <a class="btn" href="../" title="2D-Spiel"><b aria-hidden="true">2D</b><span class="sr">2D-Spiel</span></a>
       </nav>
@@ -166,11 +176,12 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <li>Es gibt kein Schachmatt: <b>Wer den König schlägt, gewinnt.</b></li>
       <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
       <li><b>Unentschieden</b> ist es bei dreimal derselben Stellung, nach 50 Zügen ohne Schlagen und Bauernzug oder wenn nur noch die Könige da sind.</li>
-      <li>Weiß beginnt. Die Uhr zeigt nur eure Bedenkzeit an, sie läuft nicht ab.</li>
-      <li><b>Kamera:</b> im Spiel mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
+      <li><b>Mit Zeit spielen:</b> Tippe auf der Startseite auf die Stoppuhr und wähle 1, 3 oder 5 Minuten für jeden. Wessen Zeit abläuft, der verliert. Steht dort „aus“, zeigt die Uhr nur die Bedenkzeit. Online wird immer ohne Zeit gespielt.</li>
+      <li><b>Rätsel:</b> Weiß zieht und muss den König in der angegebenen Zahl von Zügen schlagen. „Zurück“ setzt das Rätsel zurück, „Nächstes“ überspringt es.</li>
+      <li><b>Kamera:</b> im Spiel mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad. Der Knopf „Kamera“ wechselt zwischen schräg, CAD-Zeichnung, von oben und flach.</li>
       <li><b>Zu zweit an einem Gerät:</b> Mit „Drehen“ stellst du ein, ob sich das Brett nach jedem Zug zu dem dreht, der dran ist.</li>
       <li><b>Ton und Musik</b> schaltest du direkt im Spiel ein und aus: am Handy oben, am PC links neben dem Brett.</li>
-      <li><b>Als App:</b> Wähle im Browser-Menü „Zum Startbildschirm“, dann startet das Spiel im Vollbild.</li>
+      <li><b>Als App:</b> Wähle im Browser-Menü „Zum Startbildschirm“, dann startet das Spiel im Vollbild und läuft auch ohne Internet.</li>
     </ul>
     <small>Pferdekopf nach „Chess Set“ von Riley Queen, Poly Haven (CC0)</small>
     <div class="r"><button data-back>Zurück zum Menü</button></div>
@@ -185,7 +196,11 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 </div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
-<script type="module" src="main.js?v=26"></script>
+<script type="module" src="main.js?v=27"></script>
+<script>
+/* Offline: Alles, was die Seite geladen hat, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/big-shoulders-latin-900-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
+</script>
 <script>
 /* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */
 (()=>{const V=/main\.js\?v=(\d+)/,alt=document.querySelector('script[src^="main.js"]').src.match(V)[1];let zuletzt=0;

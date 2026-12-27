@@ -62,4 +62,20 @@ export function profi(brett,remis=[],ms=900,info){
   for(let t=1;t<40;t++){let a=-1e6,bz=0;for(let k=0;k<Z.length;k++){const m=Z[k].m,p=B[m&63],q=zieh(m,s);let v;if(R.includes(m))v=0;else if(!k)v=-suche(-s,t-1,-1e6,-a,1,true);else{v=-suche(-s,t-1,-a-1,-a,1,true);if(v>a&&!aus)v=-suche(-s,t-1,-1e6,-a,1,true);}zurueck(m,p,q);if(aus)break;Z[k].v=v;if(v>a){a=v;bz=m;gut=m;}}
     if(bz){wertung=a;Z.sort((x,y)=>(y.m===gut)-(x.m===gut)||y.v-x.v);}if(aus)break;erreicht=t;if(Math.abs(a)>29000||Z.length===1||performance.now()-t0>ms*.55)break;}
   if(info)Object.assign(info,{tiefe:erreicht,wert:wertung,knoten});return zug(gut);}
+/* ---------- Rätsel: genaue Rechnung ohne Schätzen. k: so viele eigene Züge, der letzte schlägt den König ---------- */
+function lade(brett){h1=h2=figur=0;B.fill(0);for(let i=0;i<36;i++){const p=brett[i/6|0][i%6];if(p){B[i]=NR[p.toUpperCase()]*(p===p.toUpperCase()?1:-1);setze(i,B[i],1);}}}
+function alleVerlieren(s,k,ply){ // s ist am Zug, der Gegner schlägt danach in höchstens k Zügen den König
+  if(bedroht(koenig(-s),s))return false;const L=puffer[ply],n=zuege(s,L,false);if(!n)return false;const e=killer[ply];for(let i=0;i<n;i++)if(L[i]===e){L[i]=L[0];L[0]=e;}
+  for(let i=0;i<n;i++){const m=L[i],p=B[m&63],q=zieh(m,s),ok=erzwingt(-s,k,ply+1);zurueck(m,p,q);if(!ok){killer[ply]=m;return false;}}return true;}
+function erzwingt(s,k,ply){if(bedroht(koenig(-s),s))return true;if(k<2)return false;const L=puffer[ply],n=zuege(s,L,false);
+  for(let i=0;i<n;i++){const m=L[i],p=B[m&63],q=zieh(m,s),ok=alleVerlieren(-s,k-1,ply+1);zurueck(m,p,q);if(ok)return true;}return false;}
+/* Alle ersten Züge von Weiß, mit denen der König sicher in k Zügen fällt */
+export function loesungen(brett,k){lade(brett);killer.fill(0);const L=new Int32Array(160),n=zuege(1,L,false),o=[];if(k<2||bedroht(koenig(-1),1)){for(let i=0;i<n;i++)if(B[L[i]>>6]===-5)o.push(zug(L[i]));return o;}
+  for(let i=0;i<n;i++){const m=L[i],p=B[m&63],q=zieh(m,1);if(alleVerlieren(-1,k-1,1))o.push(zug(m));zurueck(m,p,q);}return o;}
+/* Führt dieser eine Zug sicher in k Zügen zum Ziel? */
+export function taugt(brett,m,k){lade(brett);killer.fill(0);const z=m[0]*6+m[1]|m[2]*6+m[3]<<6;if(B[z>>6]===-5)return true;if(k<2)return false;zieh(z,1);return alleVerlieren(-1,k-1,1);}
+/* So viele Züge braucht Weiß jetzt noch */
+export function kuerzeste(brett,k){lade(brett);killer.fill(0);let j=1;while(j<k&&!erzwingt(1,j,1))j++;return j;}
+/* Schwarz wehrt sich so lange wie möglich. k: so viele Züge braucht Weiß höchstens noch */
+export function abwehr(brett,k){lade(brett);const L=new Int32Array(160),n=zuege(-1,L,false);let best=null,w=-1;for(let i=0;i<n;i++){const m=L[i],p=B[m&63],q=zieh(m,-1);killer.fill(0);let j=1;while(j<k&&!erzwingt(1,j,1))j++;zurueck(m,p,q);const v=j*1000+W[Math.abs(q)]+(p===-5?40:0);if(v>w){w=v;best=m;}}return best===null?null:zug(best);}
 const zug=m=>[(m&63)/6|0,(m&63)%6,(m>>6)/6|0,(m>>6)%6];
