@@ -30,6 +30,8 @@ uniform vec4 uW;uniform float uH;vec3 form(vec3 p,out float k){float u=(length(p
 #elif defined(BRUCH)
 attribute float aT;uniform vec4 uT[BRUCH];uniform float uRi;varying float vR;${DREH}
 vec3 form(vec3 p,out float k){int i=int(mod(aT,128.)+.5)*2;k=1.-smoothstep(uRi-.10,uRi,length(p-vec3(0.,1.5,0.)));return uT[i].xyz+dreh(uT[i+1],p)*uT[i].w;}
+#elif defined(BAHN)
+uniform vec3 uLauf;vec3 form(vec3 p,out float k){float s=float(gl_InstanceID)/uLauf.z;k=smoothstep(uLauf.x,uLauf.x+.30,s)*(1.-smoothstep(uLauf.y-.02,uLauf.y,s));return p;}
 #elif defined(KUGEL)
 vec3 form(vec3 p,out float k){k=.10+.90*pow(1.-abs(normalize(normalMatrix*p).z),1.6);return p;}
 #else
@@ -59,14 +61,15 @@ vY=mix(aA.y,aB.y,position.x);vS=position.x*l;vQ=position.y;vK=mix(ka,kb,position
    art: 0 durchgezogen, 1 gestrichelt, 2 Strichpunkt, misch: durchscheinend, plus: leuchtet und deckt nicht ab, plan: nur in der Zeichnungsansicht sichtbar, form: 'welle' Gitter, durch das eine Welle läuft,
    licht: [Farbe zum Licht hin, Farbe im Schatten], 'schweif' läuft am Anfang aus, 'kugel' am Umriss kräftiger, bruch: Kanten der Bruchstücke (Lage je Stück), Risse leuchten mit uGl und laufen bis uRi */
 export function linienMat({farbe,rand=farbe,breite=1,kenn=1,art=0,misch=false,plus=false,vor=.0006,form='',bruch=null,licht=null,plan=false}){const ro=!form&&!bruch;
-  const u={uBild,uMaske,uSpieg,uC:{value:new THREE.Color(farbe)},uR:{value:new THREE.Color(rand)},uB:{value:breite},uVor:{value:vor},uK:{value:kenn},uE:{value:new THREE.Vector2(-99,99)},uRo:{value:new THREE.Vector2(-1,2)},uPl,uForm:{value:new THREE.Vector3(0,0,1)},uBieg:{value:new THREE.Vector2()},uA:{value:1},uArt:{value:art}};
+  const u={uBild,uMaske,uSpieg,uC:{value:new THREE.Color(farbe)},uR:{value:new THREE.Color(rand)},uB:{value:breite},uVor:{value:vor},uK:{value:kenn},uE:{value:new THREE.Vector2(-99,99)},uRo:{value:new THREE.Vector2(-1,2)},uLas:{value:0},uPl,uForm:{value:new THREE.Vector3(0,0,1)},uBieg:{value:new THREE.Vector2()},uA:{value:1},uArt:{value:art}};
   if(licht)Object.assign(u,{uStrich,uSL,uHe:{value:new THREE.Color(licht[0])},uDu:{value:new THREE.Color(licht[1])}});
+  if(form==='bahn')u.uLauf={value:new THREE.Vector3(-1,0,1)}; // Ende und Spitze des sichtbaren Stücks (0 bis 1 in der Reihenfolge der Strecken), Zahl der Strecken
   if(form==='welle')Object.assign(u,{uW:{value:new THREE.Vector4(0,0,0,1)},uH:{value:0}});
   if(bruch)Object.assign(u,{uT:bruch,uRi:{value:9},uGl:{value:0},uG:{value:new THREE.Color('#ff6f59')}});
   const m=new THREE.ShaderMaterial({vertexShader:(ro?'#define RO\n':'')+(plan?'#define PLANNETZ\n':'')+(licht?'#define LICHT\n':'')+(form?'#define '+form.toUpperCase()+'\n':'')+(bruch?'#define BRUCH '+bruch.value.length/4+'\n':'')+VS,uniforms:u,
-    fragmentShader:`${plan?PLAN+'varying vec2 vW;':''}${ro?'uniform vec2 uRo;varying vec2 vX;':''}uniform vec3 uC,uR;uniform vec2 uE;uniform float uK,uMaske,uSpieg,uA,uArt;varying float vY,vS,vQ,vK;${bruch?'uniform float uGl;uniform vec3 uG;varying float vR;':''}${licht?'uniform vec3 uHe,uDu;varying float vL;':''}
+    fragmentShader:`${plan?PLAN+'varying vec2 vW;':''}${ro?'uniform vec2 uRo;uniform float uLas;varying vec2 vX;':''}uniform vec3 uC,uR;uniform vec2 uE;uniform float uK,uMaske,uSpieg,uA,uArt;varying float vY,vS,vQ,vK;${bruch?'uniform float uGl;uniform vec3 uG;varying float vR;':''}${licht?'uniform vec3 uHe,uDu;varying float vL;':''}
 void main(){if(vY<uE.x||vY>uE.y)discard;${plan?'if(!plan(vW))discard;':''}${ro?'float rw=uRo.y<1.?fract(atan(vX.y,vX.x)*.15915494+.25):0.;if(uRo.y<1.&&(rw<uRo.x||rw>uRo.y))discard;':''}if(uArt>.5){float s=uArt>1.5?mod(vS,17.):mod(vS,8.);if(uArt>1.5?(s>10.&&s<12.)||s>14.5:s>5.)discard;}${bruch?'if(vR>.5&&vK<.02)discard;':''}
-vec3 c=${licht?'mix(uDu,uHe,smoothstep(.12,.95,vL))':'mix(uC,uR,smoothstep(.30,.80,abs(vQ)))'};${bruch?'c=mix(c,uG*vec3(1.+uGl*2.6,1.+uGl*1.3,1.+uGl),vR*min(1.,uGl*3.));':''}${ro?'if(uRo.y<1.)c=mix(c,vec3(1.,.159,.100)*1.4,smoothstep(.09,.0,uRo.y-rw));':''}gl_FragColor=vec4(c,${misch||plus?'uA*vK':'mix(mix(1.,uK,uMaske),exp(-max(vY,0.)*.85),uSpieg)'});\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`});
+vec3 c=${licht?'mix(uDu,uHe,smoothstep(.12,.95,vL))':'mix(uC,uR,smoothstep(.30,.80,abs(vQ)))'};${bruch?'c=mix(c,uG*vec3(1.+uGl*2.6,1.+uGl*1.3,1.+uGl),vR*min(1.,uGl*3.));':''}${ro?'if(uRo.y<1.)c=mix(c,vec3(1.,.159,.100)*1.4,smoothstep(.09,.0,uRo.y-rw));if(uLas>0.)c=mix(c,vec3(1.,.159,.100)*1.6,uLas*smoothstep(.20,.03,uE.y-vY));':''}gl_FragColor=vec4(c,${misch||plus?'uA*vK':'mix(mix(1.,uK,uMaske),exp(-max(vY,0.)*.85),uSpieg)'});\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`});
   if(misch||plus)Object.assign(m,{transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:plus?THREE.OneFactor:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
   return m;
 }

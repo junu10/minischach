@@ -8,7 +8,7 @@ float streu(){return uSeed<.5?rnd():fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,7
 float weit(vec2 u){float z=texture2D(tDepth,u).x*2.-1.;return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}
 vec3 form(vec2 u,vec4 m){vec3 c=m.rgb;if(uAO<=0.)return c;float d=weit(u),p=streu()*6.2831853,s=0.,v=0.,q=uSeed,h=.5;for(int i=0;i<6;i++){v+=h*mod(q,2.);q=floor(q*.5);h*=.5;}if(uSeed<.5)v=.5; // uSeed: Nummer des Durchgangs, zusammen füllen sie eine Scheibe gleichmäßig
 for(int i=0;i<${n};i++){float r=sqrt((float(i)+v)/${n}.),a=p+(float(i)+uSeed*${n}.)*2.39996323,e=d-weit(u+vec2(cos(a),sin(a))*r*uP/d);s+=smoothstep(.05,.34,e)*(1.-smoothstep(1.5,3.,e))*(1.-r*.5);}c*=1.-uAO*min(1.,s/${n}.*1.9);
-bool sw=m.a<.4,we=m.a>.75&&m.a<.95;if(sw||we){float k=0.;vec2 g=vec2(0.);for(int i=0;i<8;i++){float a=p+(float(i)+v)*.7853982;vec2 w=vec2(cos(a),sin(a));float e=smoothstep(.030,.13,weit(u+w*uKp)-d);k+=e;g+=w*e;}k=min(1.,k*.27)*uKon;float l=.5+.5*dot(g/max(length(g),1e-4),uSS);l*=l;c=mix(c,sw?mix(vec3(.105,.140,.128),vec3(.56,.68,.64),l):mix(vec3(.022,.040,.034),vec3(.060,.075,.066),l),k*(sw?.82:.86));}
+bool sw=m.a<.4,we=m.a>.75&&m.a<.95;if(sw||we){float k=0.;vec2 g=vec2(0.);for(int i=0;i<8;i++){float a=p+(float(i)+v)*.7853982;vec2 w=vec2(cos(a),sin(a));float e=smoothstep(.030,.13,weit(u+w*uKp)-d);k+=e;g+=w*e;}k=min(1.,k*.62)*uKon;float l=.5+.5*dot(g/max(length(g),1e-4),uSS);l*=l;c=mix(c,sw?mix(vec3(.26,.33,.31),vec3(.74,.86,.81),l):mix(vec3(.008,.018,.015),vec3(.022,.034,.029),l),k*(sw?.92:.94));}
 return c;}`;
 export class Post{
   constructor(r){
@@ -61,7 +61,7 @@ c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));gl_Frag
     this.glow=[4,8,16,32].map(k=>this.rt(w/k,h/k));
   }
   free(){if(!this.main)return;for(const t of[this.main,this.one,this.acc,...this.glow]){if(t.depthTexture)t.depthTexture.dispose();t.dispose();}this.main=null;}
-  tiefe(t,camera,p,seed){const D=this.D;D.tDepth.value=t.depthTexture||null;D.uAO.value=t.depthTexture?p.ao:0;D.uSeed.value=seed;D.uNF.value.set(camera.near,camera.far);D.uP.value.set(p.pr[0],p.pr[1]).multiplyScalar(.5*.19);D.uKon.value=p.kon;D.uKp.value.set(p.px[0],p.px[1]).multiplyScalar(1.05*p.strich);D.uSS.value.copy(p.ss);}
+  tiefe(t,camera,p,seed){const D=this.D;D.tDepth.value=t.depthTexture||null;D.uAO.value=t.depthTexture?p.ao:0;D.uSeed.value=seed;D.uNF.value.set(camera.near,camera.far);D.uP.value.set(p.pr[0],p.pr[1]).multiplyScalar(.5*.19);D.uKon.value=p.kon;D.uKp.value.set(p.px[0],p.px[1]).multiplyScalar(1.6*p.strich);D.uSS.value.copy(p.ss);}
   zeichne(scene,camera,t){const r=this.r;r.setRenderTarget(t);r.clear();r.render(scene,camera);}
   /* Bild in Bewegung */
   render(scene,camera,p){this.voll=false;this.zeichne(scene,camera,this.main);this.tiefe(this.main,camera,p,0);this.ende(this.main,0,p,this.main.width<this.w*.95?.75:.5);}

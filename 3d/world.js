@@ -144,7 +144,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   for(const t of'PRNQK'){blobM[t]=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uA:{value:set.ao},uR:{value:(set.row(t)+.5)/5},uS:{value:1.1/1.6},uPl},vertexShader:'varying vec2 vU,vW;void main(){vU=uv*2.-1.;vW=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:PLAN+'uniform sampler2D uA;uniform float uR,uS;varying vec2 vU,vW;void main(){float d=length(vU),a=1.-texture2D(uA,vec2(d*uS*.97+.0156,uR)).r;gl_FragColor=vec4(.02,.014,.008,min(a,.72)*1.15*smoothstep(1.,.55,d)*(plan(vW)?.45:1.));}'});}
   const PN=[planMat(false),planMat(true)];let planAn=false,wisch=0; // Zeichnungsansicht: Netze je Farbe, an oder aus, läuft gerade die Abtastlinie?
-  const planNetz=p=>{const an=uPl.value.z<uPl.value.w;if(an&&!p.pn){p.pn=new THREE.Mesh(set.draht[p.type],PN[+p.ice]);p.pn.matrixAutoUpdate=false;p.pn.frustumCulled=false;p.m.add(p.pn);}else if(!an&&p.pn){p.m.remove(p.pn);p.pn=null;}};
+  const planNetz=p=>{const an=uPl.value.z<uPl.value.w;if(an&&!p.pn){p.pn=new THREE.Mesh(set.draht[p.type],PN[+p.ice]);p.pn.matrixAutoUpdate=false;p.pn.frustumCulled=false;p.pn.visible=!p.schnitt||(p.schnitt.voll>=1&&!(p.d.material.uniforms.uRo.value.x>=0));p.m.add(p.pn);}else if(!an&&p.pn){p.m.remove(p.pn);p.pn=null;}};
   /* Je steiler die Kamera, desto weiter lehnen sich die Figuren zurück: Das Brett sieht man von oben, die Figuren trotzdem
      von vorne. In der flachen Ansicht stehen sie ganz normal gerade. */
   const BLICK=.60,ob={a:0,flach:1,tilt:0,x:0,z:-1,off:0,yaw:0,cot:0,q:new THREE.Quaternion()};
@@ -157,9 +157,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     const b=new THREE.Mesh(blobG,blobM[type]);b.renderOrder=1;scene.add(b);scene.add(m);const neuP={m,l:k,b,ch,ice,type,x:0,y:0,z:0,s:1,r:0,c:0,float:0,lift:0,rx:0,ry:type==='N'?Math.PI-.3:0,rz:0,k:1,grund:0,schnitt:null};planNetz(neuP);return neuP;}
   /* Aufgeschnittener Zustand: unter der Schnitthöhe fester Körper, darüber Drahtgeflecht. tw: Verdrehung, bx/bz: Biegung des Drahts */
   function schneide(p,voll,draht,tw=0,bx=0,bz=0,roS=1,roD=1){
-    if(voll===null){if(!p.schnitt)return;const c=p.schnitt;p.schnitt=null;p.m.material=c.m0;p.m.customDepthMaterial=p.frei?undefined:SM;p.l.material=KM[+p.ice];p.m.remove(p.d);p.d.material.dispose();c.m.dispose();c.t.dispose();c.k.dispose();p.d=null;p.m.castShadow=true;p.grund=0;return;}
+    if(voll===null){if(!p.schnitt)return;const c=p.schnitt;p.schnitt=null;p.m.material=c.m0;p.m.customDepthMaterial=p.frei?undefined:SM;p.l.material=KM[+p.ice];p.m.remove(p.d);p.d.material.dispose();c.m.dispose();c.t.dispose();c.k.dispose();p.d=null;if(p.pn)p.pn.visible=true;p.m.castShadow=true;p.grund=0;return;}
     if(!p.schnitt){const m=flaeche(p.ice,true),u=m.userData.u;if(p.frei)u.uKipp.value=0;const t=schattenMat(u),k=kantenMat(p.ice),c={m,t,k,u,m0:p.m.material};p.schnitt=c;p.m.material=m;p.m.customDepthMaterial=t;p.l.material=k;p.d=new THREE.Mesh(set.draht[p.type],drahtMat(p.ice?'w':'b'));p.d.matrixAutoUpdate=false;p.m.add(p.d);}
-    const c=p.schnitt,h=HEIGHT[p.type],y=voll>=1?9:voll<=0?-9:voll*h,d=p.d.material.uniforms;c.voll=voll;c.draht=draht;c.m.visible=c.k.visible=voll>0;c.form=tw+bx*7+bz*13+roS*3+roD*5;const ro=roD<1||roS<1;c.u.uRo.value=roS;c.k.uniforms.uRo.value.set(-1,roS<1?roS:2);c.u.uEb.value.set(-9,y);c.k.uniforms.uE.value.set(-9,y);if(ro)d.uE.value.set(-9,9);else d.uE.value.set(voll*h,draht*h+.001);d.uRo.value.set(ro?roS:-1,ro?Math.min(roD,.9999):2);d.uForm.value.x=tw;d.uBieg.value.set(bx,bz);p.m.castShadow=voll>.02&&roS>.6;p.grund=1-(ro?Math.max(roS,.25*roD):Math.max(voll,.25*draht));
+    const c=p.schnitt,h=HEIGHT[p.type],y=voll>=1?9:voll<=0?-9:voll*h,d=p.d.material.uniforms;c.voll=voll;c.draht=draht;c.m.visible=c.k.visible=voll>0;c.form=tw+bx*7+bz*13+roS*3+roD*5;if(p.pn)p.pn.visible=voll>=1&&roS>=1;const ro=roD<1||roS<1;c.u.uRo.value=roS;c.k.uniforms.uRo.value.set(-1,roS<1?roS:2);c.u.uEb.value.set(-9,y);c.k.uniforms.uE.value.set(-9,y);if(ro)d.uE.value.set(-9,9);else d.uE.value.set(voll*h,draht*h+.001);d.uRo.value.set(ro?roS:-1,ro?Math.min(roD,.9999):2);d.uForm.value.x=tw;d.uBieg.value.set(bx,bz);p.m.castShadow=voll>.02&&roS>.6;p.grund=1-(ro?Math.max(roS,.25*roD):Math.max(voll,.25*draht));
   }
   const neu=p=>p.akt=(p.akt||0)+1; // jede neue Drahtbewegung löst die vorige derselben Figur ab
   const kill=p=>{neu(p);schneide(p,null);if(p.n){p.m.remove(p.n);p.n.material.dispose();p.n=null;}scene.remove(p.m,p.b);p.m.material.dispose();};
@@ -189,17 +189,17 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   /* f setzt Farbe c und Deckkraft a aus d (Abstand zur Mitte), q (Abstand zum Rand des Felds, 1 = Rand) und v (Ort im Feld) */
   const markMat=(c,f)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uC:{value:new THREE.Color(c)}},vertexShader:'varying vec2 vU;void main(){vU=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`uniform vec3 uC;varying vec2 vU;void main(){vec2 v=vU;float d=length(v),q=max(abs(v.x),abs(v.y)),p=fwidth(d)*1.2,a=0.;vec3 c=uC;${f}gl_FragColor=vec4(c,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`});
-  const MM={move:markMat('#00463c','a=.80*smoothstep(.31+p,.31-p,d);c+=vec3(.10,.17,.13)*smoothstep(.17,.31,d)*max(0.,dot(v/max(d,.01),vec2(.6,-.8)));'),
+  const MM={move:markMat('#00463c','a=.90*smoothstep(.35+p,.35-p,d);c=mix(c,vec3(.80,.92,.62),smoothstep(.285-p,.285+p,d));'),
     hit:markMat('#f2412c','float g=smoothstep(.95+p,.95-p,d)*smoothstep(.80-p,.80+p,d);a=max(.95*g,.34*smoothstep(.40,.85,d)*step(d,.9));'),
     sel:markMat('#e6ee3c','float g=smoothstep(.90,.93,q);a=max(.34+.34*smoothstep(.35,.95,q),.95*g);c=mix(c,vec3(.93,.97,.52),g);'),
     last:markMat('#ffd21e','a=.20+.22*smoothstep(.45,1.,q);')};
   const mg=new THREE.PlaneGeometry(.985,.985).rotateX(-Math.PI/2),marks=[];for(let i=0;i<N*N;i++){const m=new THREE.Mesh(mg,MM.move);m.visible=false;m.position.set(X(i%N),.003,Z(i/N|0));scene.add(m);marks.push(m);}
-  let selP=null,selA=0,zeigt=null; // selA: Mittelachse der gewählten Figur
+  let selP=null,selA=0,zeigt=null,strahl=null; // selA: Mittelachse der gewählten Figur
   function mark(sel,moves=[],last=null,board=null){
     if(zeigt){zeigt.frei();zeigt=null;}marks.forEach(m=>m.visible=false);const on=(r,c,k)=>{const m=marks[r*N+c];m.material=MM[k];m.visible=true;m.renderOrder=k==='hit'||k==='move'?2:0;};
     if(last){on(last[0],last[1],'last');on(last[2],last[3],'last');}
     for(const m of moves)on(m[2],m[3],board[m[2]][m[3]]?'hit':'move');
-    const alt=selP;selP=sel?at(sel[0],sel[1]):null;if(sel)on(sel[0],sel[1],'sel');if(alt&&alt!==selP){alt.float=0;netz(alt,false);selA=0;hi.achse.set(alt.m.matrix,0,1,0);}if(selP&&alt!==selP){selP.float=1;netz(selP,true);}wake();
+    const alt=selP;selP=sel?at(sel[0],sel[1]):null;if(sel)on(sel[0],sel[1],'sel');if(alt&&alt!==selP){alt.float=0;netz(alt,false);selA=0;hi.achse.set(alt.m.matrix,0,1,0);}if(strahl){strahl.frei();strahl=null;}if(selP&&alt!==selP){selP.float=1;netz(selP,true);strahl=strahlen(selP,moves)||null;}wake();
   }
 
   /* ---------- Zeit ---------- */
@@ -213,13 +213,24 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   /* Durchscheinendes Drahtbild an der jetzigen Stelle der Figur, das langsam vergeht */
   function nachbild(p,a,d,steigt=false){if(calm)return;const mat=drahtMat(p.ice?'w':'b',{misch:true}),g=drahtbild(set.draht[p.type],mat,set.voll[p.type].boundingBox,p.m.matrix),u=mat.uniforms,h=HEIGHT[p.type];
     if(p.d){u.uForm.value.copy(p.d.material.uniforms.uForm.value);u.uBieg.value.copy(p.d.material.uniforms.uBieg.value);}tween(d,t=>{g.a=a*(1-t);u.uA.value=g.a;if(steigt)u.uE.value.x=h*E.in(t);}).then(()=>g.frei());}
+  /* Drahtlinien, die der Reihe nach aufleuchten und hinten wieder vergehen. L: Strecken in der Reihenfolge, wie sie erscheinen sollen */
+  function bahnbild(L,o,box){const m=linienMat({farbe:FARBE.draht.w[0],rand:FARBE.draht.w[1],misch:true,form:'bahn',...o}),k=linien(L),g=drahtbild(k,m,new THREE.Box3(new THREE.Vector3(...box[0]),new THREE.Vector3(...box[1])),_m.identity()),frei=g.frei,u=m.uniforms;u.uLauf.value.z=L.length/6;g.frei=()=>{frei();k.dispose();};g.zeig=(ende,spitze,a=1)=>{u.uLauf.value.x=ende;u.uLauf.value.y=spitze;u.uA.value=a;g.a=ende*3+spitze+a*7;};g.zeig(-1,0);return g;}
+  /* Beim Wählen schießen Linien von der Figur zu allen Feldern, auf die sie ziehen kann */
+  function strahlen(p,moves){if(calm||!moves.length)return;const L=[],w=[0,0,0,0],n=14;for(let i=0;i<n;i++)for(const m of moves){const x=X(m[3])-p.x,z=Z(m[2])-p.z,l=Math.hypot(x,z),a=(.40+(l-.76)*i/n)/l,b=(.40+(l-.76)*(i+.62)/n)/l;L.push(p.x+x*a,.02,p.z+z*a,p.x+x*b,.02,p.z+z*b);w[0]=Math.min(w[0],x);w[1]=Math.max(w[1],x);w[2]=Math.min(w[2],z);w[3]=Math.max(w[3],z);}
+    const g=bahnbild(L,{farbe:FARBE.schnitt,rand:'#ffd9c8',breite:2.0,vor:.0012},[[p.x+w[0]-.05,0,p.z+w[2]-.05],[p.x+w[1]+.05,.04,p.z+w[3]+.05]]);tween(.62,t=>g.zeig(clamp((t-.42)/.58,0,1)*1.35-.31,E.out(Math.min(1,t/.62))*1.03)).then(()=>g.frei());return g;}
+  /* Drahtschlauch entlang des Wegs wie bei einem gezogenen Profil. hoch: Bogen des Springers */
+  function schlauch(x0,z0,x1,z1,h,hoch,r=.33){if(calm)return null;const d=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/d,dz=(z1-z0)/d,n=Math.max(7,Math.round((d+hoch*1.6)/.21)),K=12,L=[],pt=(i,k)=>{const t=i/n,w=TAU*k/K,s=4*hoch*(1-2*t)/d,l=Math.hypot(1,s),c=Math.cos(w)*r,q=Math.sin(w)*r,y=h+4*t*(1-t)*hoch+.40;return[x0+dx*(d*t-q*s/l)-dz*c,y+q/l,z0+dz*(d*t-q*s/l)+dx*c];};
+    for(let i=0;i<=n;i++)for(let k=0;k<K;k++){L.push(...pt(i,k),...pt(i,k+1));if(i<n&&k%3===0)L.push(...pt(i,k),...pt(i+1,k));}
+    return bahnbild(L,{breite:1.35},[[Math.min(x0,x1)-r-.1,0,Math.min(z0,z1)-r-.1],[Math.max(x0,x1)+r+.1,h+hoch+.4+r+.1,Math.max(z0,z1)+r+.1]]);}
+  /* Drahtkugel, die beim Schlagen kurz aufspringt */
+  function funke(x,z,y,weit,a=.8,d=.5){if(calm)return;const mat=linienMat({farbe:'#ffd9c8',rand:FARBE.schnitt,breite:1.3,plus:true,form:'kugel'}),g=drahtbild(KUGEL,mat,new THREE.Box3(new THREE.Vector3(-1,-1,-1),new THREE.Vector3(1,1,1)),null);tween(d,t=>{const r=.25+weit*(1-Math.pow(1-t,2.2));g.m.matrix.makeRotationY(t*1.2).setPosition(x,y,z).scale(_s.set(r,r,r));g.m.matrixWorldNeedsUpdate=true;g.a=a*Math.pow(1-t,1.4);mat.uniforms.uA.value=g.a;}).then(()=>g.frei());}
   /* Eine Welle läuft durch ein Drahtgitter über dem Brett. von: Anfangsradius, weit: Weg, hoch: Höhe */
   const GN=gitter(3,24,40);
   function welle(x,z,{von=.2,weit=4.4,hoch=.17,breit=.42,d=.8,a=1,dick=1.45,hebt=true}={}){if(calm)return;const mat=linienMat({farbe:FARBE.draht.w[0],rand:FARBE.draht.w[1],breite:dick,misch:true,form:'welle',vor:.0009}),box=new THREE.Box3(new THREE.Vector3(-3,0,-3),new THREE.Vector3(3,hoch,3)),g=drahtbild(GN,mat,box,_m.makeTranslation(0,.012,0)),u=mat.uniforms,b=breit*2,w={x,z,r:von,b:breit,h:0};if(hebt)wogen.push(w);
     return tween(d,t=>{const r=von+weit*(1-Math.pow(1-t,1.7));g.a=a*(1-t*t);u.uA.value=g.a;u.uW.value.set(x,z,r,breit);w.r=r;w.h=u.uH.value=hoch*(1-t*.7);box.min.set(Math.max(-3,x-r-b),0,Math.max(-3,z-r-b));box.max.set(Math.min(3,x+r+b),hoch,Math.min(3,z+r+b));}).then(()=>{g.frei();if(hebt)wogen.splice(wogen.indexOf(w),1);});}
   const hub=(x,z)=>{let y=0;for(const w of wogen){const d=Math.hypot(x-w.x,z-w.z),u=(d-w.r)/w.b;y=Math.max(y,w.h*Math.exp(-u*u)*Math.min(1,d/.9));}return y;}; // so hoch hebt die Welle eine Figur
   function netz(p,an){const id=p.nid=(p.nid||0)+1,h=HEIGHT[p.type];if(an&&!p.n){p.n=new THREE.Mesh(set.draht[p.type],netzMat(p.ice));p.n.matrixAutoUpdate=false;p.m.add(p.n);p.nt=0;}if(!p.n)return;const a=p.nt,b=an?1:0;
-    tween(calm?.01:an?.42:.18,t=>{if(p.nid!==id||!p.n)return;p.nt=lerp(a,b,E.io(t));p.n.material.uniforms.uE.value.y=p.nt*h;}).then(()=>{if(p.nid===id&&!an&&p.n){p.m.remove(p.n);p.n.material.dispose();p.n=null;}});}
+    tween(calm?.01:an?.42:.18,t=>{if(p.nid!==id||!p.n)return;p.nt=lerp(a,b,E.io(t));p.n.material.uniforms.uE.value.y=p.nt*(h+.22);p.n.material.uniforms.uLas.value=an?1:0;}).then(()=>{if(p.nid===id&&!an&&p.n){p.m.remove(p.n);p.n.material.dispose();p.n=null;}});}
   /* Fahrtrichtung aus Sicht der Figur, damit sich der Draht in die richtige Richtung biegt */
   function richtung(p,dx,dz,k){const l=Math.hypot(dx,dz)||1;v3.set(dx/l,0,dz/l).applyQuaternion(_q.setFromRotationMatrix(p.m.matrix).invert());return{x:v3.x*k,z:v3.z*k};}
 
@@ -266,12 +277,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   }
   const HAUCH=.05; // so wenig neigt sich der Draht in Fahrtrichtung: Die Figur behält ihre Form
   async function ziehen(p,x0,z0,x1,z1,d,go){
-    const N=p.type==='N',h=N?.20:.15+.03*d,fahrt=N?.42:.19+.05*d,hoch=N?.85:0,K=N?3:Math.min(3,1+Math.round(d*.7)),da=()=>{p.x=x1;p.z=z1;p.y=0;sfx('zug');};
+    const N=p.type==='N',h=N?.20:.15+.03*d,fahrt=N?.42:.19+.05*d,hoch=N?.85:0,da=()=>{p.x=x1;p.z=z1;p.y=0;sfx('zug');};
     if(calm){await tween(.12,t=>{p.y=h*E.out(t);});await tween(fahrt,t=>go(E.io(t)));await tween(.09,t=>{p.y=h*(1-E.in(t));});da();return;}
     // Figur löst sich in Draht auf, gleitet mit Nachbildern zum Ziel und füllt sich dort wieder
-    abbauen(p,.15);await tween(.15,t=>{p.y=h*E.out(t);});const id=neu(p),b=richtung(p,x1-x0,z1-z0,HAUCH);schneide(p,0,1);nachbild(p,.7,.5,true);let n=0;
-    await tween(fahrt,t=>{hi.weg.set(x0,z0,x1,z1,Math.min(1,t*5));go(N?E.weich(t):E.io(t));p.y=h+4*t*(1-t)*hoch;const f=-Math.sin(t*TAU);if(p.akt===id)schneide(p,0,1,0,b.x*f,b.z*f);if(t>(n+1)/(K+1)&&n<K){n++;nachbild(p,.5,.38);}});
-    await tween(.07,t=>{p.y=h*(1-E.in(t));});da();tween(.32,t=>hi.weg.set(x0,z0,x1,z1,1-t));welle(x1,z1,{von:.25,weit:1.05,hoch:.09,breit:.20,d:.46,a:.8,dick:1.2,hebt:false});aufbauen(p,.40,{bg:b});
+    abbauen(p,.15);await tween(.15,t=>{p.y=h*E.out(t);});const id=neu(p),b=richtung(p,x1-x0,z1-z0,HAUCH);schneide(p,0,1);nachbild(p,.55,.42,true);let n=0;const rohr=schlauch(x0,z0,x1,z1,h,hoch);
+    await tween(fahrt,t=>{if(rohr){const e=N?E.weich(t):E.io(t);rohr.zeig(e-.75,e+.03);}hi.weg.set(x0,z0,x1,z1,Math.min(1,t*5));go(N?E.weich(t):E.io(t));p.y=h+4*t*(1-t)*hoch;const f=-Math.sin(t*TAU);if(p.akt===id)schneide(p,0,1,0,b.x*f,b.z*f);if(t>.5&&!n){n++;nachbild(p,.32,.30);}});
+    await tween(.07,t=>{p.y=h*(1-E.in(t));});da();if(rohr)tween(.36,t=>rohr.zeig(lerp(.25,1,E.io(t)),1.03,1-t*t)).then(()=>rohr.frei());tween(.32,t=>hi.weg.set(x0,z0,x1,z1,1-t));welle(x1,z1,{von:.25,weit:1.05,hoch:.09,breit:.20,d:.46,a:.8,dick:1.2,hebt:false});aufbauen(p,.40,{bg:b});
   }
   let dim=0,dimT=0;
   /* Angreifer wird zu Draht und fährt bis vor das Feld */
@@ -284,7 +295,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     // Während der Angreifer anfährt, läuft die Schnittebene durch die gegnerische Figur
     sfx('schnitt',{x:v.x,v:.62,r:v.ice?1.06:.94});if(opt.buzz)opt.buzz([14,50,14,50,14]);await Promise.all([anfahrt(p,x0,z0,x1,z1,d,go,h,clamp(1-.92/d,.04,1)),tween(calm?.2:.42,t=>D.schnitt(t))]);await wait(calm?.05:.18);
     ablegen(D,addTrophy(cap,false));
-    const xa=p.x,za=p.z;await wait(.05);await tween(.19,t=>{const q=E.io(t);p.x=lerp(xa,x1,q);p.z=lerp(za,z1,q);p.y=N?h*(1-t*t)+Math.sin(Math.PI*t)*.12:h*(1-E.in(t));hi.weg.set(x0,z0,x1,z1,1-t);});hi.weg.set(x0,z0,x1,z1,0);p.x=x1;p.z=z1;p.y=0;sfx('schlag');
+    const xa=p.x,za=p.z;await wait(.05);await tween(.19,t=>{const q=E.io(t);p.x=lerp(xa,x1,q);p.z=lerp(za,z1,q);p.y=N?h*(1-t*t)+Math.sin(Math.PI*t)*.12:h*(1-E.in(t));hi.weg.set(x0,z0,x1,z1,1-t);});hi.weg.set(x0,z0,x1,z1,0);p.x=x1;p.z=z1;p.y=0;sfx('schlag');funke(x1,z1,.5,1.25);
     if(!calm)aufbauen(p,.44,{bg:b});welle(x1,z1);
   }
 
@@ -392,6 +403,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function planFest(){wisch=0;uPl.value.z=uPl.value.w=-99;if(planAn)uPl.value.w=99;netze();bild=0;}
   function plan(an){if(an===planAn)return;planAn=an;if(calm){planFest();wake();return;}const id=wisch=++wischN;quer0();const u=uPl.value;u.z=an?-99:-6.8;u.w=an?-6.8:99;netze();sfx('schnitt',{v:.4,r:1.2});tween(1.15,t=>{if(wisch===id)u[an?'w':'z']=lerp(-6.8,6.8,E.weich(t));}).then(()=>{if(wisch===id)planFest();});}
   let wischN=0;
+  /* Partiebeginn: Das Brett wird zur Zeichnung, die Figuren entstehen darauf, dann macht die Abtastlinie alles echt */
+  function auftritt(){if(planAn||calm)return;const id=wisch=++wischN,u=uPl.value,da=()=>wisch===id;quer0();u.z=-99;u.w=-6.8;netze();tween(.42,t=>{if(da())u.w=lerp(-6.8,6.8,t);}).then(()=>wait(.55)).then(()=>{if(!da())return;quer0();u.w=99;sfx('schnitt',{v:.4,r:1.2});return tween(1.25,t=>{if(da())u.z=lerp(-6.8,6.8,E.weich(t));});}).then(()=>{if(da())planFest();});}
   /* Startseite: Ein Streifen Zeichnung wandert über das Brett */
   function abtasten(){const id=wisch=++wischN;quer0();const u=uPl.value;u.z=-9.4;u.w=-6.6;netze();tween(3.0,t=>{if(wisch===id){const x=lerp(-6.6,9.4,E.io(t)*.35+t*.65);u.w=x;u.z=x-2.8;}}).then(()=>{if(wisch===id)planFest();});}
 
@@ -598,12 +611,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   /* Alle Darstellungen einmal unsichtbar hinter dem Ladebild zeichnen: So ruckelt es beim ersten Schlagen nicht */
   {updateCam(0);oblique();render(); // erst ein leeres Bild: Die Schattenprogramme richten sich nach dem Licht des vorigen Bildes
     const q=['P','p','P','p'].map((c,i)=>{const p=makePiece(c);put(p,2,2+(i>>1));if(i<2)schneide(p,.5,1);return p;});_t.identity();const M=new THREE.Matrix4();hi.ebene.set(M,.3,1);hi.achse.set(M,0,1,1);hi.weg.set(0,0,0,1,1);const g1=drahtbild(set.draht.P,drahtMat('w',{misch:true}),null),g2=drahtbild(GN,linienMat({farbe:'#000',misch:true,form:'welle'}),null);marks.slice(0,4).forEach((m,i)=>{m.material=MM[['move','hit','sel','last'][i]];m.visible=true;});
-    bru.vorwaermen(true);const g5=new THREE.Mesh(set.draht.P,PN[0]);g5.frustumCulled=false;scene.add(g5);const g3=drahtbild(KUGEL,linienMat({farbe:'#000',plus:true,form:'kugel'}),null),g4=drahtbild(set.draht.P,linienMat({farbe:'#000',plus:true}),null);
-    updateCam(0);oblique();clock.g.visible=true;clock.g.position.set(0,TABLE,0);render();bru.vorwaermen(false);q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g5,g1.m,g2.m,g3.m,g4.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
+    bru.vorwaermen(true);const g6=bahnbild([0,0,0,0,1,0],{},[[0,0,0],[0,1,0]]);g6.zeig(-1,2);const g5=new THREE.Mesh(set.draht.P,PN[0]);g5.frustumCulled=false;scene.add(g5);const g3=drahtbild(KUGEL,linienMat({farbe:'#000',plus:true,form:'kugel'}),null),g4=drahtbild(set.draht.P,linienMat({farbe:'#000',plus:true}),null);
+    updateCam(0);oblique();clock.g.visible=true;clock.g.position.set(0,TABLE,0);render();bru.vorwaermen(false);q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g6.m,g5,g1.m,g2.m,g3.m,g4.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
 
   return{zeigen,schau,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setZeit(l,t){clock.lim=l||0;clock.t=t?{...t}:{w:0,b:0};clock.sec=-1;wake();},zeiten:()=>({...clock.t}),setBoard,animateMove,mark,setSide,setHeld,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,regie:R.w,hand:hand.w,slow:slow.v,rest:!!rest,restN}),
-    setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){const a=mb===1&&pose0?menuP(0):null;pads=p;fitCam();if(a){for(const q in ruck)ruck[q]=0;const b=menuP(0);for(const q in ruck)ruck[q]=a[q]-b[q];}},
+    setBg(c){uBg.value.set(c);bild=0;wake();},auftritt,setPads(p){const a=mb===1&&pose0?menuP(0):null;pads=p;fitCam();if(a){for(const q in ruck)ruck[q]=0;const b=menuP(0);for(const q in ruck)ruck[q]=a[q]-b[q];}},
     setMenu(on){if(on!==menu){if(on){regieAus();bis=6;hand.w=0;stufe=level;if(!mb)heldA=heldT;}else if(stufe!==level){level=stufe;build();}}menu=on;if(!on)resetView();fitCam();plan(!on&&view===3);},
     screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
 }
