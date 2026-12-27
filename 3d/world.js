@@ -1,7 +1,7 @@
 // 3D-Welt im CAD-Stil: Zeichenfläche, Brett, Figuren, Kamera, Ablauf der Züge
 import * as THREE from 'three';
-import {linien,linienMat,strich,kanten,gitter,drahtkugel,uBild,uMaske,uPx,uSpieg,uStrich,uSL} from './linien.js';
-import {buildPieces,flaeche,schattenMat,kantenMat,drahtMat,netzMat,FARBE,HEIGHT,FOOT,uAuf,uSchub,uSchM,uGrund,OHNEGLANZ} from './pieces.js';
+import {uPl,PLAN,linien,linienMat,strich,kanten,gitter,drahtkugel,uBild,uMaske,uPx,uSpieg,uStrich,uSL} from './linien.js';
+import {planMat,buildPieces,flaeche,schattenMat,kantenMat,drahtMat,netzMat,FARBE,HEIGHT,FOOT,uAuf,uSchub,uSchM,uGrund,OHNEGLANZ,FIGN} from './pieces.js';
 import {Post} from './post.js';
 import {masse,physik} from './physik.js';
 import {bruchstuecke} from './bruch.js';
@@ -24,11 +24,11 @@ vec3 q=shadowCoord.xyz/shadowCoord.w;float s=1.;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1
 // j: Nummer des Durchgangs. Alle Durchgänge zusammen füllen eine Scheibe gleichmäßig mit Proben, jeder Bildpunkt um einen eigenen Winkel gedreht
 float j=floor(fract(shadowRadius)*64.+.5),v=0.,m=j,e=.5;for(int i=0;i<6;i++){v+=e*mod(m,2.);m=floor(m*.5);e*=.5;}if(j<.5)v=.5;
 float phi=(j<.5?fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))):fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453))*6.2831853;mat2 R=mat2(cos(phi),sin(phi),-sin(phi),cos(phi));
-float pen=.0035,c=1.;if(n>6){float b=0.;c=0.;for(int i=0;i<7;i++){float f=float(i),r=sqrt((f+v)/7.)*SUCH,a=(f+j*7.)*2.39996323;float d=unpackRGBAToDepth(texture2D(shadowMap,q.xy+R*vec2(cos(a),sin(a))*r));if(d<q.z-r*.02){b+=d;c+=1.;}}
+float pen=.0035,c=1.;if(n>6){float b=0.;c=0.;{float d=unpackRGBAToDepth(texture2D(shadowMap,q.xy));if(d<q.z){b=d;c=1.;}}for(int i=0;i<7;i++){float f=float(i),r=sqrt((f+v)/7.)*SUCH,a=(f+j*7.)*2.39996323;float d=unpackRGBAToDepth(texture2D(shadowMap,q.xy+R*vec2(cos(a),sin(a))*r));if(d<q.z-r*.02){b+=d;c+=1.;}}
 pen=clamp((q.z-b/max(c,1.))*.34,.0014,SUCH);}
 if(c>.5){s=0.;for(int i=0;i<n;i++){float f=float(i),r=sqrt((f+v)/float(n))*pen,a=(f+j*float(n))*2.39996323;s+=step(q.z-r*.045,unpackRGBAToDepth(texture2D(shadowMap,q.xy+R*vec2(cos(a),sin(a))*r)));}s/=float(n);}}
 if(fract(shadowRadius)<.001){vec2 g=vec2(dFdx(s),dFdy(s));s+=dot(step(abs(g),vec2(.45))*g,.5-mod(floor(gl_FragCoord.xy),2.))*step(.001,s)*step(s,.999);} // nur in Bewegung
-return mix(1.,clamp(s,0.,1.),shadowIntensity);}
+return mix(1.,clamp(s,0.,1.),shadowIntensity)*mix(1.08,.85,smoothstep(.12,.88,shadowCoord.y/shadowCoord.w));} // Das Fenster ist links vorne: Dort ist es am hellsten, nach hinten rechts lässt das Licht nach
 `+s.slice(b);}
 
 export function createWorld(canvas,sfx,A,opt={}){
@@ -85,13 +85,15 @@ float k=uSp*(.52+.46*pow(1.-clamp(dot(geometryNormal,geometryViewDir),0.,1.),2.)
 #ifdef USE_ENVMAP
 {vec3 R=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);reflectedLight.indirectSpecular=textureCubeUV(envMap,envMapRotation*R,${rau.toFixed(2)}).rgb*envMapIntensity*${k.toFixed(2)}*(.04+.96*pow(1.-clamp(dot(geometryNormal,geometryViewDir),0.,1.),5.));}
 #endif`);};
+  /* Zeichnungsansicht: flache Farbe statt Holz. wo: Ort am Boden, c: Farbe, mehr: Schraffur und Linien */
+  const zeichnung=(sh,wo,c,mehr='')=>{Object.assign(sh.uniforms,{uPl,uBg});sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uBg;'+PLAN).replace('#include <opaque_fragment>',`if(plan(${wo})){outgoingLight=${c};${mehr}}outgoingLight=planK(outgoingLight,${wo},uPx);\n#include <opaque_fragment>`);};
   const rahmenM=new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.42,metalness:0,envMapIntensity:.9});
   rahmenM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{tMa,uPx});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uPx;varying vec3 vP;'+HOLZ).replace('#include <color_fragment>',`#include <color_fragment>
 vec2 a=abs(vP.xz);float laengs=step(a.y,a.x);vec2 u=mix(vP.xz+vec2(0.,vP.y),vP.zx+vec2(0.,vP.y),1.-laengs)*vec2(.55,.13)+vec2(sign(vP.x)*.31*laengs+sign(vP.z)*.17*(1.-laengs),laengs*.4);
 diffuseColor.rgb=holz(diffuseColor.rgb,maser(u,dFdx(vP.xz)*vec2(.55,.13),dFdy(vP.xz)*vec2(.55,.13)),.85);
 float px=max(fwidth(vP.x)+fwidth(vP.z),1e-5)*uPx*.6;diffuseColor.rgb*=1.-.55*(1.-smoothstep(.25,.9,abs(a.x-a.y)/px))*step(3.,max(a.x,a.y));
-float ad=abs(max(a.x,a.y)-3.075)-.017;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.50,.30),(1.-smoothstep(-.4,.6,ad/px))*step(.19,vP.y));`);lackiert(sh,.20,1.5);spiegelnd(sh,'&&vP.y>.19');};
+float ad=abs(max(a.x,a.y)-3.075)-.017;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.50,.30),(1.-smoothstep(-.4,.6,ad/px))*step(.19,vP.y));`);lackiert(sh,.20,1.5);spiegelnd(sh,'&&vP.y>.19');zeichnung(sh,'vP.xz','uBg*mix(.62,1.15,step(.19,vP.y))');};
   /* Holz mit Klarlack für kleinere Teile, uv: Ort im Holz (vP: Punkt am Körper) */
   const holzM=(farbe,uv)=>{const m=new THREE.MeshStandardMaterial({color:farbe,roughness:.42});m.onBeforeCompile=sh=>{sh.uniforms.tMa=tMa;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;'+HOLZ).replace('#include <color_fragment>',`#include <color_fragment>\nvec2 u=${uv};diffuseColor.rgb=holz(diffuseColor.rgb,maser(u,dFdx(u),dFdy(u)),.85);`);lackiert(sh,.20,1.5);};m.customProgramCacheKey=()=>'holz'+uv;return m;};
@@ -107,7 +109,7 @@ vec2 zf=clamp(floor(vQ),0.,5.),fw=max(fwidth(vQ),1e-5)*uPx,q=abs(fract(vQ-.5)-.5
 vec2 mk=vec2(.205,.15);float ma=maser(vQ*mk+fract(zf.xx*vec2(.618,.367)+zf.yy*vec2(.253,.741)),dFdx(vQ)*mk,dFdy(vQ)*mk);
 diffuseColor.rgb=mix(holz(uL,ma,.34),holz(uD,ma,.62),dk)*(.975+.05*los);
 vec2 li=vec2(fract(vQ.x),1.-fract(vQ.y))/fw;diffuseColor.rgb*=1.+.16*max(smoothstep(.3,.9,li.x)*(1.-smoothstep(1.2,2.,li.x)),smoothstep(.3,.9,li.y)*(1.-smoothstep(1.2,2.,li.y)));
-diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y)));`).replace('#include <aomap_fragment>','reflectedLight.directDiffuse*=.99;reflectedLight.indirectDiffuse*=vec3(1.10,1.07,1.04);\n#include <aomap_fragment>');lackiert(sh,.16,2.0);spiegelnd(sh,'');};
+diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y)));`).replace('#include <aomap_fragment>','reflectedLight.directDiffuse*=.99;reflectedLight.indirectDiffuse*=vec3(1.10,1.07,1.04);\n#include <aomap_fragment>');lackiert(sh,.16,2.0);spiegelnd(sh,'');zeichnung(sh,'vQ-3.',`mix(mix(uBg,vec3(.75,.95,.70),.17),uBg*.92,dk)`,`{float s=(vQ.x-vQ.y)*8.,w=max(fwidth(s),1e-4)*uPx;outgoingLight=mix(outgoingLight,vec3(.42,.62,.50),dk*.50*(1.-smoothstep(.2,1.,abs(fract(s)-.5)/w)));outgoingLight=mix(outgoingLight,vec3(.72,.88,.70),1.-smoothstep(.2,1.,min(q.x,q.y)));}`);};
   const felder=new THREE.Mesh(new THREE.PlaneGeometry(6,6).rotateX(-Math.PI/2),feldM);felder.position.y=.0005;felder.receiveShadow=true;scene.add(felder);
 
   /* ---------- Schachuhr: dunkler Körper zwischen zwei Holzwangen, Ziffernanzeige hinter Glas, zwei Tasten in den Farben der Figuren ---------- */
@@ -131,9 +133,18 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
 
   /* ---------- Figuren ---------- */
   let pieces=[],trophies=[],bild=0,rest=null,restN=0,bew=[],zz=0; // bild: wie oft das ganze Standbild schon verfeinert wurde, bew: gerade veränderte Bereiche, rest: noch zu verfeinern
+  /* Wer gerade fest auf dem Brett steht, spiegelt sich in den Nachbarn: Jede Figur kennt dafür die nächsten sieben. Solange nur eine zieht, bleiben
+     die anderen, wie sie sind. Erst wenn alles steht, spiegeln sie die neue Stellung (spNeu). nachbarn(p): Hat sich bei p etwas geändert? */
+  const steher=[];let spNeu=false;
+  function stehende(){steher.length=0;for(const p of pieces){const v=p.schnitt?p.schnitt.voll:1;p.sh=v>.03&&p.m.visible&&p.y<.6?HEIGHT[p.type]*p.s*Math.min(1,v):0;if(p.sh>.05)steher.push(p);}}
+  function nachbarn(p){const u=p.m.material.userData.u,a=u.uFig.value,P=p.b.position;let n=0,neu=false;const w=(i,v)=>{if(Math.abs(a[i]-v)>.002)neu=true;a[i]=v;};for(const q of steher)q.sd=(q.b.position.x-P.x)**2+(q.b.position.z-P.z)**2;
+    for(const q of steher.sort((a,b)=>a.sd-b.sd)){if(q===p)continue;if(n>=FIGN||q.sd>9)break;w(n*4,q.b.position.x);w(n*4+1,q.b.position.z);w(n*4+2,q.sh);w(n*4+3,q.ice?1:0);n++;}if(n!==u.uFigN.value){u.uFigN.value=n;neu=true;}return neu;}
+  function alleNachbarn(){spNeu=false;stehende();for(const p of pieces)nachbarn(p);}
   const blobG=new THREE.PlaneGeometry(2.2,2.2).rotateX(-Math.PI/2),blobM={},KM=[kantenMat(false),kantenMat(true)],SM=schattenMat();
-  for(const t of'PRNQK'){blobM[t]=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uA:{value:set.ao},uR:{value:(set.row(t)+.5)/5},uS:{value:1.1/1.6}},vertexShader:'varying vec2 vU;void main(){vU=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform sampler2D uA;uniform float uR,uS;varying vec2 vU;void main(){float d=length(vU),a=1.-texture2D(uA,vec2(d*uS*.97+.0156,uR)).r;gl_FragColor=vec4(.02,.014,.008,min(a,.72)*1.15*smoothstep(1.,.55,d));}'});}
+  for(const t of'PRNQK'){blobM[t]=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uA:{value:set.ao},uR:{value:(set.row(t)+.5)/5},uS:{value:1.1/1.6},uPl},vertexShader:'varying vec2 vU,vW;void main(){vU=uv*2.-1.;vW=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:PLAN+'uniform sampler2D uA;uniform float uR,uS;varying vec2 vU,vW;void main(){float d=length(vU),a=1.-texture2D(uA,vec2(d*uS*.97+.0156,uR)).r;gl_FragColor=vec4(.02,.014,.008,min(a,.72)*1.15*smoothstep(1.,.55,d)*(plan(vW)?.45:1.));}'});}
+  const PN=[planMat(false),planMat(true)];let planAn=false,wisch=0; // Zeichnungsansicht: Netze je Farbe, an oder aus, läuft gerade die Abtastlinie?
+  const planNetz=p=>{const an=uPl.value.z<uPl.value.w;if(an&&!p.pn){p.pn=new THREE.Mesh(set.draht[p.type],PN[+p.ice]);p.pn.matrixAutoUpdate=false;p.pn.frustumCulled=false;p.m.add(p.pn);}else if(!an&&p.pn){p.m.remove(p.pn);p.pn=null;}};
   /* Je steiler die Kamera, desto weiter lehnen sich die Figuren zurück: Das Brett sieht man von oben, die Figuren trotzdem
      von vorne. In der flachen Ansicht stehen sie ganz normal gerade. */
   const BLICK=.60,ob={a:0,flach:1,tilt:0,x:0,z:-1,off:0,yaw:0,cot:0,q:new THREE.Quaternion()};
@@ -143,12 +154,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function pose(p,x,y,z){const a=ob.tilt*p.k,lift=FOOT[p.type]*Math.sin(a)*p.s*.94,f=ob.off*p.k*p.s-lift*ob.cot;_e.set(p.rx,p.ry+ob.yaw*p.k,p.rz,'ZXY');
     _q.setFromAxisAngle(ax,a).multiply(_t.setFromEuler(_e));if(p.kipp)_q.premultiply(p.kipp);p.m.matrix.compose(_o.set(x+ob.x*f,y+lift,z+ob.z*f),_q,_s.setScalar(Math.max(.0001,p.s)));p.m.matrixWorldNeedsUpdate=true;p.b.position.x=x+ob.x*ob.off*p.k*p.s;p.b.position.z=z+ob.z*ob.off*p.k*p.s;}
   function makePiece(ch){const ice=isW(ch),type=ch.toUpperCase(),m=new THREE.Mesh(set.voll[type],flaeche(ice)),k=new THREE.Mesh(set.kante[type],KM[+ice]);m.castShadow=m.receiveShadow=true;m.customDepthMaterial=SM;m.matrixAutoUpdate=k.matrixAutoUpdate=false;m.add(k);
-    const b=new THREE.Mesh(blobG,blobM[type]);b.renderOrder=1;scene.add(b);scene.add(m);return{m,l:k,b,ch,ice,type,x:0,y:0,z:0,s:1,r:0,c:0,float:0,lift:0,rx:0,ry:type==='N'?Math.PI-.3:0,rz:0,k:1,grund:0,schnitt:null};}
+    const b=new THREE.Mesh(blobG,blobM[type]);b.renderOrder=1;scene.add(b);scene.add(m);const neuP={m,l:k,b,ch,ice,type,x:0,y:0,z:0,s:1,r:0,c:0,float:0,lift:0,rx:0,ry:type==='N'?Math.PI-.3:0,rz:0,k:1,grund:0,schnitt:null};planNetz(neuP);return neuP;}
   /* Aufgeschnittener Zustand: unter der Schnitthöhe fester Körper, darüber Drahtgeflecht. tw: Verdrehung, bx/bz: Biegung des Drahts */
-  function schneide(p,voll,draht,tw=0,bx=0,bz=0){
+  function schneide(p,voll,draht,tw=0,bx=0,bz=0,roS=1,roD=1){
     if(voll===null){if(!p.schnitt)return;const c=p.schnitt;p.schnitt=null;p.m.material=c.m0;p.m.customDepthMaterial=p.frei?undefined:SM;p.l.material=KM[+p.ice];p.m.remove(p.d);p.d.material.dispose();c.m.dispose();c.t.dispose();c.k.dispose();p.d=null;p.m.castShadow=true;p.grund=0;return;}
     if(!p.schnitt){const m=flaeche(p.ice,true),u=m.userData.u;if(p.frei)u.uKipp.value=0;const t=schattenMat(u),k=kantenMat(p.ice),c={m,t,k,u,m0:p.m.material};p.schnitt=c;p.m.material=m;p.m.customDepthMaterial=t;p.l.material=k;p.d=new THREE.Mesh(set.draht[p.type],drahtMat(p.ice?'w':'b'));p.d.matrixAutoUpdate=false;p.m.add(p.d);}
-    const c=p.schnitt,h=HEIGHT[p.type],y=voll>=1?9:voll<=0?-9:voll*h,d=p.d.material.uniforms;c.voll=voll;c.draht=draht;c.m.visible=c.k.visible=voll>0;c.form=tw+bx*7+bz*13;c.u.uEb.value.set(-9,y);c.k.uniforms.uE.value.set(-9,y);d.uE.value.set(voll*h,draht*h+.001);d.uForm.value.x=tw;d.uBieg.value.set(bx,bz);p.m.castShadow=voll>.02;p.grund=1-Math.max(voll,.25*draht);
+    const c=p.schnitt,h=HEIGHT[p.type],y=voll>=1?9:voll<=0?-9:voll*h,d=p.d.material.uniforms;c.voll=voll;c.draht=draht;c.m.visible=c.k.visible=voll>0;c.form=tw+bx*7+bz*13+roS*3+roD*5;const ro=roD<1||roS<1;c.u.uRo.value=roS;c.k.uniforms.uRo.value.set(-1,roS<1?roS:2);c.u.uEb.value.set(-9,y);c.k.uniforms.uE.value.set(-9,y);if(ro)d.uE.value.set(-9,9);else d.uE.value.set(voll*h,draht*h+.001);d.uRo.value.set(ro?roS:-1,ro?Math.min(roD,.9999):2);d.uForm.value.x=tw;d.uBieg.value.set(bx,bz);p.m.castShadow=voll>.02&&roS>.6;p.grund=1-(ro?Math.max(roS,.25*roD):Math.max(voll,.25*draht));
   }
   const neu=p=>p.akt=(p.akt||0)+1; // jede neue Drahtbewegung löst die vorige derselben Figur ab
   const kill=p=>{neu(p);schneide(p,null);if(p.n){p.m.remove(p.n);p.n.material.dispose();p.n=null;}scene.remove(p.m,p.b);p.m.material.dispose();};
@@ -158,14 +169,16 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function addTrophy(ch,sicht=true){const ice=isW(ch),i=trophies.filter(t=>t.ice===ice).length,p=makePiece(ch);p.x=-2.9+i*.62;p.z=ice?-4.0:3.98;p.y=TABLE;p.s=TR_S;p.trophy=true;p.m.visible=p.b.visible=sicht;trophies.push(p);return p;}
   /* intro: Alle Figuren entstehen aus Draht, sanft: nur die geänderten (beim Zurücknehmen) */
   function setBoard(S,intro,sanft){
-    const alt={};if(sanft)for(const p of pieces)alt[p.r+','+p.c]=p.ch;tweens.length=0;dimT=0;raeumen();mark(null);pieces.forEach(kill);trophies.forEach(kill);pieces=[];trophies=[];bild=0;rest=null;bew=[];
+    const alt={};if(sanft)for(const p of pieces)alt[p.r+','+p.c]=p.ch;tweens.length=0;planFest();dimT=0;raeumen();mark(null);pieces.forEach(kill);trophies.forEach(kill);pieces=[];trophies=[];bild=0;rest=null;bew=[];
     for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(S.b[r][c]){const p=makePiece(S.b[r][c]);put(p,r,c);if(S.dreh&&S.dreh[r+','+c]!==undefined)p.ry=S.dreh[r+','+c];pieces.push(p);if(calm)continue;
-      if(intro){const d=.12+(c+Math.abs(r-2.5)*1.2)*.07;schneide(p,0,0);wait(d).then(()=>{if(c%2===0)sfx('klick',{v:.4,x:p.x,r:.8+c*.05});return aufbauen(p,.72,{ab:0,tw:.9});});}
+      if(intro){const d=.12+(c+Math.abs(r-2.5)*1.2)*.07;schneide(p,0,0);wait(d).then(()=>{if(c%2===0)sfx('klick',{v:.4,x:p.x,r:.8+c*.05});return rotieren(p,1.05);});}
       else if(sanft&&alt[r+','+c]!==p.ch){schneide(p,0,1);aufbauen(p,.5);}}
     for(const ch of[...S.capW,...S.capB])addTrophy(ch);if(sanft)sfx('zug');wake();
   }
   /* Drahtgeflecht füllt sich von unten mit Material. ab: so hoch steht der Draht schon, tw: Verdrehung, die sich dabei löst, bg: Nachschwingen in Fahrtrichtung */
   async function aufbauen(p,d,{ab=1,tw=0,bg=null}={}){const id=neu(p);await tween(d,t=>{if(p.akt!==id)return;const q=Math.exp(-5*t)*Math.cos(t*d*24),w=Math.exp(-4*t)*Math.sin(t*d*30),v=ab<1?E.io(clamp((t-.36)/.64,0,1)):E.io(clamp((t-.12)/.88,0,1));schneide(p,v,lerp(ab,1,E.out(Math.min(1,t/.55))),tw*(ab<1?1-E.out(t):q),bg?bg.x*w:0,bg?bg.z*w:0);});if(p.akt===id)schneide(p,null);}
+  /* Rotationskörper wie im CAD-Programm: Das Profil dreht sich um die Achse, zuerst entsteht der Draht, dahinter der feste Körper mit schraffierter Schnittfläche */
+  async function rotieren(p,d){const id=neu(p);await tween(d,t=>{if(p.akt===id)schneide(p,1,1,0,0,0,E.io(clamp((t-.30)/.70,0,1)),E.io(Math.min(1,t/.62)));});if(p.akt===id)schneide(p,null);}
   /* Material schwindet von oben, das Drahtgeflecht bleibt stehen */
   async function abbauen(p,d,tw=0){const id=neu(p);await tween(d,t=>{if(p.akt===id)schneide(p,1-E.io(t),1,tw*Math.sin(t*Math.PI));});return p.akt===id;}
   /* Das stehende Drahtgeflecht federt nach */
@@ -181,12 +194,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     sel:markMat('#e6ee3c','float g=smoothstep(.90,.93,q);a=max(.34+.34*smoothstep(.35,.95,q),.95*g);c=mix(c,vec3(.93,.97,.52),g);'),
     last:markMat('#ffd21e','a=.20+.22*smoothstep(.45,1.,q);')};
   const mg=new THREE.PlaneGeometry(.985,.985).rotateX(-Math.PI/2),marks=[];for(let i=0;i<N*N;i++){const m=new THREE.Mesh(mg,MM.move);m.visible=false;m.position.set(X(i%N),.003,Z(i/N|0));scene.add(m);marks.push(m);}
-  let selP=null,zeigt=null;
+  let selP=null,selA=0,zeigt=null; // selA: Mittelachse der gewählten Figur
   function mark(sel,moves=[],last=null,board=null){
     if(zeigt){zeigt.frei();zeigt=null;}marks.forEach(m=>m.visible=false);const on=(r,c,k)=>{const m=marks[r*N+c];m.material=MM[k];m.visible=true;m.renderOrder=k==='hit'||k==='move'?2:0;};
     if(last){on(last[0],last[1],'last');on(last[2],last[3],'last');}
     for(const m of moves)on(m[2],m[3],board[m[2]][m[3]]?'hit':'move');
-    const alt=selP;selP=sel?at(sel[0],sel[1]):null;if(sel)on(sel[0],sel[1],'sel');if(alt&&alt!==selP){alt.float=0;netz(alt,false);}if(selP&&alt!==selP){selP.float=1;netz(selP,true);}wake();
+    const alt=selP;selP=sel?at(sel[0],sel[1]):null;if(sel)on(sel[0],sel[1],'sel');if(alt&&alt!==selP){alt.float=0;netz(alt,false);selA=0;hi.achse.set(alt.m.matrix,0,1,0);}if(selP&&alt!==selP){selP.float=1;netz(selP,true);}wake();
   }
 
   /* ---------- Zeit ---------- */
@@ -257,8 +270,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     if(calm){await tween(.12,t=>{p.y=h*E.out(t);});await tween(fahrt,t=>go(E.io(t)));await tween(.09,t=>{p.y=h*(1-E.in(t));});da();return;}
     // Figur löst sich in Draht auf, gleitet mit Nachbildern zum Ziel und füllt sich dort wieder
     abbauen(p,.15);await tween(.15,t=>{p.y=h*E.out(t);});const id=neu(p),b=richtung(p,x1-x0,z1-z0,HAUCH);schneide(p,0,1);nachbild(p,.7,.5,true);let n=0;
-    await tween(fahrt,t=>{go(N?E.weich(t):E.io(t));p.y=h+4*t*(1-t)*hoch;const f=-Math.sin(t*TAU);if(p.akt===id)schneide(p,0,1,0,b.x*f,b.z*f);if(t>(n+1)/(K+1)&&n<K){n++;nachbild(p,.5,.38);}});
-    await tween(.07,t=>{p.y=h*(1-E.in(t));});da();welle(x1,z1,{von:.25,weit:1.05,hoch:.09,breit:.20,d:.46,a:.8,dick:1.2,hebt:false});aufbauen(p,.40,{bg:b});
+    await tween(fahrt,t=>{hi.weg.set(x0,z0,x1,z1,Math.min(1,t*5));go(N?E.weich(t):E.io(t));p.y=h+4*t*(1-t)*hoch;const f=-Math.sin(t*TAU);if(p.akt===id)schneide(p,0,1,0,b.x*f,b.z*f);if(t>(n+1)/(K+1)&&n<K){n++;nachbild(p,.5,.38);}});
+    await tween(.07,t=>{p.y=h*(1-E.in(t));});da();tween(.32,t=>hi.weg.set(x0,z0,x1,z1,1-t));welle(x1,z1,{von:.25,weit:1.05,hoch:.09,breit:.20,d:.46,a:.8,dick:1.2,hebt:false});aufbauen(p,.40,{bg:b});
   }
   let dim=0,dimT=0;
   /* Angreifer wird zu Draht und fährt bis vor das Feld */
@@ -367,8 +380,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   }
   /* Bauer am Ziel: Das Drahtgeflecht des Bauern verdreht sich, wächst zur Dame und füllt sich mit Material */
   async function umbauen(p,ch){
-    wait(.27).then(()=>sfx('promote',{x:p.x}));const id=neu(p);await tween(.32,t=>{if(p.akt===id)schneide(p,1-E.io(t),1,1.8*E.in(t));});const q=makePiece(ch),a=HEIGHT[p.type]/HEIGHT[q.type];put(q,p.r,p.c);weg(p);pieces=pieces.filter(x=>x!==p);kill(p);pieces.push(q);
-    const iq=neu(q);await tween(.66,t=>{if(q.akt===iq)schneide(q,E.io(clamp((t-.40)/.60,0,1)),lerp(a,1,E.io(Math.min(1,t/.5))),1.8*(1-E.out(t)));});if(q.akt===iq)schneide(q,null);welle(q.x,q.z,{weit:1.8,hoch:.12,breit:.28,d:.6,hebt:false});
+    wait(.27).then(()=>sfx('promote',{x:p.x}));const id=neu(p);await tween(.32,t=>{if(p.akt===id)schneide(p,1-E.io(t),1,1.8*E.in(t));});const q=makePiece(ch);put(q,p.r,p.c);weg(p);pieces=pieces.filter(x=>x!==p);kill(p);pieces.push(q);
+    schneide(q,0,0);pose(q,q.x,q.y,q.z);tween(.9,t=>hi.achse.set(q.m.matrix,-.04,HEIGHT[q.type]+.30,Math.min(1,t*6,(1-t)*5)));await rotieren(q,.86);welle(q.x,q.z,{weit:1.8,hoch:.12,breit:.28,d:.6,hebt:false});
   }
   /* Tipp: Ein Drahtbild der Figur macht den vorgeschlagenen Zug vor */
   async function zeigen(m){const p=at(m[0],m[1]);if(!p)return;const h=HEIGHT[p.type],mat=drahtMat('t',{misch:true}),g=drahtbild(set.draht[p.type],mat,set.voll[p.type].boundingBox,p.m.matrix),u=mat.uniforms,q={type:p.type,k:1,s:1,rx:0,ry:p.ry,rz:0,m:g.m,b:{position:new THREE.Vector3()}},x0=X(m[1]),z0=Z(m[0]),x1=X(m[3]),z1=Z(m[2]),hoch=p.type==='N'?.8:.12,da=()=>draehte.includes(g);zeigt=g;
@@ -376,16 +389,25 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   }
   /* Gelegentlich auf dem Startbild: Eine Welle läuft durch das Brett, die Figuren werden zu Draht und wieder fest */
   const PAUSE=12;let bis=6,dran=0; // bis: Sekunden bis zum nächsten Mal
-  function schau(k){const weite=k===1?p=>Math.hypot(p.x,p.z)/3.6:k===0?p=>(p.x+3)/6:p=>(3-p.z)/6;
+  function schau(k){if(k===3){if(!calm)abtasten();return;}const weite=k===1?p=>Math.hypot(p.x,p.z)/3.6:k===0?p=>(p.x+3)/6:p=>(3-p.z)/6;
     if(k===1)welle(0,0,{hoch:.34,breit:.5,weit:5.4,d:1.7,a:1});else welle(k===0?-60:0,k===0?0:60,{von:56.4,weit:7.2,hoch:.34,breit:.5,d:1.8,a:1});
     for(const p of pieces.slice()){const w=Math.max(0,weite(p));wait(.12+w*.85).then(()=>abbauen(p,.40)).then(ok=>ok&&schwingen(p,.62,.25,.05)).then(()=>{if(pieces.includes(p)&&p.schnitt&&p.schnitt.voll===0)return aufbauen(p,.62);});}
   }
+
+  /* Zeichnungsansicht an und aus: Eine Abtastlinie läuft von links nach rechts durchs Bild */
+  const quer0=()=>{const a=pose0?pose0.az:0;uPl.value.x=Math.cos(a);uPl.value.y=-Math.sin(a);},netze=()=>{for(const p of[...pieces,...trophies])planNetz(p);};
+  function planFest(){wisch=0;uPl.value.z=uPl.value.w=-99;if(planAn)uPl.value.w=99;netze();bild=0;}
+  function plan(an){if(an===planAn)return;planAn=an;if(calm){planFest();wake();return;}const id=wisch=++wischN;quer0();const u=uPl.value;u.z=an?-99:-6.8;u.w=an?-6.8:99;netze();sfx('schnitt',{v:.4,r:1.2});tween(1.15,t=>{if(wisch===id)u[an?'w':'z']=lerp(-6.8,6.8,E.weich(t));}).then(()=>{if(wisch===id)planFest();});}
+  let wischN=0;
+  /* Startseite: Ein Streifen Zeichnung wandert über das Brett */
+  function abtasten(){const id=wisch=++wischN;quer0();const u=uPl.value;u.z=-9.4;u.w=-6.6;netze();tween(3.0,t=>{if(wisch===id){const x=lerp(-6.6,9.4,E.io(t)*.35+t*.65);u.w=x;u.z=x-2.8;}}).then(()=>{if(wisch===id)planFest();});}
 
   /* ---------- Kamera ---------- */
   /* Eine Kamerastellung: Winkel az, Neigung el, Bildwinkel fov, Blickpunkt x y z, s = Logarithmus der Bildhöhe in Feldern am Blickpunkt, ox oy = Verschiebung in Bildpunkten */
   const cam={az:0,azT:0,el:1,elT:1,zoom:1,zoomT:1,fit:14,home:1,side:0,offY:0,fov:24,uhr:true};
   let W=1,H=1,menu=true,stufe=0,pads={t:90,b:90},level=0,mb=1; // mb: 1 = Startbild, 0 = Spiel
-  const VIEWS=[[1.2,1.08],[1.48,1.48],[.86,.72]];let view=0;try{view=clamp(+localStorage.getItem('ms3d-view')||0,0,2);}catch(e){}
+  const VIEWS=[[1.2,1.08],[1.48,1.48],[.86,.72],[1.2,1.08]]; // die vierte ist die CAD-Zeichnung
+  let view=0;try{view=clamp(+localStorage.getItem('ms3d-view')||0,0,3);}catch(e){}
   const HERO={az:-.22,el:.72,fov:20,x:0,y:.1,z:.1,s:3,ox:0,oy:0};
   const gross=(d,fov)=>Math.log(2*d*Math.tan(fov*Math.PI/360)),nahe=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a)),sanft=t=>t*t*(3-2*t);
   const misch=(a,b,e)=>{const p={az:lerp(a.az,nahe(a.az,b.az),e)};for(const k of['el','fov','x','y','z','s','ox','oy'])p[k]=lerp(a[k],b[k],e);return p;};
@@ -445,7 +467,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;if(!mb)rigA=base;}wake();}
   /* Startseite: von welcher Seite man aufs Brett schaut. Hat man gerade von Hand gedreht, geht es von dort aus weiter */
   function setHeld(b,snap){if(menu&&hand.w>0){const P=menuP(0);hand.w=0;heldA=P.az-HERO.az;for(const q in ruck)ruck[q]=P[q]-HERO[q];}heldT=b?Math.PI:0;if(snap)heldA=rigA=heldT;wake();}
-  function nextView(){const off=R.wT||Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=(view+1)%3;try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();return view;}
+  function nextView(){const off=R.wT||Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=[3,2,0,1][view]; // Schräg, CAD-Zeichnung, Von oben, Flach
+    try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();plan(view===3);return view;}
   function resetView(){regieAus();setSide(cam.side>1);cam.elT=cam.home;cam.zoomT=1;}
 
   /* ---------- Bedienung: Tippen, Drehen, Zoomen ---------- */
@@ -485,7 +508,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     bild=0;rest=null;bew=[];wake();
   }
   function resize(){const b=canvas.parentElement.getBoundingClientRect();W=Math.max(1,b.width);H=Math.max(1,b.height);fitCam();build();}
-  const effekte=()=>spot.a+knall.v+ring.a+blitz.v+beben.a+neg.v;
+  const effekte=()=>(wisch?1:0)+spot.a+knall.v+ring.a+blitz.v+beben.a+neg.v;
   const werte=()=>{let effekt=null;if(spot.a+knall.v+ring.a+neg.v>.001){const m=camera.projectionMatrix.elements,p=(x,y,z)=>{v3.set(x,y,z).project(camera);return[(v3.x+1)/2,(v3.y+1)/2];},s=Math.exp(pose0.s);
       effekt={spot:[spot.x,spot.z,spot.r,spot.a],schirm:[...p(spot.x,.62,spot.z),clamp(1.3*spot.r/s,.12,.6)],knall:[knall.x,knall.y,knall.z,knall.v],ring:[...p(ring.x,ring.y,ring.z),ring.r/s,ring.a],neg:neg.v,lin:[1/m[0],1/m[5],m[8],m[9]],welt:camera.matrixWorld};}
     return{effekt,exp:(1-dim)*(1+blitz.v),glow:.20,vig:.18,ao:.62,kon:1,px:[1/W,1/H],ss,strich:Math.max(.85,uStrich.value),pr:(t=>[t*H/W,t])(1/Math.tan(camera.fov*Math.PI/360))};};
@@ -507,7 +530,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     post.weich(spg.rt,spg.kl);spg.uT.value=spg.kl.texture;
   }
   function render(){
-    renderer.shadowMap.needsUpdate=true;sun.shadow.radius=QUAL[level].taps;spiegeln();
+    alleNachbarn();renderer.shadowMap.needsUpdate=true;sun.shadow.radius=QUAL[level].taps;spiegeln();
     if(!post){renderer.toneMappingExposure=1-dim;renderer.setRenderTarget(null);renderer.render(scene,camera);return;}
     uPx.value=dprNow*Math.min(1,QUAL[level].s/dprNow);post.render(scene,camera,werte());uPx.value=dprNow;
   }
@@ -515,13 +538,14 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   const taste=(i,x=0,y=0,w=W,h=H)=>{sun.shadow.radius=Math.max(9,QUAL[level].taps)+(i%63+1)/64;camera.setViewOffset(W,H,vo.x+x+(halton(i%64+1,2)-.5)/dprNow,vo.y+y+(halton(i%64+1,3)-.5)/dprNow,w,h);uBild.value.set(w,h);},ruhig=()=>{camera.setViewOffset(W,H,vo.x,vo.y,W,H);uBild.value.set(W,H);};
   function standbild(raw){
     const n=QUAL[level].n;if(bild>2&&raw>.18&&dMax>1.7){dMax=Math.max(1.7,Math.min(dMax,dprNow)*.78);build();return;}
-    const i=bild,p=werte();if(!i)merken();renderer.shadowMap.needsUpdate=!i;if(!i||spg.neu)spiegeln();taste(i);
+    const i=bild,p=werte();if(!i){alleNachbarn();merken();}renderer.shadowMap.needsUpdate=!i;if(!i||spg.neu)spiegeln();taste(i);
     post.sample(scene,camera,i,p,null,!i);bild++;restN++;if(bild>=4)post.zeige(p);ruhig();
   }
   /* Zieht nur eine Figur, wird nur ihr Bereich neu gezeichnet – dafür auch in Bewegung in voller Schärfe */
   const sonne=new THREE.Vector3(),dazu=(a,b)=>!a?b:!b?a:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];
   const v4=new THREE.Vector3(),punkt=(r,x,y,z)=>{v4.set(x,y,z).project(camera);const a=(v4.x+1)/2*W,b=(1-v4.y)/2*H;r[0]=Math.min(r[0],a);r[1]=Math.min(r[1],b);r[2]=Math.max(r[2],a);r[3]=Math.max(r[3],b);};
   const kiste=(M,x0,y0,z0,x1,y1,z1,g,auf)=>{const r=[1e9,1e9,-1e9,-1e9],e=M.elements,s=Math.hypot(e[4],e[5],e[6]);for(let i=0;i<8;i++){v3.set(i&1?x1:x0,i&2?y1:y0,i&4?z1:z0).applyMatrix4(M);punkt(r,v3.x,v3.y,v3.z);if(auf){v3.x-=e[12];v3.y-=e[13];v3.z-=e[14];v3.applyMatrix3(uAuf.value).addScaledVector(uSchub.value,s);v3.x+=e[12];v3.y+=e[13];v3.z+=e[14];}const{x,y,z}=v3,k=(y-g)/sonne.y;punkt(r,x-sonne.x*k,g,z-sonne.z*k);}return r;}; // samt Schatten (auf: Schatten der aufrechten Figur)
+  const koerperR=(M,a,b)=>{const r=[1e9,1e9,-1e9,-1e9];for(let i=0;i<8;i++){v3.set(i&1?b.x:a.x,i&2?b.y:a.y,i&4?b.z:a.z).applyMatrix4(M);punkt(r,v3.x,v3.y,v3.z);}return[r[0]-6,r[1]-6,r[2]+6,r[3]+6];};
   const spiegelR=(r,M,a,b)=>{if(spg.uSp.value>0)for(let i=0;i<8;i++){v3.set(i&1?b.x:a.x,i&2?b.y:a.y,i&4?b.z:a.z).applyMatrix4(M);punkt(r,v3.x,-Math.max(0,v3.y),v3.z);}}; // Platz fürs Spiegelbild
   const bereich=p=>{if(!p.b){const a=p.box.min,b=p.box.max,r=kiste(p.m.matrix,a.x,a.y,a.z,b.x,b.y,b.z,0,p.auf);spiegelR(r,p.m.matrix,a,b);return[r[0]-8,r[1]-8,r[2]+8,r[3]+8];}
     const a=set.voll[p.type].boundingBox.min,b=set.voll[p.type].boundingBox.max,r=kiste(p.m.matrix,a.x,a.y,a.z,b.x,b.y,b.z,p.trophy?TABLE:0,true),q=p.b.position,w=.9*p.s;if(!p.trophy)spiegelR(r,p.m.matrix,a,b);for(const x of[-w,w])for(const z of[-w,w])punkt(r,q.x+x,q.y,q.z+z);return[r[0]-8,r[1]-8,r[2]+8,r[3]+8];};
@@ -529,7 +553,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   const uhrR=()=>{const r=kiste(clock.g.matrixWorld,-1.75,0,-1.1,1.75,1.5,1.1,TABLE);return[r[0]-14,r[1]-14,r[2]+14,r[3]+14];};
   let uhrNeu=false;
   function merken(){uhrNeu=false;camera.updateMatrixWorld();sonne.copy(sun.position).applyAxisAngle(ax.set(0,1,0),rigA).normalize();oblique();for(const p of dinge()){p.rk=p.m.visible?bereich(p):null;p.lg=lage(p);}for(const m of marks)m.k0=mk(m);clock.k0=clock.but.w.position.y+'|'+clock.sec;}
-  function vergleichen(){for(const p of dinge()){const l=lage(p);if(!p.lg||l.length!==p.lg.length||l.some((v,i)=>Math.abs(v-p.lg[i])>1e-4)){const n=p.m.visible?bereich(p):null,z=dazu(p.rk,n);if(z)bew.push(z);p.rk=n;p.lg=l;}}
+  function vergleichen(){stehende();for(const p of dinge()){const l=lage(p);if(!p.lg||l.length!==p.lg.length||l.some((v,i)=>Math.abs(v-p.lg[i])>1e-4)){const n=p.m.visible?bereich(p):null,z=dazu(p.rk,n);if(z)bew.push(z);p.rk=n;p.lg=l;spNeu=true;if(p.sh!==undefined&&!p.frei)nachbarn(p);}}
+    if(spNeu&&!bew.length){spNeu=false;for(const p of pieces)if(nachbarn(p)&&p.m.visible){const a=set.voll[p.type].boundingBox;bew.push(koerperR(p.m.matrix,a.min,a.max));}}
     for(const m of marks)if(mk(m)!==m.k0){m.k0=mk(m);bew.push(feld(m));}const u=clock.but.w.position.y+'|'+clock.sec;if(u!==clock.k0){clock.k0=u;uhrNeu=false;if(clock.g.visible)bew.push(uhrR());}}
   const teilbar=()=>post&&bild>=2&&(mb===0||mb===1)&&still<2e-5&&Math.abs(dim)<.002&&effekte()<.002;
   function ausschnitt(R,neu,mal,schatten=neu){
@@ -555,11 +580,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     if(ring.a>0){ring.r+=g*ring.v;ring.a*=Math.exp(-g*2.6-(ring.a>.16?dt*9*(1-slow.v):0));if(ring.a<.01||ring.r>16)ring.a=0;}if(neg.v&&(neg.t-=dt)<=0)neg.v=0;
     updateCam(dt);oblique();if(vorne)freieSicht();let lifting=0;
     for(const p of pieces){const l=p.lift+(p.float-p.lift)*(1-Math.exp(-dt*11));lifting=Math.max(lifting,Math.abs(l-p.lift));p.lift=l;p.m.material.userData.u.uSel.value=l;const w=p.hub=wogen.length&&p.r>=0?hub(p.x,p.z):0,f=l*.20+w;p.b.position.y=.006;pose(p,p.x,p.y+f,p.z);const h=Math.max(0,p.y+f),bs=p.s*Math.max(.001,(1-h*.5)*(1-p.grund));p.b.rotation.y=ob.a;p.b.scale.set(bs,bs,bs*ob.flach);}
+    if(selP){const a=Math.min(1,selA+dt*4);if(a!==selA){selA=a;need=3;}hi.achse.set(selP.m.matrix,-.04,HEIGHT[selP.type]+.04+.26*E.out(selA),selA);}
     for(const p of trophies){p.b.position.y=TABLE+.008;pose(p,p.x,p.y,p.z);p.b.rotation.y=ob.a;const bs=p.s*Math.max(.001,1-p.grund);p.b.scale.set(bs,bs,bs*ob.flach);}
     dim+=(dimT-dim)*(1-Math.exp(-dt*(dimT>dim?5:4)));
     if((menu&&(mb<1||hand.w>0||heldA!==heldT))||(!menu&&mb>0)||tweens.length||R.laeuft||(R.wT&&R.t<16)||(R.w>0&&!R.wT)||fliegt||effekte()>.002||lifting>.0004||still>2e-5||Math.abs(dim-dimT)>.002)need=3;
   }
-  function tickClock(dt){const c=clock;if(menu&&mb===1&&!calm&&!hand.w&&!document.hidden&&(bis-=dt)<=0){bis=PAUSE;schau(dran++%3);}if(c.on&&!menu)c.t[c.on]+=dt;const sec=Math.floor(c.t.w)+'/'+Math.floor(c.t.b)+(c.on||'x');
+  function tickClock(dt){const c=clock;if(menu&&mb===1&&!calm&&!hand.w&&!document.hidden&&(bis-=dt)<=0){bis=PAUSE;schau((dran+++3)%4);}if(c.on&&!menu)c.t[c.on]+=dt;const sec=Math.floor(c.t.w)+'/'+Math.floor(c.t.b)+(c.on||'x');
     if(sec!==c.sec){c.sec=sec;if(c.g.visible||menu){c.anzeige();uhrNeu=true;}}
     for(const s of['w','b']){const y=c.hoch-(c.on===s?.07:0),b=c.but[s].position;if(Math.abs(y-b.y)>.001){b.y+=(y-b.y)*(1-Math.exp(-dt*14));wake();}}}
   function uhrBild(){uhrNeu=false;clock.k0=clock.but.w.position.y+'|'+clock.sec;if(clock.g.visible)post.zeige(werte(),ausschnitt(uhrR(),true,6,false));} // nur die Ziffern der Uhr neu zeichnen
@@ -579,12 +605,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   /* Alle Darstellungen einmal unsichtbar hinter dem Ladebild zeichnen: So ruckelt es beim ersten Schlagen nicht */
   {updateCam(0);oblique();render(); // erst ein leeres Bild: Die Schattenprogramme richten sich nach dem Licht des vorigen Bildes
     const q=['P','p','P','p'].map((c,i)=>{const p=makePiece(c);put(p,2,2+(i>>1));if(i<2)schneide(p,.5,1);return p;});_t.identity();const M=new THREE.Matrix4();hi.ebene.set(M,.3,1);hi.achse.set(M,0,1,1);hi.weg.set(0,0,0,1,1);const g1=drahtbild(set.draht.P,drahtMat('w',{misch:true}),null),g2=drahtbild(GN,linienMat({farbe:'#000',misch:true,form:'welle'}),null);marks.slice(0,4).forEach((m,i)=>{m.material=MM[['move','hit','sel','last'][i]];m.visible=true;});
-    bru.vorwaermen(true);const g3=drahtbild(KUGEL,linienMat({farbe:'#000',plus:true,form:'kugel'}),null),g4=drahtbild(set.draht.P,linienMat({farbe:'#000',plus:true}),null);
-    updateCam(0);oblique();clock.g.visible=true;clock.g.position.set(0,TABLE,0);render();bru.vorwaermen(false);q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g1.m,g2.m,g3.m,g4.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
+    bru.vorwaermen(true);const g5=new THREE.Mesh(set.draht.P,PN[0]);g5.frustumCulled=false;scene.add(g5);const g3=drahtbild(KUGEL,linienMat({farbe:'#000',plus:true,form:'kugel'}),null),g4=drahtbild(set.draht.P,linienMat({farbe:'#000',plus:true}),null);
+    updateCam(0);oblique();clock.g.visible=true;clock.g.position.set(0,TABLE,0);render();bru.vorwaermen(false);q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g5,g1.m,g2.m,g3.m,g4.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
 
   return{zeigen,schau,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setBoard,animateMove,mark,setSide,setHeld,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,regie:R.w,hand:hand.w,slow:slow.v,rest:!!rest,restN}),
     setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){const a=mb===1&&pose0?menuP(0):null;pads=p;fitCam();if(a){for(const q in ruck)ruck[q]=0;const b=menuP(0);for(const q in ruck)ruck[q]=a[q]-b[q];}},
-    setMenu(on){if(on!==menu){if(on){regieAus();bis=6;hand.w=0;stufe=level;if(!mb)heldA=heldT;}else if(stufe!==level){level=stufe;build();}}menu=on;if(!on)resetView();fitCam();},
+    setMenu(on){if(on!==menu){if(on){regieAus();bis=6;hand.w=0;stufe=level;if(!mb)heldA=heldT;}else if(stufe!==level){level=stufe;build();}}menu=on;if(!on)resetView();fitCam();plan(!on&&view===3);},
     screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
 }
