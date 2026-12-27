@@ -2,7 +2,10 @@
 export const V={P:100,N:300,R:500,Q:900,K:20000};
 export const N=6, START=['rnqknr','pppppp','......','......','PPPPPP','RNQKNR'];
 export const isW=p=>!!p&&p===p.toUpperCase();
-export const fresh=mode=>({b:START.map(r=>r.split('').map(c=>c==='.'?null:c)),turn:'w',mode,win:null,last:null,capW:[],capB:[]});
+/* Fingerabdruck einer Stellung samt Zugrecht, damit „dreimal dieselbe Stellung“ auffällt */
+export function abdruck(b,turn){let h=turn==='w'?2166136261:84696351,g=turn==='w'?7:11;for(const r of b)for(const p of r){const c=p?p.charCodeAt(0):46;h=Math.imul(h^c,16777619);g=Math.imul(g^c,2654435761)+c|0;}return(h>>>0).toString(36)+(g>>>0).toString(36);}
+/* z: Zahl der Züge. seen: Stellungen seit dem letzten Schlagen oder Bauernzug, davor kann sich nichts wiederholen */
+export const fresh=mode=>{const b=START.map(r=>r.split('').map(c=>c==='.'?null:c));return{b,turn:'w',mode,win:null,last:null,capW:[],capB:[],z:0,seen:[abdruck(b,'w')]};};
 export function gen(b,side){
   const out=[];
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
@@ -41,12 +44,13 @@ function evalB(b){
   return s;
 }
 
-/* Neuer Spielstand nach einem Zug. win: 'w' | 'b' | 'draw' | null */
+/* Neuer Spielstand nach einem Zug. win: 'w' | 'b' | 'draw' | null. why bei Unentschieden: kings = nur noch Könige, none = kein Zug möglich,
+   rep = dreimal dieselbe Stellung, long = 50 Züge pro Seite ohne Schlagen und Bauernzug */
 export function next(S,m){
   const{n,cap}=apply(S.b,m), side=S.turn, other=side==='w'?'b':'w';
-  const X={...S,b:n,last:m,turn:other,capW:S.capW.slice(),capB:S.capB.slice()};
+  const k=abdruck(n,other),X={...S,b:n,last:m,turn:other,z:(S.z||0)+1,capW:S.capW.slice(),capB:S.capB.slice(),seen:[...(cap||S.b[m[0]][m[1]].toUpperCase()==='P'?[]:S.seen||[]),k]};
   if(cap){(isW(cap)?X.capB:X.capW).push(cap); if(cap.toUpperCase()==='K')X.win=side;}
-  if(!X.win&&(n.flat().filter(Boolean).length===2||!gen(n,other).length))X.win='draw';
+  if(!X.win){const why=n.flat().filter(Boolean).length===2?'kings':!gen(n,other).length?'none':X.seen.filter(x=>x===k).length>2?'rep':X.seen.length>100?'long':null;if(why){X.win='draw';X.why=why;}}
   return X;
 }
 export const legal=(S,m)=>gen(S.b,S.turn).some(x=>x.every((v,i)=>v===m[i]));
@@ -74,7 +78,8 @@ function search(b,side,depth,a,bt){
   if(side==='w'){let best=-1e9;for(const m of ms){const{n,cap}=apply(b,m);const v=cap&&cap.toUpperCase()==='K'?1e6+depth:search(n,'b',depth-1,a,bt);if(v>best)best=v;if(best>a)a=best;if(a>=bt)break;}return best;}
   let best=1e9;for(const m of ms){const{n,cap}=apply(b,m);const v=cap&&cap.toUpperCase()==='K'?-1e6-depth:search(n,'w',depth-1,a,bt);if(v<best)best=v;if(best<bt)bt=best;if(a>=bt)break;}return best;
 }
-export function aiMove(board,level){
+/* Rechnet für Schwarz. remis: Züge, nach denen es sofort unentschieden steht – gut, wenn man schlechter steht, sonst nicht */
+export function aiMove(board,level,remis=[]){
   const S={b:board}, L=LEVELS[level]||LEVELS.mid; useQ=L.q;
   const ms=gen(S.b,'b'); if(!ms.length)return null;
   const kc=ms.find(m=>S.b[m[2]][m[3]]&&S.b[m[2]][m[3]].toUpperCase()==='K');
@@ -82,7 +87,7 @@ export function aiMove(board,level){
   if(L.rand&&Math.random()<L.rand)return ms[Math.floor(Math.random()*ms.length)];
   let best=1e9, pick=ms[0];
   for(const m of ms){const{n}=apply(S.b,m);
-    const v=search(n,'w',L.depth,-1e9,1e9)+Math.random()*L.noise;
+    const v=(remis.some(x=>x.every((y,i)=>y===m[i]))?0:search(n,'w',L.depth,-1e9,1e9))+Math.random()*L.noise;
     if(v<best){best=v;pick=m;}}
   return pick;
 }

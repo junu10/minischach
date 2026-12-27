@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
+<meta name="fassung" content="2">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Mini-Schach 6×6</title>
 <style>
@@ -21,7 +22,7 @@ input{padding:0 12px;background:#fff;color:#14110f;text-transform:uppercase;lett
 main{max-width:560px;margin:0 auto;padding:16px 12px 24px}
 h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 #status{font-weight:600;min-height:26px;margin-bottom:8px;color:var(--soft)}
-#status.win{color:var(--acc);font-size:20px}
+#status.win{color:var(--acc);font-size:20px}#status.remis{color:var(--acc)}
 .cap{min-height:28px;font-size:22px;line-height:28px;letter-spacing:-2px}
 #board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;max-width:min(100%,calc(100svh - 280px));margin:0 auto;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);border:6px solid #6b4a2b;user-select:none}
 .sq{position:relative;aspect-ratio:1/1;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:min(12vw,64px);line-height:1;cursor:pointer}
@@ -42,6 +43,9 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 #online.show{display:block}
 #online p{margin:0 0 8px}
 #code{font:700 34px/1 "Inter Tight",Inter,sans-serif;letter-spacing:6px;color:var(--soft)}
+#lvlRow button{padding:0 8px}#lvlRow #farbe{flex:0 0 52px;padding:0;background:var(--lt);font-size:30px;line-height:1}
+#ask{position:fixed;left:16px;right:16px;bottom:24px;z-index:9;max-width:420px;margin:0 auto;padding:20px 18px 18px;border-radius:14px;background:var(--card);text-align:center;box-shadow:0 0 0 200vmax rgba(0,28,24,.55)}
+#ask[hidden]{display:none}#ask h2{font:700 26px/1.1 "Inter Tight",Inter,sans-serif;margin:0}#ask p{margin:6px 0 14px}#ask button{width:100%;min-height:52px;margin-top:8px;background:color-mix(in srgb,var(--card) 80%,#fff 12%)}#ask #askJ{background:var(--soft);color:#00463c}
 details{margin-top:18px;background:var(--card);border-radius:10px;padding:10px 14px}
 summary{cursor:pointer;font-weight:600}
 details ul{margin:8px 0 4px;padding-left:20px}
@@ -60,6 +64,7 @@ details ul{margin:8px 0 4px;padding-left:20px}
   <button id="lvl-easy">Leicht</button>
   <button id="lvl-mid" class="on">Mittel</button>
   <button id="lvl-hard">Schwer</button>
+  <button id="farbe" title="Farbe wechseln"></button>
 </div>
 <div id="online">
   <div id="netStart">
@@ -94,12 +99,15 @@ details ul{margin:8px 0 4px;padding-left:20px}
 <li>Kleines 6×6-Brett, ohne Läufer.</li>
 <li>Figuren ziehen wie im normalen Schach, Bauern nur einen Schritt.</li>
 <li>Kein Schach/Schachmatt: Wer den <b>König schlägt</b>, gewinnt.</li>
+<li><b>Unentschieden:</b> dreimal dieselbe Stellung, 50 Züge ohne Schlagen und Bauernzug oder nur noch die Könige.</li>
 <li>Keine Rochade, kein En-passant.</li>
 <li>Bauern werden am Ende automatisch zur Dame.</li>
-<li>Online: Wer das Spiel erstellt, spielt Weiß.</li>
+<li>Gegen den Computer wechselst du mit dem König neben den Stufen deine Farbe.</li>
+<li>Online: Wer das Spiel erstellt, beginnt mit Weiß. Bei der Revanche tauscht ihr die Farben.</li>
 </ul>
 </details>
 </main>
+<div id="ask" hidden role="dialog" aria-labelledby="askT" aria-describedby="askP"><h2 id="askT"></h2><p id="askP"></p><button id="askJ"></button><button id="askN"></button></div>
 <script src="js/mqtt.min.js"></script>
 <script>
 {
@@ -109,9 +117,15 @@ const N=6, START=['rnqknr','pppppp','......','......','PPPPPP','RNQKNR'];
 const PREFIX='mg-minischach6-';
 let S, hist=[], sel=null, moves=[], busy=false;
 let clients=[], myColor=null, isHost=false;
+let farbe='w';try{if(localStorage.getItem('ms6-farbe')==='b')farbe='b';}catch(e){}
 const $=i=>document.getElementById(i);
 const isW=p=>p&&p===p.toUpperCase();
-const fresh=mode=>({b:START.map(r=>r.split('').map(c=>c==='.'?null:c)),turn:'w',mode,win:null,last:null,capW:[],capB:[]});
+/* Fingerabdruck einer Stellung samt Zugrecht, damit „dreimal dieselbe Stellung“ auffällt */
+function abdruck(b,turn){let h=turn==='w'?2166136261:84696351,g=turn==='w'?7:11;for(const r of b)for(const p of r){const c=p?p.charCodeAt(0):46;h=Math.imul(h^c,16777619);g=Math.imul(g^c,2654435761)+c|0;}return(h>>>0).toString(36)+(g>>>0).toString(36);}
+/* z: Zahl der Züge. seen: Stellungen seit dem letzten Schlagen oder Bauernzug, davor kann sich nichts wiederholen. me: eigene Farbe gegen den Computer */
+const fresh=mode=>{const b=START.map(r=>r.split('').map(c=>c==='.'?null:c));return{b,turn:'w',mode,win:null,last:null,capW:[],capB:[],z:0,seen:[abdruck(b,'w')],...(mode==='ai'?{me:farbe}:{})};};
+const NAME={w:'Weiß',b:'Schwarz'},REMIS='Unentschieden',GRUND={rep:'dreimal dieselbe Stellung',long:'50 Züge ohne Schlagen',kings:'nur noch die Könige übrig',none:'kein Zug mehr möglich'};
+const ich=()=>S.mode==='net'?myColor:S.mode==='ai'?(S.me==='b'?'b':'w'):null;
 
 function gen(b,side){
   const out=[];
@@ -140,6 +154,13 @@ function apply(b,[r,c,r2,c2]){
   const n=b.map(x=>x.slice()); let p=n[r][c]; const cap=n[r2][c2];
   if(p==='P'&&r2===0)p='Q'; if(p==='p'&&r2===N-1)p='q';
   n[r2][c2]=p; n[r][c]=null; return {n,cap};
+}
+/* Neuer Spielstand nach einem Zug */
+function next(S,m){
+  const{n,cap}=apply(S.b,m),o=S.turn==='w'?'b':'w',k=abdruck(n,o),X={...S,b:n,last:m,turn:o,z:(S.z||0)+1,capW:S.capW.slice(),capB:S.capB.slice(),seen:[...(cap||S.b[m[0]][m[1]].toUpperCase()==='P'?[]:S.seen||[]),k]};
+  if(cap){(isW(cap)?X.capB:X.capW).push(cap);if(cap.toUpperCase()==='K')X.win=isW(cap)?'Schwarz':'Weiß';}
+  if(!X.win){const why=n.flat().filter(Boolean).length===2?'kings':!gen(n,o).length?'none':X.seen.filter(x=>x===k).length>2?'rep':X.seen.length>100?'long':null;if(why){X.win=REMIS;X.why=why;}}
+  return X;
 }
 function evalB(b){
   let s=0;
@@ -176,17 +197,19 @@ function search(b,side,depth,a,bt){
   if(side==='w'){let best=-1e9;for(const m of ms){const{n,cap}=apply(b,m);const v=cap&&cap.toUpperCase()==='K'?1e6+depth:search(n,'b',depth-1,a,bt);if(v>best)best=v;if(best>a)a=best;if(a>=bt)break;}return best;}
   let best=1e9;for(const m of ms){const{n,cap}=apply(b,m);const v=cap&&cap.toUpperCase()==='K'?-1e6-depth:search(n,'w',depth-1,a,bt);if(v<best)best=v;if(best<bt)bt=best;if(a>=bt)break;}return best;
 }
+/* Der Rechner denkt immer als Schwarz. Zieht Weiß, wird das Brett dafür umgedreht und der Zug wieder zurück */
+const drehen=b=>b.map(r=>r.map(p=>p&&(isW(p)?p.toLowerCase():p.toUpperCase())).reverse()).reverse();
 function aiMove(){
-  const L=LEVELS[level]; useQ=L.q;
-  const ms=gen(S.b,'b');
-  const kc=ms.find(m=>S.b[m[2]][m[3]]&&S.b[m[2]][m[3]].toUpperCase()==='K');
-  if(kc)return kc;
-  if(L.rand&&Math.random()<L.rand)return ms[Math.floor(Math.random()*ms.length)];
+  const L=LEVELS[level],um=S.turn==='w',f=m=>um?m.map(x=>N-1-x):m,b=um?drehen(S.b):S.b; useQ=L.q;
+  const ms=gen(b,'b'),remis=m=>next(S,f(m)).win===REMIS;
+  const kc=ms.find(m=>b[m[2]][m[3]]&&b[m[2]][m[3]].toUpperCase()==='K');
+  if(kc)return f(kc);
+  if(L.rand&&Math.random()<L.rand)return f(ms[Math.floor(Math.random()*ms.length)]);
   let best=1e9, pick=ms[0];
-  for(const m of ms){const{n}=apply(S.b,m);
-    const v=search(n,'w',L.depth,-1e9,1e9)+Math.random()*L.noise;
+  for(const m of ms){const{n}=apply(b,m);
+    const v=(remis(m)?0:search(n,'w',L.depth,-1e9,1e9))+Math.random()*L.noise;
     if(v<best){best=v;pick=m;}}
-  return pick;
+  return f(pick);
 }
 function setLevel(l){level=l;try{localStorage.setItem('ms6-level',l);}catch(e){}draw();}
 /* ---------- Zug-Animation ---------- */
@@ -223,22 +246,26 @@ function applyAnim(){
 }
 
 function doMove(m){
-  hist.push(JSON.stringify(S));
-  const prevS=JSON.parse(hist[hist.length-1]);
+  hist.push(S);
+  const prevS=S;
   startAnim(prevS,m);
-  const{n,cap}=apply(S.b,m); S.b=n; S.last=m;
-  if(cap){(isW(cap)?S.capB:S.capW).push(cap);
-    if(cap.toUpperCase()==='K')S.win=isW(cap)?'Schwarz':'Weiß';}
-  S.turn=S.turn==='w'?'b':'w'; sel=null; moves=[];
+  S=next(S,m); sel=null; moves=[];
   moveSound(prevS,S);
   if(S.mode==='net')send();
   draw();
-  if(!S.win&&S.mode==='ai'&&S.turn==='b'){busy=true;draw();
-    setTimeout(()=>{doMove(aiMove());busy=false;draw();},320);}
+  rechner(320);
 }
+/* Computer ist dran? */
+let denkt=0;
+function rechner(ms){
+  if(S.win||S.mode!=='ai'||S.turn===ich())return;
+  busy=true;draw();clearTimeout(denkt);denkt=setTimeout(()=>{doMove(aiMove());busy=false;draw();},ms);
+}
+const zurueck=()=>!busy&&S.mode!=='net'&&hist.some(s=>s.mode!=='ai'||s.turn===ich());
 function tap(r,c){
+  if(!$('ask').hidden){if(!eingang)zu(false);return;}
   if(S.win||busy)return;
-  if(S.mode==='ai'&&S.turn==='b')return;
+  if(S.mode==='ai'&&S.turn!==ich())return;
   if(S.mode==='net'&&(!netReady()||S.turn!==myColor))return;
   const m=moves.find(x=>x[2]===r&&x[3]===c);
   if(sel&&m){doMove(m);return;}
@@ -249,7 +276,7 @@ function tap(r,c){
 }
 const piece=p=>`<span class="${isW(p)?'w':'b'}">${G[p.toUpperCase()]||''}\uFE0E</span>`;
 function draw(){
-  const flip=S.mode==='net'&&myColor==='b';
+  const flip=ich()==='b';
   let h='';
   for(let i=0;i<N;i++)for(let j=0;j<N;j++){
     const r=flip?N-1-i:i, c=flip?N-1-j:j;
@@ -261,9 +288,10 @@ function draw(){
   }
   $('board').innerHTML=h;
   applyAnim();
-  const st=$('status'); st.className=S.win?'win':'';
+  const st=$('status'); st.className=S.win===REMIS?'remis':S.win?'win':'';
   let t;
-  if(S.win)t=`${S.win} gewinnt – König geschlagen!`;
+  if(S.win===REMIS)t=REMIS+(GRUND[S.why]?' – '+GRUND[S.why]:'');
+  else if(S.win)t=`${S.win} gewinnt – König geschlagen!`;
   else if(busy)t='Computer denkt …';
   else if(S.mode==='net'){
     if(!started)t='Online: noch nicht verbunden';
@@ -278,8 +306,10 @@ function draw(){
   $('online').classList.toggle('show',S.mode==='net');
   $('lvlRow').style.display=S.mode==='ai'?'flex':'none';
   for(const l of ['easy','mid','hard'])$('lvl-'+l).classList.toggle('on',level===l);
-  $('undo').disabled=!hist.length||busy||S.mode==='net';
+  $('farbe').innerHTML=piece(farbe==='w'?'K':'k');$('farbe').setAttribute('aria-label','Du spielst '+NAME[farbe]+'. Antippen zum Wechseln');
+  $('undo').disabled=!zurueck();
   $('new').disabled=busy||(S.mode==='net'&&!netReady());
+  $('new').textContent=S.mode==='net'&&S.win?'Revanche':'Neues Spiel';
 }
 
 /* ---------- Online (MQTT-Relay) ---------- */
@@ -287,6 +317,8 @@ const BROKERS=[['wss://public.cloud.shiftr.io',{username:'public',password:'publ
 const anyUp=()=>clients.some(c=>c.connected);
 const myId=Math.random().toString(36).slice(2,10);
 let myCode=null, started=false, seq=0, foeSeen=0, foeSeenOnce=false, helloT=null;
+let v2=false, gefragt=0; // v2: Der Gegner hat auch die Fassung mit Farbwechsel und Rückfrage; gefragt: Zeitpunkt der eigenen Frage
+const rolle=()=>{myColor=isHost===(S.hc!=='b')?'w':'b';}; // hc: Farbe dessen, der das Spiel erstellt hat
 const base=()=>'mg-minischach6/'+myCode;
 const netReady=()=>started&&anyUp();
 function validState(x){
@@ -294,7 +326,9 @@ function validState(x){
   const okP=p=>p===null||(typeof p==='string'&&/^[KQRNPkqrnp]$/.test(p));
   if(!x.b.every(r=>Array.isArray(r)&&r.length===N&&r.every(okP)))return false;
   if(x.turn!=='w'&&x.turn!=='b')return false;
-  if(x.win!==null&&x.win!=='Weiß'&&x.win!=='Schwarz')return false;
+  if(![null,'Weiß','Schwarz',REMIS].includes(x.win)||![undefined,'w','b'].includes(x.hc))return false;
+  if(x.seen!==undefined&&!(Array.isArray(x.seen)&&x.seen.length<120&&x.seen.every(k=>typeof k==='string'&&k.length<16)))return false;
+  if(![undefined,'kings','none','rep','long'].includes(x.why)||(x.z!==undefined&&!Number.isInteger(x.z)))return false;
   if(!Array.isArray(x.capW)||!Array.isArray(x.capB)||![...x.capW,...x.capB].every(p=>okP(p)&&p))return false;
   if(x.last!==null&&!(Array.isArray(x.last)&&x.last.length===4&&x.last.every(n=>Number.isInteger(n)&&n>=0&&n<N)))return false;
   return true;
@@ -313,13 +347,14 @@ function setInvite(code){
 function infoText(){
   if(!started)return;
   const foe=Date.now()-foeSeen<120000;
-  if(isHost)netMsg(foe?'Gegner ist da! Du spielst Weiß.':'Du spielst Weiß. Lade deinen Gegner ein – du kannst ruhig zu WhatsApp wechseln:',foe?'':myCode,!foe);
-  else netMsg('Verbunden! Du spielst Schwarz.');
+  const du='Du spielst '+NAME[myColor]+'.';
+  if(isHost)netMsg(foe?'Gegner ist da! '+du:du+' Lade deinen Gegner ein – du kannst ruhig zu WhatsApp wechseln:',foe?'':myCode,!foe);
+  else netMsg('Verbunden! '+du);
 }
 function netReset(){
   clearInterval(helloT);
   clients.forEach(c=>{try{c.end(true);}catch(e){}});
-  clients=[];myColor=null;isHost=false;myCode=null;started=false;seq=0;foeSeen=0;
+  clients=[];myColor=null;isHost=false;myCode=null;started=false;seq=0;foeSeen=0;v2=false;gefragt=0;
   $('netStart').style.display='block'; $('netInfo').style.display='none';
 }
 function onMsg(topic,buf){
@@ -327,18 +362,20 @@ function onMsg(topic,buf){
   let d; try{d=JSON.parse(new TextDecoder().decode(buf));}catch(e){return;}
   if(!d||typeof d!=='object')return;
   const wasAway=Date.now()-foeSeen>60000;
-  if(d.from!==myId)foeSeen=Date.now();
+  if(d.from!==myId){foeSeen=Date.now();if(d.v>1)v2=true;}
   if(topic.endsWith('/hello')){
-    if(d.from!==myId){if(wasAway)sfx('join');foeSeenOnce=true;pub('hi',{});infoText();}
+    if(d.from!==myId){if(wasAway)sfx('join');foeSeenOnce=true;pub('hi',{v:2});infoText();}
   }else if(topic.endsWith('/hi')){
     infoText();
+  }else if(topic.endsWith('/neu')){
+    if(d.from!==myId)gegnerFragt(d.a);
   }else if(topic.endsWith('/state')){
     if(!Number.isInteger(d.seq)||!validState(d.S))return;
     if(d.seq<seq||(d.seq===seq&&started))return;
-    const prevS=S; seq=d.seq; S={...d.S,mode:'net'}; sel=null; moves=[];
+    const prevS=S; seq=d.seq; S={...d.S,mode:'net'}; sel=null; moves=[]; rolle(); if(!S.last)zu(null);
     if(started&&d.from!==myId&&S.last&&JSON.stringify(prevS.last)!==JSON.stringify(S.last))startAnim(prevS,S.last);
     if(started&&d.from!==myId&&prevS&&prevS.mode==='net'&&JSON.stringify(prevS.last)!==JSON.stringify(S.last)&&S.last)moveSound(prevS,S);
-    if(!started){started=true;clearInterval(helloT);helloT=setInterval(()=>{if(Date.now()-foeSeen>60000)pub('hello',{});},20000);}
+    if(!started){started=true;clearInterval(helloT);helloT=setInterval(()=>{if(Date.now()-foeSeen>60000)pub('hello',{v:2});},20000);}
     infoText();
   }
   draw();
@@ -352,7 +389,7 @@ function connect(onReady){
     clients.push(c);
     c.on('connect',()=>{
       c.subscribe(base()+'/#',{qos:1},()=>{
-        if(first){first=false;onReady();}else{pub('hello',{});setTimeout(()=>{if(started&&seq>0&&c.connected)c.publish(base()+'/state',JSON.stringify({seq,S,from:myId}),{qos:1,retain:true});},2500);}
+        if(first){first=false;onReady();}else{pub('hello',{v:2});setTimeout(()=>{if(started&&seq>0&&c.connected)c.publish(base()+'/state',JSON.stringify({seq,S,from:myId}),{qos:1,retain:true});},2500);}
         draw();
       });
     });
@@ -370,7 +407,7 @@ function hostGame(){
   netMsg('Verbinde …');
   connect(()=>{
     S=fresh('net');hist=[];seq=0;started=true;send();
-    helloT=setInterval(()=>{if(Date.now()-foeSeen>60000)pub('hello',{});},20000);
+    helloT=setInterval(()=>{if(Date.now()-foeSeen>60000)pub('hello',{v:2});},20000);
     infoText();draw();
   });
 }
@@ -381,7 +418,7 @@ function joinGame(codeArg){
   netReset(); isHost=false; myColor='b'; myCode=code;
   netMsg('Verbinde mit Spiel '+code+' …');
   connect(()=>{
-    pub('hello',{});
+    pub('hello',{v:2});
     setTimeout(()=>{if(!started)netMsg('Spiel '+code+' nicht gefunden. Code prüfen – oder der Gegner hat noch kein Spiel erstellt. Es wird weiter gewartet …');},6000);
   });
 }
@@ -446,8 +483,7 @@ function unlockAudio(e){
 UNLOCK_EV.forEach(n=>addEventListener(n,unlockAudio,true));
 function moveSound(prev,next){
   if(next.win&&!prev.win){
-    const mine=S.mode==='ai'?'Weiß':S.mode==='net'?(myColor==='w'?'Weiß':'Schwarz'):next.win;
-    sfx(next.win===mine?'win':'lose');return;
+    sfx(next.win===REMIS?'join':!ich()||next.win===NAME[ich()]?'win':'lose');return;
   }
   const caps=next.capW.length+next.capB.length>prev.capW.length+prev.capB.length;
   const promo=next.last&&prev.b[next.last[0]]&&prev.b[next.last[0]][next.last[1]]&&prev.b[next.last[0]][next.last[1]].toUpperCase()==='P'&&next.b[next.last[2]][next.last[3]]&&next.b[next.last[2]][next.last[3]].toUpperCase()==='Q';
@@ -457,19 +493,50 @@ document.addEventListener('visibilitychange',()=>{const h=document.visibilitySta
 
 /* ---------- Bedienung ---------- */
 $('board').addEventListener('click',e=>{const t=e.target.closest('.sq');if(t)tap(+t.dataset.r,+t.dataset.c);});
-$('new').addEventListener('click',()=>{
-  if(busy)return;
-  if(S.mode==='net'){if(!netReady())return;S=fresh('net');hist=[];send();}
-  else S=fresh(S.mode);
-  hist=[];sel=null;moves=[];draw();
+/* Rückfrage, bevor eine laufende Partie weg ist. Antwort: true = ja, false = nein, null = von selbst geschlossen */
+let antwort=null, eingang=false; // eingang: Der Gegner fragt
+function zu(v){$('ask').hidden=true;const f=antwort;antwort=null;eingang=false;if(f)f(v);}
+function frage(p,ja='Neu anfangen',nein='Weiterspielen'){zu(null);$('askT').textContent='Neue Partie?';$('askP').textContent=p;$('askJ').textContent=ja;$('askN').textContent=nein;$('ask').hidden=false;return new Promise(ok=>{antwort=ok;});}
+$('askJ').addEventListener('click',()=>zu(true));$('askN').addEventListener('click',()=>zu(false));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ask').hidden)zu(false);});
+const laeuft=()=>!S.win&&(S.mode==='net'?started&&!!S.last:S.z>(S.me==='b'?1:0)); // hat man selbst schon gezogen?
+const darf=async()=>!laeuft()||await frage(S.mode==='net'?'Du verlässt dann die Online-Partie.':'Die laufende Partie ist dann weg.')===true;
+function start(mode){S=fresh(mode);hist=[];sel=null;moves=[];draw();rechner(700);}
+/* Online: nächste Partie mit getauschten Farben. Hat der Gegner noch die alte Fassung, bleiben sie gleich */
+function revanche(){
+  if(!netReady())return;gefragt=0;const hc=S.hc==='b'?'b':'w';
+  S={...fresh('net'),hc:v2?(hc==='w'?'b':'w'):hc};hist=[];sel=null;moves=[];rolle();send();infoText();draw();
+}
+async function neuOnline(){
+  if(!netReady())return;if(S.win){revanche();return;}if(!S.last)return;
+  if(Date.now()-foeSeen>120000){$('netText').textContent='Dein Gegner ist gerade nicht da.';return;}
+  if(await frage(v2?'Dein Gegner muss zustimmen.':'Die laufende Partie ist dann für euch beide weg.',v2?'Gegner fragen':'Neu anfangen')!==true||!netReady()||!S.last)return;
+  if(!v2||S.win)revanche();else{gefragt=Date.now();pub('neu',{a:'f'});$('netText').textContent='Dein Gegner wird gefragt …';}
+}
+function gegnerFragt(a){
+  if(S.mode!=='net'||!started)return;
+  if(a==='n'){gefragt=0;$('netText').textContent='Dein Gegner möchte weiterspielen.';return;}
+  if(a!=='f'||!S.last||S.win)return;
+  if(Date.now()-gefragt<60000){if(isHost)revanche();return;} // beide wollen neu anfangen
+  sfx('join');const f=frage('Dein Gegner möchte neu anfangen.','Einverstanden','Nein, weiterspielen');eingang=true;
+  f.then(v=>{if(S.mode!=='net')return;if(v)revanche();else if(v===false)pub('neu',{a:'n'});});
+}
+$('new').addEventListener('click',async()=>{
+  if(busy)return;if(!$('ask').hidden){zu(false);return;}
+  if(S.mode==='net'){neuOnline();return;}
+  if(await darf()&&!busy)start(S.mode);
+});
+$('farbe').addEventListener('click',async()=>{
+  if(busy||!await darf()||busy)return;
+  farbe=farbe==='w'?'b':'w';try{localStorage.setItem('ms6-farbe',farbe);}catch(e){}
+  start('ai');
 });
 $('undo').addEventListener('click',()=>{
-  if(busy||!hist.length||S.mode==='net')return;
-  S=JSON.parse(hist.pop());
-  if(S.mode==='ai'&&S.turn==='b'&&hist.length)S=JSON.parse(hist.pop());
+  if(!zurueck())return;
+  S=hist.pop();while(S.mode==='ai'&&S.turn!==ich())S=hist.pop();
   sel=null;moves=[];draw();
 });
-const setMode=m=>{if(busy)return;if(m!=='net'||S.mode==='net')netReset();S=fresh(m);hist=[];sel=null;moves=[];draw();};
+const setMode=async m=>{if(busy||!await darf()||busy)return;if(m!=='net'||S.mode==='net')netReset();start(m);};
 $('mAi').addEventListener('click',()=>setMode('ai'));
 for(const l of ['easy','mid','hard'])$('lvl-'+l).addEventListener('click',()=>setLevel(l));
 $('mTwo').addEventListener('click',()=>setMode('two'));
@@ -486,10 +553,21 @@ $('copyLink').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(t);$('copyLink').textContent='Kopiert ✓';}catch(e){$('copyLink').textContent=t;}
   setTimeout(()=>{$('copyLink').textContent='Link kopieren';},2500);
 });
-S=fresh('ai'); draw();
+window.belegt=()=>!!S.last||S.mode==='net'; // dann lädt sich die Seite nicht von selbst neu (siehe unten)
 const hc=location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g,'');
-if(hc.length===5){history.replaceState(null,'',location.pathname);setMode('net');joinGame(hc);}
+S=fresh(hc.length===5?'net':'ai');draw();
+if(hc.length===5){history.replaceState(null,'',location.pathname);joinGame(hc);}else rechner(900);
 }
+</script>
+<script>
+/* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */
+(()=>{const V=/name="fassung" content="(\d+)"/,alt=document.querySelector('meta[name=fassung]').content;let zuletzt=0;
+async function neueste(){
+  if(document.hidden||Date.now()-zuletzt<20000)return;zuletzt=Date.now();
+  try{const r=await fetch(location.href.split('#')[0],{cache:'no-cache'}),neu=r.ok&&((await r.text()).match(V)||[])[1];
+    if(neu&&neu!==alt&&!(window.belegt&&belegt())&&sessionStorage.getItem('ms6-neu')!==neu){sessionStorage.setItem('ms6-neu',neu);location.reload();}}catch(e){}
+}
+neueste();document.addEventListener('visibilitychange',neueste);addEventListener('pageshow',e=>{if(e.persisted)neueste();});})();
 </script>
 </body>
 </html>

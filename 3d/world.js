@@ -42,7 +42,7 @@ export function createWorld(canvas,sfx,A,opt={}){
     pan(0xffffff,5,-6,12,8.5,7,6);pan(0xf4f8ff,4.5,13,6,-6,2.6,9);pan(0xffffff,1.6,2,5,15,14,4);pan(0xf4f8ff,3.2,-15,5,2,2.2,12);pan(0xffffff,3.2,15,5,1,2.2,12);
     const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(s,.008,.1,100).texture;pm.dispose();};licht();
   scene.environmentIntensity=.46;
-  const rig=new THREE.Group();scene.add(rig);let rigA=0;
+  const rig=new THREE.Group();scene.add(rig);let rigA=0,heldT=0,heldA=0; // heldT, heldA: Startbild, 0 = Weiß unten, PI = Schwarz unten (Ziel und Stand)
   const sun=new THREE.DirectionalLight(0xfffaf4,2.75);sun.position.set(-4.6,10,4.2);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-5.6,right:5.6,top:5.6,bottom:-5.6,near:3,far:19});sun.shadow.bias=-.0006;sun.shadow.normalBias=.022;rig.add(sun,sun.target);
 
   /* ---------- Zeichenfläche: das Grün des 2D-Spiels mit Konstruktionsraster ---------- */
@@ -370,9 +370,9 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     cam.uhr=!port;cam.uz=-5.6;if(port)for(const z of[-5.6,-5.45,-5.3,-5.15]){v3.set(0,TABLE+1.16,z-.5).project(camera);if((1-v3.y)/2*H-cam.offY>T-13){cam.uhr=true;cam.uz=z;break;}}wake(); // Uhr so weit zum Brett rücken, dass sie frei unter der Schrift steht, sonst weglassen
   }
   /* Startseite: Die Kamera steht still. Mit dem Finger lässt sich das Brett drehen, aber nicht zoomen; kurz nach dem Loslassen kehrt sie zurück */
-  const hand={w:0,an:false,ruhe:9,p:null,vaz:0,vel:0},ruck={s:0,ox:0,oy:0};
+  const hand={w:0,an:false,ruhe:9,p:null,vaz:0,vel:0},ruck={s:0,ox:0,oy:0,el:0};
   function menuP(dt){
-    let P=HERO;
+    let P={...HERO,az:HERO.az+heldA};if(heldA!==heldT)P=passt(P,ECK,...frei); // auch beim Umdrehen bleibt das ganze Brett im Bild
     if(hand.w>0){const h=hand.p;
       if(!hand.an){h.az+=hand.vaz*dt;h.el+=hand.vel*dt;const k=Math.exp(-dt*3.1);hand.vaz*=k;hand.vel*=k;}h.el=clamp(h.el,.06,1.5);const z=passt({...HERO,az:h.az,el:h.el},ECK,...frei),q=1-Math.exp(-dt*9);for(const k of['s','ox','oy'])h[k]+=(z[k]-h[k])*q; // auch gedreht bleibt immer das ganze Brett im Bild
       hand.ruhe+=dt;if(hand.an||hand.ruhe<4)hand.w=1;else hand.w=Math.max(0,hand.w-dt/2.4);P=misch(P,h,sanft(hand.w));}
@@ -386,7 +386,8 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   const vo={x:0,y:0};let pv=[],still=0,pose0=null;
   function updateCam(dt){
     const f=1-Math.exp(-dt*5),g=1-Math.exp(-dt*3.2);cam.az+=(cam.azT-cam.az)*g;cam.el+=(cam.elT-cam.el)*f;cam.zoom+=(cam.zoomT-cam.zoom)*f;if(Math.abs(cam.azT-cam.az)<6e-4)cam.az=cam.azT;if(Math.abs(cam.elT-cam.el)<6e-4)cam.el=cam.elT;if(Math.abs(cam.zoomT-cam.zoom)<6e-4)cam.zoom=cam.zoomT; // unsichtbaren Rest der Bewegung abschneiden, damit das Bild früher ganz scharf wird
-    const rt=cam.side+Math.round((rigA-cam.side)/TAU)*TAU;rigA+=(rt-rigA)*g;if(Math.abs(rt-rigA)<6e-4)rigA=rt;rig.rotation.y=rigA;scene.environmentRotation.y=rigA;
+    if(menu&&mb===1&&heldA!==heldT){const t=nahe(heldA,heldT);heldA+=(t-heldA)*g;if(Math.abs(t-heldA)<6e-4)heldA=heldT;}
+    const sz=menu?heldT:cam.side,rt=sz+Math.round((rigA-sz)/TAU)*TAU;rigA+=(rt-rigA)*g;if(Math.abs(rt-rigA)<6e-4)rigA=rt;rig.rotation.y=rigA;scene.environmentRotation.y=rigA;
     mb=clamp(mb+(menu?dt/1.1:-dt/(calm?.01:1.25)),0,1);const e=uWeit.value=sanft(mb);
     let P={az:cam.az,el:cam.el,fov:cam.fov,x:0,y:0,z:0,s:gross(cam.fit*cam.zoom,cam.fov),ox:0,oy:cam.offY};if(e>0)P=misch(P,menuP(dt),e);
     R.w=R.wT?1:Math.max(0,R.w-dt/.95);if(R.w>0){if(!R.laeuft&&R.wT){R.t+=dt;const q=R.p;P={...q,az:q.az+.17*Math.sin(R.t*.55)*Math.exp(-R.t*.16)*(1-sanft(clamp((R.t-9)/6,0,1)))};}else P=misch(P,R.p,sanft(R.w));}pose0=P;
@@ -395,7 +396,9 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     clock.g.visible=e<.96&&cam.uhr&&!(R.wT&&spot.aT>0);const pt=H>W;clock.g.position.set(pt?0:pads.links?-5.2:5.7,TABLE,(pt?cam.uz:pads.links?2.1:0)-e*24);
     const nv=[camera.position.x,camera.position.y,camera.position.z,camera.rotation.x,camera.rotation.y,camera.rotation.z,camera.fov,vo.x*.01,vo.y*.01];still=pv.length?Math.max(...nv.map((v,i)=>Math.abs(v-pv[i]))):1;pv=nv;
   }
-  function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;rigA=base;}wake();}
+  function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;if(!mb)rigA=base;}wake();}
+  /* Startseite: von welcher Seite man aufs Brett schaut. Hat man gerade von Hand gedreht, geht es von dort aus weiter */
+  function setHeld(b,snap){if(menu&&hand.w>0){const P=menuP(0);hand.w=0;heldA=P.az-HERO.az;for(const q in ruck)ruck[q]=P[q]-HERO[q];}heldT=b?Math.PI:0;if(snap)heldA=rigA=heldT;wake();}
   function nextView(){const off=R.wT||Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=(view+1)%3;try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();return view;}
   function resetView(){regieAus();setSide(cam.side>1);cam.elT=cam.home;cam.zoomT=1;}
 
@@ -490,7 +493,7 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     for(const p of pieces){const l=p.lift+(p.float-p.lift)*(1-Math.exp(-dt*11));lifting=Math.max(lifting,Math.abs(l-p.lift));p.lift=l;p.m.material.userData.u.uSel.value=l;const w=p.hub=wogen.length&&p.r>=0?hub(p.x,p.z):0,f=l*.20+w;p.b.position.y=.006;pose(p,p.x,p.y+f,p.z);const h=Math.max(0,p.y+f),bs=p.s*Math.max(.001,(1-h*.5)*(1-p.grund));p.b.rotation.y=ob.a;p.b.scale.set(bs,bs,bs*ob.flach);}
     for(const p of trophies){p.b.position.y=TABLE+.008;pose(p,p.x,p.y,p.z);p.b.rotation.y=ob.a;const bs=p.s*Math.max(.001,1-p.grund);p.b.scale.set(bs,bs,bs*ob.flach);}
     dim+=(dimT-dim)*(1-Math.exp(-dt*(dimT>dim?5:4)));
-    if((menu&&(mb<1||hand.w>0))||(!menu&&mb>0)||tweens.length||R.laeuft||(R.wT&&R.t<16)||(R.w>0&&!R.wT)||fliegt||effekte()>.002||lifting>.0004||still>2e-5||Math.abs(dim-dimT)>.002)need=3;
+    if((menu&&(mb<1||hand.w>0||heldA!==heldT))||(!menu&&mb>0)||tweens.length||R.laeuft||(R.wT&&R.t<16)||(R.w>0&&!R.wT)||fliegt||effekte()>.002||lifting>.0004||still>2e-5||Math.abs(dim-dimT)>.002)need=3;
   }
   function tickClock(dt){const c=clock;if(menu&&mb===1&&!calm&&!hand.w&&!document.hidden&&(bis-=dt)<=0){bis=PAUSE;schau(dran++%3);}if(c.on&&!menu)c.t[c.on]+=dt;const sec=Math.floor(c.t.w)+'/'+Math.floor(c.t.b)+(c.on||'x');
     if(sec!==c.sec){c.sec=sec;if(c.g.visible||menu){c.anzeige();uhrNeu=true;}}
@@ -516,8 +519,8 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     updateCam(0);oblique();clock.g.visible=true;render();bru.vorwaermen(false);q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g1.m,g2.m,g3.m,g4.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
 
-  return{zeigen,schau,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){ausschnitt(rest,false,1);restN++;post.zeige(werte());}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,regie:R.w,hand:hand.w,slow:slow.v,rest:!!rest,restN}),
-    setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){const a=mb===1&&pose0?menuP(0):null;pads=p;fitCam();if(a){ruck.s=ruck.ox=ruck.oy=0;const b=menuP(0);for(const q in ruck)ruck[q]=a[q]-b[q];}},
-    setMenu(on){if(on!==menu){if(on){regieAus();bis=6;hand.w=0;stufe=level;}else if(stufe!==level){level=stufe;build();}}menu=on;if(!on)resetView();fitCam();},
+  return{zeigen,schau,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setBoard,animateMove,mark,setSide,setHeld,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){ausschnitt(rest,false,1);restN++;post.zeige(werte());}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,regie:R.w,hand:hand.w,slow:slow.v,rest:!!rest,restN}),
+    setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){const a=mb===1&&pose0?menuP(0):null;pads=p;fitCam();if(a){for(const q in ruck)ruck[q]=0;const b=menuP(0);for(const q in ruck)ruck[q]=a[q]-b[q];}},
+    setMenu(on){if(on!==menu){if(on){regieAus();bis=6;hand.w=0;stufe=level;if(!mb)heldA=heldT;}else if(stufe!==level){level=stufe;build();}}menu=on;if(!on)resetView();fitCam();},
     screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
 }

@@ -57,11 +57,16 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #ctl{pointer-events:auto;width:100%;max-width:480px;margin:0 auto;padding:28px 16px calc(8px + var(--sb));display:flex;flex-direction:column;gap:10px}
 #ctl>button,#ctl .r button{min-height:54px;font-size:17px;border-radius:12px}
 #ctl .go{min-height:62px;font-size:19px;border-radius:14px;box-shadow:0 10px 26px rgba(0,25,21,.35)}
-/* Gegen den Computer: rechts im selben Knopf die Stufe */
+/* Gegen den Computer: rechts im selben Knopf die eigene Farbe und die Stufe */
 .ki{display:flex;min-height:62px;border-radius:14px;overflow:hidden;background:var(--soft);color:var(--on);box-shadow:0 10px 26px rgba(0,25,21,.35)}
 .ki button{min-height:0;border-radius:0;background:none;box-shadow:none;color:inherit}.ki button:focus-visible{outline-offset:-4px;outline-color:currentColor}
-#go{flex:1;font-size:clamp(15.5px,4.75vw,19px);padding:0 8px;white-space:nowrap}#lv{gap:5px;padding:0 12px 0 14px;font-size:clamp(14.5px,4.1vw,16px);border-left:1.5px solid color-mix(in srgb,currentColor 22%,transparent)}#lv svg{width:18px;height:18px}#lv span{min-width:3.5em;text-align:right}
-.has .ki{min-height:54px;border-radius:12px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--rand)}.has #go{font-size:clamp(15.5px,4.5vw,17px)}
+#go{flex:1;font-size:clamp(14.5px,4.35vw,18px);padding:0 6px 0 8px;white-space:nowrap}#fb,#lv{border-left:1.5px solid color-mix(in srgb,currentColor 22%,transparent)}
+#fb{flex-direction:column;gap:1px;padding:0;width:clamp(50px,14.5vw,60px);font-size:clamp(11px,3vw,12px);line-height:1.2}#fb svg{width:25px;height:25px}
+#lv{gap:4px;padding:0 9px 0 11px;font-size:clamp(14px,3.85vw,15.5px)}#lv svg{width:17px;height:17px}#lv span{min-width:3.45em;text-align:right}
+/* König als Zeichen für die eigene Farbe */
+[data-f] svg{stroke-width:1.5;fill:#fff}[data-f=b] svg{fill:#12211e}
+.has .ki{min-height:54px;border-radius:12px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--rand)}.has #go{font-size:clamp(14.5px,4.25vw,16.5px)}.has #fb svg{width:22px;height:22px}
+@media(max-width:350px){#go,.has #go{font-size:13px}#fb{width:47px}#lv{padding:0 7px 0 8px;font-size:13px}}
 .r{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
 .ic{display:flex;justify-content:space-between;padding:0 8px}
 .ic button,.ic .btn{width:56px;min-height:48px;padding:0;background:none;box-shadow:none;color:#d7e6dc}
@@ -75,9 +80,11 @@ input{width:100%;padding:0 14px;box-shadow:none;text-transform:uppercase;letter-
 input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 .wa{background:#25d366;color:#04331a}
 /* Ende, Laden, Fehler */
-#end{position:fixed;left:16px;right:16px;bottom:calc(88px + var(--sb));max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 18px 18px;text-align:center;background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rand),0 12px 34px rgba(0,25,21,.5);animation:up .45s cubic-bezier(.2,.9,.3,1) both}
-#end h2{font-size:clamp(34px,10vw,46px);color:var(--soft)}
-#end button{width:100%;min-height:54px}
+#end,#ask{position:fixed;left:16px;right:16px;bottom:calc(88px + var(--sb));max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 18px 18px;text-align:center;background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rand),0 12px 34px rgba(0,25,21,.5);animation:up .45s cubic-bezier(.2,.9,.3,1) both}
+#end h2{font-size:clamp(34px,10vw,46px);color:var(--soft)}#ask h2{font-size:27px}
+#end p,#ask p{margin:-4px 0 2px;color:#d7e6dc}#endP:empty{display:none}
+#end button,#ask button{width:100%;min-height:54px}
+#ask{gap:10px;z-index:3;background:var(--card);box-shadow:inset 0 0 0 1px var(--rand),0 0 0 200vmax rgba(0,28,24,.5)}#ask .r{width:100%}#ask [data-f]{gap:8px;min-height:62px;font-size:18px}#ask [data-f] svg{width:30px;height:30px}
 @keyframes up{from{transform:translateY(24px);opacity:0}}
 #fail,#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:var(--bg)}
 #fail h2{font-size:40px}
@@ -90,12 +97,12 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 @media(orientation:portrait) and (max-height:680px){#hd{padding-top:calc(12px + var(--st));padding-bottom:6px}#ctl{gap:8px;padding-top:16px}#ctl>button,#ctl .r button,.has .ki{min-height:48px}#ctl .go,.ki{min-height:54px}.sheet h2{font-size:34px}}
 @media(orientation:landscape) and (min-width:540px) and (max-height:345px){#hd h1{font-size:40px}#ctl{padding-top:5px}}
 /* Handy quer: Text, Ton und Musik links, Knöpfe rechts, damit das Brett die ganze Höhe bekommt */
-@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#end h2{font-size:28px}}
+@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#ask{bottom:14px;padding:16px 16px 14px}#end h2{font-size:28px}}
 /* PC: Ton und Musik an der Seite, links neben dem Brett */
 @media(orientation:landscape) and (min-width:900px) and (min-height:561px){#top{grid-template-columns:minmax(0,1fr)}#sfxH,#musH{position:fixed;left:clamp(24px,8vw,160px);width:96px;min-height:68px;font-size:14px;gap:4px;border-radius:10px}#sfxH{bottom:calc(50% + 6px)}#musH{top:calc(50% + 6px)}.tg:hover{background:var(--card)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=18","./pieces.js":"./pieces.js?v=14","./linien.js":"./linien.js?v=14","./post.js":"./post.js?v=14","./assets.js":"./assets.js?v=14","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=22","./engine.js":"./engine.js?v=2","./net.js":"./net.js?v=2","./pieces.js":"./pieces.js?v=14","./linien.js":"./linien.js?v=14","./post.js":"./post.js?v=14","./assets.js":"./assets.js?v=14","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -104,6 +111,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <symbol id="iTonAus" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500H4zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
 <symbol id="iMusik" viewBox="0 0 24 24"><path d="M9 18V6l10-2v11.500M9 18a2.600 2.600 0 1 1-5.200 0A2.600 2.600 0 0 1 9 18zM19 15.500a2.600 2.600 0 1 1-5.200 0 2.600 2.600 0 0 1 5.200 0z"/></symbol>
 <symbol id="iMusikAus" viewBox="0 0 24 24"><path d="M9 18V9.500M9 6l10-2v8M9 18a2.600 2.600 0 1 1-5.200 0A2.600 2.600 0 0 1 9 18zM4 4l16 16"/></symbol>
+<symbol id="iKoenig" viewBox="0 0 24 24"><path d="M12 2.200v5.300M9.600 4.500h4.800M7 17.300C3.900 14 4 9.800 7.700 9.500c2.100-.100 3.500 1.200 4.300 2.900.800-1.700 2.200-3 4.300-2.900 3.700.300 3.800 4.500.700 7.800zM6.700 17.300h10.600v3.900H6.700z"/></symbol>
 <symbol id="iDreh" viewBox="0 0 24 24"><path d="M4.500 10.500A7.800 7.800 0 0 1 18.700 8M19.500 4v4.500H15M19.500 13.500A7.800 7.800 0 0 1 5.300 16M4.500 20v-4.500H9"/></symbol>
 <symbol id="iDrehAus" viewBox="0 0 24 24"><path d="M8.200 5.200A7.800 7.800 0 0 1 18.700 8M19.500 4v4.500H15M15.800 18.800A7.800 7.800 0 0 1 5.300 16M4.500 20v-4.500H9M4 4l16 16"/></symbol>
 </defs></svg>
@@ -127,7 +135,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
     <header id="hd"><h1>6×6 Mini-Schach</h1></header>
     <div id="ctl">
       <button class="go" id="resume" hidden>Weiterspielen</button>
-      <div class="ki"><button id="go">Gegen den Computer</button><button id="lv" title="Stufe ändern"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 9.500 12 5l4.500 4.500M7.500 14.500 12 19l4.500-4.500"/></svg></button></div>
+      <div class="ki"><button id="go">Gegen den Computer</button><button id="fb" title="Farbe ändern"><svg aria-hidden="true"><use href="#iKoenig"/></svg><span></span></button><button id="lv" title="Stufe ändern"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 9.500 12 5l4.500 4.500M7.500 14.500 12 19l4.500-4.500"/></svg></button></div>
       <div class="r"><button id="mTwo">Zu zweit</button><button id="mNet">Online</button></div>
       <nav class="ic">
         <button id="sfxB" title="Geräusche"><svg aria-hidden="true"><use href="#iTon"/></svg><span class="sr"></span></button>
@@ -140,7 +148,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
   <section class="sheet" id="pNet" hidden>
     <h2>Online spielen</h2>
     <div id="nStart">
-      <p>Erstelle ein Spiel und schick den Link weiter. Wer erstellt, spielt Weiß.</p>
+      <p>Erstelle ein Spiel und schick den Link weiter. Wer erstellt, beginnt mit Weiß. Bei der Revanche tauscht ihr die Farben.</p>
       <button class="go" id="host" style="width:100%">Spiel erstellen</button>
       <div class="r"><input id="codeIn" maxlength="5" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" aria-label="Spielcode"><button id="join">Beitreten</button></div>
     </div>
@@ -157,6 +165,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <li>Die Figuren ziehen wie im normalen Schach. Bauern gehen immer nur ein Feld.</li>
       <li>Es gibt kein Schachmatt: <b>Wer den König schlägt, gewinnt.</b></li>
       <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
+      <li><b>Unentschieden</b> ist es bei dreimal derselben Stellung, nach 50 Zügen ohne Schlagen und Bauernzug oder wenn nur noch die Könige da sind.</li>
       <li>Weiß beginnt. Die Uhr zeigt nur eure Bedenkzeit an, sie läuft nicht ab.</li>
       <li><b>Kamera:</b> im Spiel mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
       <li><b>Zu zweit an einem Gerät:</b> Mit „Drehen“ stellst du ein, ob sich das Brett nach jedem Zug zu dem dreht, der dran ist.</li>
@@ -167,10 +176,16 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
     <div class="r"><button data-back>Zurück zum Menü</button></div>
   </section>
 </div>
-<div id="end" hidden><h2 id="endT" role="status"></h2><button class="go" id="endB">Neues Spiel</button></div>
+<div id="end" hidden><h2 id="endT" role="status"></h2><p id="endP"></p><button class="go" id="endB">Neues Spiel</button></div>
+<div id="ask" hidden role="dialog" aria-labelledby="askT" aria-describedby="askP">
+  <h2 id="askT"></h2><p id="askP"></p>
+  <div class="r" id="askF"><button data-f="w"><svg aria-hidden="true"><use href="#iKoenig"/></svg>Weiß</button><button data-f="b"><svg aria-hidden="true"><use href="#iKoenig"/></svg>Schwarz</button></div>
+  <button class="go" id="askJ"></button>
+  <button id="askN"></button>
+</div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load"><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
-<script type="module" src="main.js?v=21"></script>
+<script type="module" src="main.js?v=22"></script>
 <script>
 /* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */
 (()=>{const V=/main\.js\?v=(\d+)/,alt=document.querySelector('script[src^="main.js"]').src.match(V)[1];let zuletzt=0;
