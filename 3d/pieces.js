@@ -88,7 +88,7 @@ export function schattenMat(u,T){const m=new THREE.MeshDepthMaterial({depthPacki
   Object.assign(sh.uniforms,{uAuf,uSchub,uKipp:u?u.uKipp:EINS});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vHo;'+AUFRECHT).replace('#include <begin_vertex>','#include <begin_vertex>\nvHo=position.y;')
     .replace('#include <project_vertex>','vec4 mvPosition=viewMatrix*vec4(aufrecht((modelMatrix*vec4(transformed,1.)).xyz,modelMatrix),1.);gl_Position=projectionMatrix*mvPosition;');
   if(u){sh.uniforms.uEb=u.uEb;sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vHo;uniform vec2 uEb;').replace('#include <clipping_planes_fragment>','if(vHo<uEb.x||vHo>uEb.y)discard;\n#include <clipping_planes_fragment>');}};m.customProgramCacheKey=()=>'cadschatten'+!!T+!!u;return m;}
-export const kantenMat=(weiss,o={})=>linienMat({farbe:weiss?FARBE.w.kante:FARBE.b.kante,licht:weiss?['#17231e','#060d0b']:['#f0faf6','#8ba09a'],breite:weiss?1.30:1.15,kenn:weiss?.85:.2,...o});
+export const kantenMat=(weiss,o={})=>linienMat({farbe:weiss?FARBE.w.kante:FARBE.b.kante,licht:weiss?['#1d2a25','#080f0d']:['#eaf5f1','#71857f'],breite:weiss?1.12:.99,kenn:weiss?.85:.2,...o});
 export const drahtMat=(art,o={})=>linienMat({farbe:FARBE.draht[art][0],rand:FARBE.draht[art][1],breite:1.5,...o});
 /* Netz, das sich beim Auswählen über die feste Figur legt */
 /* Netz der Zeichnungsansicht: liegt über jeder Figur, sichtbar nur innerhalb der Zeichnung */

@@ -67,7 +67,7 @@ function side(snap){blick=unten();world.setSide(blick,snap);setFlip(blick);}
 const mitZeit=S=>zeit?{...S,zeit:zeit*60}:S,neuAi=()=>mitZeit({...fresh('ai'),me:farbe}),neuZwei=()=>mitZeit(fresh('two')),rolle=n=>net.isHost===(n.hc!=='b')?'w':'b'; // hc: Farbe dessen, der das Online-Spiel erstellt hat
 function begin(state,intro=true,sanft=false){
   gid++;faehrt=false;ducken(false);zu(null);S=state;me=S.mode==='net'?rolle(S):S.me==='b'?'b':'w';sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
-  world.setBoard(S,intro,sanft);world.setTurn(S.win?null:S.turn,true);world.setZeit(S.zeit,S.t);show(null);if(intro)world.auftritt();side(true);marks();draw();save();
+  world.setBoard(S,intro,sanft);world.setTurn(S.win?null:S.turn,true);world.setZeit(S.zeit,S.t);show(null);side(true);marks();draw();save();
   if(S.win)end(false);else ai(intro);
 }
 const offen=S=>!S.win&&(S.z===undefined||S.mode==='net'?!!S.last:S.z>(S.me==='b'?1:0)),laeuft=()=>playing&&offen(S); // offen: angefangen und noch nicht zu Ende. Der erste Zug des Computers allein zählt nicht
