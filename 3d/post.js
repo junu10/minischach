@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 const VS='varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}';
 // Dunkelt den Grund direkt neben höheren Dingen ab und zieht die Umrisse der Figuren als Linie nach: hell auf Schwarz, dunkel auf Weiß
-const TIEF=n=>`uniform sampler2D tDepth;uniform vec2 uNF,uP,uKp;uniform float uAO,uSeed,uKon;
+const TIEF=n=>`uniform sampler2D tDepth;uniform vec2 uNF,uP,uKp;uniform float uAO,uSeed,uKon;uniform vec2 uSS;
 float rnd(){return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));}
 float streu(){return uSeed<.5?rnd():fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);}
 float weit(vec2 u){float z=texture2D(tDepth,u).x*2.-1.;return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}
 vec3 form(vec2 u,vec4 m){vec3 c=m.rgb;if(uAO<=0.)return c;float d=weit(u),p=streu()*6.2831853,s=0.,v=0.,q=uSeed,h=.5;for(int i=0;i<6;i++){v+=h*mod(q,2.);q=floor(q*.5);h*=.5;}if(uSeed<.5)v=.5; // uSeed: Nummer des Durchgangs, zusammen füllen sie eine Scheibe gleichmäßig
 for(int i=0;i<${n};i++){float r=sqrt((float(i)+v)/${n}.),a=p+(float(i)+uSeed*${n}.)*2.39996323,e=d-weit(u+vec2(cos(a),sin(a))*r*uP/d);s+=smoothstep(.05,.34,e)*(1.-smoothstep(1.5,3.,e))*(1.-r*.5);}c*=1.-uAO*min(1.,s/${n}.*1.9);
-bool sw=m.a<.4,we=m.a>.75&&m.a<.95;if(sw||we){float k=0.;for(int i=0;i<8;i++){float a=p+(float(i)+v)*.7853982;k+=smoothstep(.030,.13,weit(u+vec2(cos(a),sin(a))*uKp)-d);}k=min(1.,k*.27)*uKon;c=mix(c,sw?vec3(.330,.425,.395):vec3(.030,.052,.044),k*(sw?.80:.86));}
+bool sw=m.a<.4,we=m.a>.75&&m.a<.95;if(sw||we){float k=0.;vec2 g=vec2(0.);for(int i=0;i<8;i++){float a=p+(float(i)+v)*.7853982;vec2 w=vec2(cos(a),sin(a));float e=smoothstep(.030,.13,weit(u+w*uKp)-d);k+=e;g+=w*e;}k=min(1.,k*.27)*uKon;float l=.5+.5*dot(g/max(length(g),1e-4),uSS);l*=l;c=mix(c,sw?mix(vec3(.105,.140,.128),vec3(.56,.68,.64),l):mix(vec3(.022,.040,.034),vec3(.060,.075,.066),l),k*(sw?.82:.86));}
 return c;}`;
 export class Post{
   constructor(r){
@@ -16,14 +16,14 @@ export class Post{
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));
     this.q=new THREE.Mesh(g);this.q.frustumCulled=false;this.sc=new THREE.Scene();this.sc.add(this.q);this.cam=new THREE.Camera();
     const M=(fs,u,o={})=>new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:'varying vec2 vUv;\n'+fs,uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,...o}),v=x=>({value:x}),V=()=>v(new THREE.Vector2()),PLUS={transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneFactor};
-    const D=this.D={tDepth:v(null),uNF:v(new THREE.Vector2(1,100)),uP:V(),uKp:V(),uAO:v(0),uSeed:v(0),uKon:v(1)};
+    const D=this.D={tDepth:v(null),uNF:v(new THREE.Vector2(1,100)),uP:V(),uKp:V(),uAO:v(0),uSeed:v(0),uKon:v(1),uSS:V()};
     this.mAdd=M(`uniform sampler2D tMap;${TIEF(8)}
 void main(){vec4 m=texture2D(tMap,vUv);m.rgb=min(m.rgb,vec3(6.));gl_FragColor=vec4(form(vUv,m),1.);}`,{tMap:v(null),...D},PLUS);
     this.mDown=M(`uniform sampler2D tMap;uniform vec2 uPx;uniform float uHell,uAcc;vec3 M(vec2 u){vec4 t=texture2D(tMap,u);return uAcc>0.?t.rgb/max(t.a,1.):t.rgb;}void main(){vec3 c=M(vUv)*4.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);c+=min(M(vUv+o*uPx),vec3(12.));}c/=8.;
 if(uHell>0.){float l=max(c.r,max(c.g,c.b));c*=max(0.,l-uHell)/max(l,1e-4);}gl_FragColor=vec4(c,1.);}`,{tMap:v(null),uPx:V(),uHell:v(0),uAcc:v(0)});
     this.mUp=M(`uniform sampler2D tMap;uniform vec2 uPx;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);c+=texture2D(tMap,vUv+o*uPx*.5).rgb*2.+texture2D(tMap,vUv+(i<2?vec2(o.y,0.):vec2(0.,o.y))*uPx).rgb;}gl_FragColor=vec4(c/12.,1.);}`,{tMap:v(null),uPx:V()},PLUS);
     // Spiegelbild weichzeichnen, Farbe mal Deckkraft
-    this.mWeich=M(`uniform sampler2D tMap;uniform vec2 uPx;void main(){vec4 c=vec4(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec4 t=texture2D(tMap,vUv+vec2(float(i),float(j))*uPx*1.2);c+=vec4(min(t.rgb,vec3(3.))*t.a,t.a)*(i==0?2.:1.)*(j==0?2.:1.);}gl_FragColor=c/16.;}`,{tMap:v(null),uPx:V()});
+    this.mWeich=M(`uniform sampler2D tMap;uniform vec2 uPx;void main(){vec4 c=vec4(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec4 t=texture2D(tMap,vUv+vec2(float(i),float(j))*uPx*1.2);c+=vec4(min(t.rgb,vec3(1.1))*t.a,t.a)*(i==0?2.:1.)*(j==0?2.:1.);}gl_FragColor=c/16.;}`,{tMap:v(null),uPx:V()});
     /* uSpot: Scheinwerfer von oben (x, z, Radius, wie dunkel es ringsum wird), uKn: Feuerball aus Licht (Ort, Stärke), uRing: Druckwelle, die das Bild verzerrt (Mitte, Radius, Stärke), uNeg: Negativbild beim Treffer */
     this.mOut=M(`uniform sampler2D tMap,tGlow;uniform float uAcc,uExp,uGlow,uVig,uScharf,uSeit,uTf,uNeg;uniform vec2 uPx,uAsp;uniform vec4 uSpot,uKn,uRing,uPr;uniform vec3 uSs;uniform mat4 uWelt;${TIEF(10)}
 vec3 neutral(vec3 c){float x=min(c.r,min(c.g,c.b));c-=x<.044?x-x*x*11.36:.022;float s=.84,p=max(c.r,max(c.g,c.b));if(p<s)return c;float d=1.-s,n=1.-d*d/(p+d-s);c*=n/p;return mix(c,vec3(n),1.-1./(.12*(p-n)+1.));}
@@ -61,7 +61,7 @@ c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));gl_Frag
     this.glow=[4,8,16,32].map(k=>this.rt(w/k,h/k));
   }
   free(){if(!this.main)return;for(const t of[this.main,this.one,this.acc,...this.glow]){if(t.depthTexture)t.depthTexture.dispose();t.dispose();}this.main=null;}
-  tiefe(t,camera,p,seed){const D=this.D;D.tDepth.value=t.depthTexture||null;D.uAO.value=t.depthTexture?p.ao:0;D.uSeed.value=seed;D.uNF.value.set(camera.near,camera.far);D.uP.value.set(p.pr[0],p.pr[1]).multiplyScalar(.5*.19);D.uKon.value=p.kon;D.uKp.value.set(p.px[0],p.px[1]).multiplyScalar(1.05);}
+  tiefe(t,camera,p,seed){const D=this.D;D.tDepth.value=t.depthTexture||null;D.uAO.value=t.depthTexture?p.ao:0;D.uSeed.value=seed;D.uNF.value.set(camera.near,camera.far);D.uP.value.set(p.pr[0],p.pr[1]).multiplyScalar(.5*.19);D.uKon.value=p.kon;D.uKp.value.set(p.px[0],p.px[1]).multiplyScalar(1.05*p.strich);D.uSS.value.copy(p.ss);}
   zeichne(scene,camera,t){const r=this.r;r.setRenderTarget(t);r.clear();r.render(scene,camera);}
   /* Bild in Bewegung */
   render(scene,camera,p){this.voll=false;this.zeichne(scene,camera,this.main);this.tiefe(this.main,camera,p,0);this.ende(this.main,0,p,this.main.width<this.w*.95?.75:.5);}
