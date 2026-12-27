@@ -1,6 +1,6 @@
 // Linien und Drähte mit fester Breite am Bildschirm – wie in einem CAD-Programm
 import * as THREE from 'three';
-export const uBild={value:new THREE.Vector2(390,844)},uMaske={value:0},uPx={value:1}; // Größe des gezeichneten Ausschnitts, Kennung für die Umrisse an/aus, Gerätepunkte je Bildpunkt
+export const uBild={value:new THREE.Vector2(390,844)},uMaske={value:0},uPx={value:1},uSpieg={value:0}; // uSpieg: 1, solange das Spiegelbild im Brett gezeichnet wird. Sonst: Größe des gezeichneten Ausschnitts, Kennung für die Umrisse an/aus, Gerätepunkte je Bildpunkt
 const ECK=new THREE.BufferAttribute(new Float32Array([0,-1,0,1,-1,0,1,1,0,0,1,0]),3);
 /* arr: je Strecke sechs Zahlen (Anfang, Ende) */
 export function linien(arr){
@@ -34,13 +34,13 @@ c.xy+=(vec2(-d.y,d.x)*position.y+d*(position.x*2.-1.)*.7)*uB*.5/h*c.w;vY=mix(aA.
    art: 0 durchgezogen, 1 gestrichelt, 2 Strichpunkt, misch: durchscheinend, plus: leuchtet und deckt nicht ab, form: 'welle' Gitter, durch das eine Welle läuft,
    'schweif' läuft am Anfang aus, 'kugel' am Umriss kräftiger, bruch: Kanten der Bruchstücke (Lage je Stück), Risse leuchten mit uGl und laufen bis uRi */
 export function linienMat({farbe,rand=farbe,breite=1,kenn=1,art=0,misch=false,plus=false,vor=.0006,form='',bruch=null}){
-  const u={uBild,uMaske,uC:{value:new THREE.Color(farbe)},uR:{value:new THREE.Color(rand)},uB:{value:breite},uVor:{value:vor},uK:{value:kenn},uE:{value:new THREE.Vector2(-99,99)},uForm:{value:new THREE.Vector3(0,0,1)},uBieg:{value:new THREE.Vector2()},uA:{value:1},uArt:{value:art}};
+  const u={uBild,uMaske,uSpieg,uC:{value:new THREE.Color(farbe)},uR:{value:new THREE.Color(rand)},uB:{value:breite},uVor:{value:vor},uK:{value:kenn},uE:{value:new THREE.Vector2(-99,99)},uForm:{value:new THREE.Vector3(0,0,1)},uBieg:{value:new THREE.Vector2()},uA:{value:1},uArt:{value:art}};
   if(form==='welle')Object.assign(u,{uW:{value:new THREE.Vector4(0,0,0,1)},uH:{value:0}});
   if(bruch)Object.assign(u,{uT:bruch,uRi:{value:9},uGl:{value:0},uG:{value:new THREE.Color('#ff6f59')}});
   const m=new THREE.ShaderMaterial({vertexShader:(form?'#define '+form.toUpperCase()+'\n':'')+(bruch?'#define BRUCH '+bruch.value.length/4+'\n':'')+VS,uniforms:u,
-    fragmentShader:`uniform vec3 uC,uR;uniform vec2 uE;uniform float uK,uMaske,uA,uArt;varying float vY,vS,vQ,vK;${bruch?'uniform float uGl;uniform vec3 uG;varying float vR;':''}
+    fragmentShader:`uniform vec3 uC,uR;uniform vec2 uE;uniform float uK,uMaske,uSpieg,uA,uArt;varying float vY,vS,vQ,vK;${bruch?'uniform float uGl;uniform vec3 uG;varying float vR;':''}
 void main(){if(vY<uE.x||vY>uE.y)discard;if(uArt>.5){float s=uArt>1.5?mod(vS,17.):mod(vS,8.);if(uArt>1.5?(s>10.&&s<12.)||s>14.5:s>5.)discard;}${bruch?'if(vR>.5&&vK<.02)discard;':''}
-vec3 c=mix(uC,uR,smoothstep(.30,.80,abs(vQ)));${bruch?'c=mix(c,uG*vec3(1.+uGl*2.6,1.+uGl*1.3,1.+uGl),vR*min(1.,uGl*3.));':''}gl_FragColor=vec4(c,${misch||plus?'uA*vK':'mix(1.,uK,uMaske)'});\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`});
+vec3 c=mix(uC,uR,smoothstep(.30,.80,abs(vQ)));${bruch?'c=mix(c,uG*vec3(1.+uGl*2.6,1.+uGl*1.3,1.+uGl),vR*min(1.,uGl*3.));':''}gl_FragColor=vec4(c,${misch||plus?'uA*vK':'mix(mix(1.,uK,uMaske),exp(-max(vY,0.)*1.25),uSpieg)'});\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`});
   if(misch||plus)Object.assign(m,{transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:plus?THREE.OneFactor:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
   return m;
 }

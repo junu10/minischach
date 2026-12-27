@@ -1,6 +1,7 @@
 Figuren: eigene CAD-Modelle, erzeugt mit tools/cad.py.
 Nur der Pferdekopf geht auf eine Vorlage zurueck: "Chess Set" von Riley Queen, https://polyhaven.com/a/chess_set,
 CC0 1.0 (frei nutzbar, https://creativecommons.org/publicdomain/zero/1.0/). Kopf vergroessert, Auge, Maul und Maehne neu geschnitzt.
+Maserung des Bretts (maser.webp): selbst berechnet mit tools/holz.py, keine Vorlage.
 Studiolicht: aus der Sammlung @pmndrs/assets (CC0), Vorlagen von https://polyhaven.com
 
 Bruchstuecke des Koenigs: berechnet mit tools/bruch.py.

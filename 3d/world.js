@@ -1,6 +1,6 @@
 // 3D-Welt im CAD-Stil: Zeichenfläche, Brett, Figuren, Kamera, Ablauf der Züge
 import * as THREE from 'three';
-import {linien,linienMat,strich,kanten,gitter,drahtkugel,uBild,uMaske,uPx} from './linien.js';
+import {linien,linienMat,strich,kanten,gitter,drahtkugel,uBild,uMaske,uPx,uSpieg} from './linien.js';
 import {buildPieces,flaeche,schattenMat,kantenMat,drahtMat,netzMat,FARBE,HEIGHT,FOOT} from './pieces.js';
 import {Post} from './post.js';
 import {masse,physik} from './physik.js';
@@ -21,17 +21,19 @@ C.shadowmap_pars_fragment=s.slice(0,a)+`
 #endif
 float getShadow(sampler2D shadowMap,vec2 shadowMapSize,float shadowIntensity,float shadowBias,float shadowRadius,vec4 shadowCoord){
 vec3 q=shadowCoord.xyz/shadowCoord.w;float s=1.;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.){q.z+=shadowBias;int n=int(shadowRadius);
-float phi=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))+fract(shadowRadius))*6.2831853;mat2 R=mat2(cos(phi),sin(phi),-sin(phi),cos(phi));
-float rr=fract(phi*3.7);float pen=.0035,c=1.;if(n>6){float b=0.;c=0.;for(int i=0;i<10;i++){float f=float(i),r=sqrt((f+rr)*.1)*SUCH,a=f*2.39996323;float d=unpackRGBAToDepth(texture2D(shadowMap,q.xy+R*vec2(cos(a),sin(a))*r));if(d<q.z-r*.02){b+=d;c+=1.;}}
+// j: Nummer des Durchgangs. Alle Durchgänge zusammen füllen eine Scheibe gleichmäßig mit Proben, jeder Bildpunkt um einen eigenen Winkel gedreht
+float j=floor(fract(shadowRadius)*64.+.5),v=0.,m=j,e=.5;for(int i=0;i<6;i++){v+=e*mod(m,2.);m=floor(m*.5);e*=.5;}if(j<.5)v=.5;
+float phi=(j<.5?fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))):fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453))*6.2831853;mat2 R=mat2(cos(phi),sin(phi),-sin(phi),cos(phi));
+float pen=.0035,c=1.;if(n>6){float b=0.;c=0.;for(int i=0;i<7;i++){float f=float(i),r=sqrt((f+v)/7.)*SUCH,a=(f+j*7.)*2.39996323;float d=unpackRGBAToDepth(texture2D(shadowMap,q.xy+R*vec2(cos(a),sin(a))*r));if(d<q.z-r*.02){b+=d;c+=1.;}}
 pen=clamp((q.z-b/max(c,1.))*.34,.0014,SUCH);}
-if(c>.5){s=0.;for(int i=0;i<n;i++){float f=float(i),r=sqrt((f+rr)/float(n))*pen,a=f*2.39996323;s+=step(q.z-r*.045,unpackRGBAToDepth(texture2D(shadowMap,q.xy+R*vec2(cos(a),sin(a))*r)));}s/=float(n);}}
-vec2 g=vec2(dFdx(s),dFdy(s));s+=dot(step(abs(g),vec2(.45))*g,.5-mod(floor(gl_FragCoord.xy),2.))*step(.001,s)*step(s,.999);
+if(c>.5){s=0.;for(int i=0;i<n;i++){float f=float(i),r=sqrt((f+v)/float(n))*pen,a=(f+j*float(n))*2.39996323;s+=step(q.z-r*.045,unpackRGBAToDepth(texture2D(shadowMap,q.xy+R*vec2(cos(a),sin(a))*r)));}s/=float(n);}}
+if(fract(shadowRadius)<.001){vec2 g=vec2(dFdx(s),dFdy(s));s+=dot(step(abs(g),vec2(.45))*g,.5-mod(floor(gl_FragCoord.xy),2.))*step(.001,s)*step(s,.999);} // nur in Bewegung
 return mix(1.,clamp(s,0.,1.),shadowIntensity);}
 `+s.slice(b);}
 
 export function createWorld(canvas,sfx,A,opt={}){
   const calm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:true}); // Die Leinwand bleibt stehen, damit Teilbilder nur ihren Bereich neu zeichnen
   renderer.toneMapping=THREE.NeutralToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.setClearColor(0,0);
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(30,1,1,200),uTime={value:0},set=buildPieces(A);
 
@@ -66,13 +68,33 @@ float ra=max(raster(vQ*5.,.36)*.36,raster(vQ,.5)*.9)*(1.-smoothstep(6.,15.,rd));
   const L_HOLZ='#d9b48c',koerper=(geo,mat,x,y,z,linie=L_HOLZ,ziel=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;m.add(strich(kanten(geo),linie.isMaterial?linie:linienMat({farbe:linie,breite:.9})));ziel.add(m);if(ziel===scene)m.renderOrder=m.children[0].renderOrder=-3;return m;};
   /* Quader mit Fase f an allen Kanten, Ursprung in der Mitte */
   const quader=(w,h,d,f)=>{const a=w/2-f,b=d/2-f,s=new THREE.Shape([[-a,-b-f],[a,-b-f],[a+f,-b],[a+f,b],[a,b+f],[-a,b+f],[-a-f,b],[-a-f,-b]].map(([x,y])=>new THREE.Vector2(x,y))),g=new THREE.ExtrudeGeometry(s,{depth:h-2*f,bevelEnabled:true,bevelThickness:f,bevelSize:f,bevelOffset:-f,bevelSegments:1});g.translate(0,0,f-h/2);g.rotateX(-Math.PI/2);return g;};
-  koerper(quader(6.46,.40,6.46,.055),new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.5,metalness:0,envMapIntensity:.8}),0,-.206,0);
+  /* Holz: Maserung aus einem kleinen Bild (Mittelwert .5). maser(uv,Verlauf) liefert die Abweichung davon, holz färbt: dunkle Fasern werden satter statt nur grauer */
+  const tMa={value:A.holz},HOLZ=`uniform sampler2D tMa;float maser(vec2 u,vec2 a,vec2 b){return textureGrad(tMa,u,a,b).r-.5;}vec3 holz(vec3 c,float m,float k){return c*pow(vec3(max(1.+m*1.6,.05)),vec3(.62,.86,1.15)*k);}\n`;
+  /* Der Lack des Bretts spiegelt die Figuren, je flacher man schaut, desto mehr. spg: Spiegelbild (Farbe mal Deckkraft, Deckkraft; mit der Höhe der Figur wird es schwächer),
+     uM: Welt nach Bild, uSp: Stärke (0 = aus, dann kostet es nichts) */
+  const spg={rt:null,kl:null,neu:true,auge:new THREE.PerspectiveCamera(),cam:new THREE.PerspectiveCamera(),leer:new THREE.DataTexture(new Uint8Array(4),1,1),uM:{value:new THREE.Matrix4()},uT:{value:null},uSp:{value:0},uSi:{value:0}};spg.leer.needsUpdate=true;spg.uT.value=spg.leer;
+  const spiegelnd=(sh,wo)=>{Object.assign(sh.uniforms,{tSp:spg.uT,uSpM:spg.uM,uSp:spg.uSp});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec4 vSp;uniform mat4 uSpM;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSp=uSpM*(modelMatrix*vec4(position,1.));');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tSp;uniform float uSp;varying vec4 vSp;').replace('#include <opaque_fragment>',`if(uSp>0.${wo}){vec2 q=vSp.xy/vSp.w;if(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.){float a=textureLod(tSp,q,1.).a;vec4 sp=textureLod(tSp,q,clamp((1.-a)*2.2,0.,2.5));
+float k=uSp*(.34+.50*pow(1.-clamp(dot(geometryNormal,geometryViewDir),0.,1.),2.));outgoingLight=outgoingLight*(1.-sp.a*k)+sp.rgb*k;}}\n#include <opaque_fragment>`);};
+  const rahmenM=new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.42,metalness:0,envMapIntensity:.9});
+  rahmenM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{tMa,uPx});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uPx;varying vec3 vP;'+HOLZ).replace('#include <color_fragment>',`#include <color_fragment>
+vec2 a=abs(vP.xz);float laengs=step(a.y,a.x);vec2 u=mix(vP.xz+vec2(0.,vP.y),vP.zx+vec2(0.,vP.y),1.-laengs)*vec2(.55,.13)+vec2(sign(vP.x)*.31*laengs+sign(vP.z)*.17*(1.-laengs),laengs*.4);
+diffuseColor.rgb=holz(diffuseColor.rgb,maser(u,dFdx(vP.xz)*vec2(.55,.13),dFdy(vP.xz)*vec2(.55,.13)),.85);
+float px=max(fwidth(vP.x)+fwidth(vP.z),1e-5)*uPx*.6;diffuseColor.rgb*=1.-.55*(1.-smoothstep(.25,.9,abs(a.x-a.y)/px))*step(3.,max(a.x,a.y));
+float ad=abs(max(a.x,a.y)-3.075)-.017;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.50,.30),(1.-smoothstep(-.4,.6,ad/px))*step(.19,vP.y));`);spiegelnd(sh,'&&vP.y>.19');};
+  koerper(quader(6.46,.40,6.46,.055),rahmenM,0,-.206,0);
   koerper(quader(5.9,.24,5.9,.03),new THREE.MeshStandardMaterial({color:0x17231f,roughness:.5,envMapIntensity:.8}),0,-.51,0,'#4c6a60');
+  /* Felder: jedes ein eigenes Stück Furnier in den Farben des 2D-Spiels, dazwischen eine feine Fuge mit Lichtkante */
   const cL=new THREE.Color('#f0d9b5'),cD=new THREE.Color('#b58863');
-  const feldM=new THREE.MeshStandardMaterial({roughness:.62,metalness:0,envMapIntensity:.5});
-  feldM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uL:{value:cL},uD:{value:cD},uPx});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position.xz+3.;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uL,uD;uniform float uPx;varying vec2 vQ;').replace('#include <color_fragment>',`#include <color_fragment>
-vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.rgb=mix(uL,uD,step(.5,mod(zf.x+zf.y,2.)));diffuseColor.rgb=mix(diffuseColor.rgb,uD*.34,1.-smoothstep(.10,.50,min(q.x,q.y)));`);};
+  const feldM=new THREE.MeshStandardMaterial({roughness:.38,metalness:0,envMapIntensity:.55});
+  feldM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uL:{value:cL},uD:{value:cD},uPx,tMa});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position.xz+3.;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uL,uD;uniform float uPx;varying vec2 vQ;'+HOLZ).replace('#include <color_fragment>',`#include <color_fragment>
+vec2 zf=clamp(floor(vQ),0.,5.),fw=max(fwidth(vQ),1e-5)*uPx,q=abs(fract(vQ-.5)-.5)/fw;float dk=step(.5,mod(zf.x+zf.y,2.)),los=fract(zf.x*.618+zf.y*.367);
+vec2 mk=vec2(.205,.15);float ma=maser(vQ*mk+fract(zf.xx*vec2(.618,.367)+zf.yy*vec2(.253,.741)),dFdx(vQ)*mk,dFdy(vQ)*mk);
+diffuseColor.rgb=mix(holz(uL,ma,.34),holz(uD,ma,.62),dk)*(.975+.05*los);
+vec2 li=vec2(fract(vQ.x),1.-fract(vQ.y))/fw;diffuseColor.rgb*=1.+.16*max(smoothstep(.3,.9,li.x)*(1.-smoothstep(1.2,2.,li.x)),smoothstep(.3,.9,li.y)*(1.-smoothstep(1.2,2.,li.y)));
+diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y)));`).replace('#include <aomap_fragment>','reflectedLight.directDiffuse*=.84;reflectedLight.indirectDiffuse*=vec3(1.60,1.52,1.40);');spiegelnd(sh,'');};
   const felder=new THREE.Mesh(new THREE.PlaneGeometry(6,6).rotateX(-Math.PI/2),feldM);felder.position.y=.0005;felder.receiveShadow=true;scene.add(felder);
 
   /* ---------- Schachuhr mit Ziffernanzeige ---------- */
@@ -131,9 +153,13 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
 
   /* ---------- Markierungen in den Farben des 2D-Bretts ---------- */
   const ALFA={transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor};
-  const markMat=(c,al,f)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uC:{value:new THREE.Color(c)}},vertexShader:'varying vec2 vU;void main(){vU=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`uniform vec3 uC;varying vec2 vU;void main(){float d=length(vU),p=fwidth(d)*1.2;gl_FragColor=vec4(uC,${al}*(${f}));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`});
-  const MM={move:markMat('#000000','.42','smoothstep(.33+p,.33-p,d)'),hit:markMat('#c81e1e','.88','smoothstep(.94+p,.94-p,d)*smoothstep(.79-p,.79+p,d)'),sel:markMat('#f6f669','.80','1.'),last:markMat('#ffdc00','.34','1.')};
+  /* f setzt Farbe c und Deckkraft a aus d (Abstand zur Mitte), q (Abstand zum Rand des Felds, 1 = Rand) und v (Ort im Feld) */
+  const markMat=(c,f)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uC:{value:new THREE.Color(c)}},vertexShader:'varying vec2 vU;void main(){vU=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform vec3 uC;varying vec2 vU;void main(){vec2 v=vU;float d=length(v),q=max(abs(v.x),abs(v.y)),p=fwidth(d)*1.2,a=0.;vec3 c=uC;${f}gl_FragColor=vec4(c,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`});
+  const MM={move:markMat('#00463c','a=.80*smoothstep(.31+p,.31-p,d);c+=vec3(.10,.17,.13)*smoothstep(.17,.31,d)*max(0.,dot(v/max(d,.01),vec2(.6,-.8)));'),
+    hit:markMat('#f2412c','float g=smoothstep(.95+p,.95-p,d)*smoothstep(.80-p,.80+p,d);a=max(.95*g,.34*smoothstep(.40,.85,d)*step(d,.9));'),
+    sel:markMat('#e6ee3c','float g=smoothstep(.90,.93,q);a=max(.34+.34*smoothstep(.35,.95,q),.95*g);c=mix(c,vec3(.93,.97,.52),g);'),
+    last:markMat('#ffd21e','a=.20+.22*smoothstep(.45,1.,q);')};
   const mg=new THREE.PlaneGeometry(.985,.985).rotateX(-Math.PI/2),marks=[];for(let i=0;i<N*N;i++){const m=new THREE.Mesh(mg,MM.move);m.visible=false;m.position.set(X(i%N),.003,Z(i/N|0));scene.add(m);marks.push(m);}
   let selP=null,zeigt=null;
   function mark(sel,moves=[],last=null,board=null){
@@ -429,8 +455,8 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
 
   /* ---------- Bild ---------- */
   // Zurück aus einer anderen App: neu zeichnen, bei Bedarf Licht und Zwischenbilder neu aufbauen
-  for(const e of['visibilitychange','pageshow','focus'])addEventListener(e,()=>wake(),true);
-  canvas.addEventListener('webglcontextrestored',()=>{licht();clock.anzeige();renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;try{post=new Post(renderer);}catch(e){post=null;level=3;}build();});
+  for(const e of['visibilitychange','pageshow','focus'])addEventListener(e,()=>{if(post){post.voll=false;bild=Math.min(bild,QUAL[level].n-1);}wake();},true);
+  canvas.addEventListener('webglcontextrestored',()=>{licht();spg.rt=null;spg.leer.needsUpdate=true;clock.anzeige();renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;try{post=new Post(renderer);}catch(e){post=null;level=3;}build();});
   let post=null,dprNow=1,dMax=3;try{post=new Post(renderer);uMaske.value=1;}catch(e){post=null;scene.environment=null;scene.add(new THREE.HemisphereLight(0xffffff,0x9aa8a0,1.25));} // sehr alte Geräte: einfacheres Licht
   function build(){
     const q=QUAL[level];dprNow=Math.min(window.devicePixelRatio||1,post?dMax:2,Math.sqrt(4.2e6/(W*H)));renderer.setPixelRatio(dprNow);uPx.value=dprNow;renderer.setSize(W,H,false);const w=Math.round(W*dprNow),h=Math.round(H*dprNow);
@@ -443,24 +469,42 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   const werte=()=>{let effekt=null;if(spot.a+knall.v+ring.a+neg.v>.001){const m=camera.projectionMatrix.elements,p=(x,y,z)=>{v3.set(x,y,z).project(camera);return[(v3.x+1)/2,(v3.y+1)/2];},s=Math.exp(pose0.s);
       effekt={spot:[spot.x,spot.z,spot.r,spot.a],schirm:[...p(spot.x,.62,spot.z),clamp(1.3*spot.r/s,.12,.6)],knall:[knall.x,knall.y,knall.z,knall.v],ring:[...p(ring.x,ring.y,ring.z),ring.r/s,ring.a],neg:neg.v,lin:[1/m[0],1/m[5],m[8],m[9]],welt:camera.matrixWorld};}
     return{effekt,exp:(1-dim)*(1+blitz.v),glow:.20,vig:.18,ao:.62,kon:1,px:[1/W,1/H],pr:(t=>[t*H/W,t])(1/Math.tan(camera.fov*Math.PI/360))};};
+  /* Spiegelbild der Figuren: dieselbe Szene ohne Brett und Tisch, von unter dem Brett aus gesehen, mit einfacheren Schatten. Danach weichgezeichnet und verkleinert */
+  const _u=new THREE.Vector3(),_z=new THREE.Vector3(),_d=new THREE.Matrix4();
+  function spiegeln(){
+    spg.neu=false;const e=uWeit.value,el=pose0?pose0.el:1;spg.uSp.value=post&&R.w===0?Math.max(e,1-sanft(clamp((el-.62)/.22,0,1))):0;if(spg.uSp.value<.01){spg.uSp.value=0;return;}
+    const r=[1e9,1e9,-1e9,-1e9];camera.updateMatrixWorld();for(const x of[-3.25,3.25])for(const z of[-3.25,3.25])punkt(r,x,0,z);const x=Math.max(0,r[0])-8,y=Math.max(0,r[1])-8,w=Math.min(W,r[2])+8-x,h=Math.min(H,r[3])+8-y;if(w<24||h<24){spg.uSp.value=0;return;}
+    const b=Math.max(64,Math.ceil(Math.min(post.w,post.h*1.3,1500)*.42)),t=Math.max(64,Math.ceil(b*.62)),a=spg.auge,c=spg.cam;
+    if(!spg.rt||spg.rt.width!==b||spg.rt.height!==t){if(spg.rt){spg.rt.dispose();spg.kl.dispose();}spg.rt=new THREE.WebGLRenderTarget(b,t,{type:THREE.HalfFloatType});spg.kl=new THREE.WebGLRenderTarget(b,t,{type:THREE.HalfFloatType,depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});}
+    a.fov=camera.fov;a.aspect=camera.aspect;a.near=camera.near;a.far=camera.far;a.setViewOffset(W,H,vo.x+x,vo.y+y,w,h);
+    // dieselbe Kamera unter dem Brett: Ort und Blick gespiegelt, der Bildausschnitt steht dadurch auf dem Kopf
+    _d.extractRotation(camera.matrixWorld);c.position.setFromMatrixPosition(camera.matrixWorld);_z.set(0,0,-1).applyMatrix4(_d).add(c.position);c.position.y*=-1;_z.y*=-1;_u.set(0,1,0).applyMatrix4(_d);c.up.set(-_u.x,_u.y,-_u.z);c.lookAt(_z);c.updateMatrixWorld();
+    c.projectionMatrix.copy(a.projectionMatrix);c.projectionMatrix.elements[9]*=-1;c.projectionMatrixInverse.copy(c.projectionMatrix).invert();spg.uM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+    const B0=uBild.value.x,B1=uBild.value.y,sr=sun.shadow.radius,sm=renderer.shadowMap,neu=sm.needsUpdate,uhr=clock.g.visible,weg=[],fig=new Set([...pieces,...teile,...wrack].map(p=>p.m)),k=spg.uSp.value;
+    if(sun.shadow.map)sm.needsUpdate=false; // Schatten macht erst der Hauptdurchgang mit allen Dingen
+    for(const o of scene.children)if(o!==rig&&o.visible&&!fig.has(o)){o.visible=false;weg.push(o);}clock.g.visible=false;sun.shadow.radius=5;uBild.value.set(w,h);uSpieg.value=1;spg.uSp.value=0;
+    renderer.setRenderTarget(spg.rt);renderer.clear();renderer.render(scene,c);uSpieg.value=0;spg.uSp.value=k;uBild.value.set(B0,B1);sun.shadow.radius=sr;clock.g.visible=uhr;for(const o of weg)o.visible=true;if(sun.shadow.map)sm.needsUpdate=neu;
+    post.weich(spg.rt,spg.kl);spg.uT.value=spg.kl.texture;
+  }
   function render(){
-    renderer.shadowMap.needsUpdate=true;sun.shadow.radius=QUAL[level].taps;
+    renderer.shadowMap.needsUpdate=true;sun.shadow.radius=QUAL[level].taps;spiegeln();
     if(!post){renderer.toneMappingExposure=1-dim;renderer.setRenderTarget(null);renderer.render(scene,camera);return;}
     uPx.value=dprNow*Math.min(1,QUAL[level].s/dprNow);post.render(scene,camera,werte());uPx.value=dprNow;
   }
   /* Steht alles still, wird das Bild in voller Auflösung mehrfach leicht versetzt gezeichnet und gemittelt: glatte Kanten, weiche Schatten */
-  const taste=(i,x=0,y=0,w=W,h=H)=>{sun.shadow.radius=Math.max(9,QUAL[level].taps)+(i*.618034)%1*.98;camera.setViewOffset(W,H,vo.x+x+(halton(i%64+1,2)-.5)/dprNow,vo.y+y+(halton(i%64+1,3)-.5)/dprNow,w,h);uBild.value.set(w,h);},ruhig=()=>{camera.setViewOffset(W,H,vo.x,vo.y,W,H);uBild.value.set(W,H);};
+  const taste=(i,x=0,y=0,w=W,h=H)=>{sun.shadow.radius=Math.max(9,QUAL[level].taps)+(i%63+1)/64;camera.setViewOffset(W,H,vo.x+x+(halton(i%64+1,2)-.5)/dprNow,vo.y+y+(halton(i%64+1,3)-.5)/dprNow,w,h);uBild.value.set(w,h);},ruhig=()=>{camera.setViewOffset(W,H,vo.x,vo.y,W,H);uBild.value.set(W,H);};
   function standbild(raw){
     const n=QUAL[level].n;if(bild>2&&raw>.18&&dMax>1.7){dMax=Math.max(1.7,Math.min(dMax,dprNow)*.78);build();return;}
-    const i=bild,p=werte();if(!i)merken();renderer.shadowMap.needsUpdate=!i;taste(i);
+    const i=bild,p=werte();if(!i)merken();renderer.shadowMap.needsUpdate=!i;if(!i||spg.neu)spiegeln();taste(i);
     post.sample(scene,camera,i,p,null,!i);bild++;restN++;if(bild>=4)post.zeige(p);ruhig();
   }
   /* Zieht nur eine Figur, wird nur ihr Bereich neu gezeichnet – dafür auch in Bewegung in voller Schärfe */
   const sonne=new THREE.Vector3(),dazu=(a,b)=>!a?b:!b?a:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];
   const punkt=(r,x,y,z)=>{v3.set(x,y,z).project(camera);const a=(v3.x+1)/2*W,b=(1-v3.y)/2*H;r[0]=Math.min(r[0],a);r[1]=Math.min(r[1],b);r[2]=Math.max(r[2],a);r[3]=Math.max(r[3],b);};
   const kiste=(M,x0,y0,z0,x1,y1,z1,g)=>{const r=[1e9,1e9,-1e9,-1e9];for(let i=0;i<8;i++){v3.set(i&1?x1:x0,i&2?y1:y0,i&4?z1:z0).applyMatrix4(M);const{x,y,z}=v3,k=(y-g)/sonne.y;punkt(r,x,y,z);punkt(r,x-sonne.x*k,g,z-sonne.z*k);}return r;}; // samt Schatten
-  const bereich=p=>{if(!p.b){const a=p.box.min,b=p.box.max,r=kiste(p.m.matrix,a.x,a.y,a.z,b.x,b.y,b.z,0);return[r[0]-8,r[1]-8,r[2]+8,r[3]+8];}
-    const a=set.voll[p.type].boundingBox.min,b=set.voll[p.type].boundingBox.max,r=kiste(p.m.matrix,a.x,a.y,a.z,b.x,b.y,b.z,p.trophy?TABLE:0),q=p.b.position,w=.9*p.s;for(const x of[-w,w])for(const z of[-w,w])punkt(r,q.x+x,q.y,q.z+z);return[r[0]-8,r[1]-8,r[2]+8,r[3]+8];};
+  const spiegelR=(r,M,a,b)=>{if(spg.uSp.value>0)for(let i=0;i<8;i++){v3.set(i&1?b.x:a.x,i&2?b.y:a.y,i&4?b.z:a.z).applyMatrix4(M);punkt(r,v3.x,-Math.max(0,v3.y),v3.z);}}; // Platz fürs Spiegelbild
+  const bereich=p=>{if(!p.b){const a=p.box.min,b=p.box.max,r=kiste(p.m.matrix,a.x,a.y,a.z,b.x,b.y,b.z,0);spiegelR(r,p.m.matrix,a,b);return[r[0]-8,r[1]-8,r[2]+8,r[3]+8];}
+    const a=set.voll[p.type].boundingBox.min,b=set.voll[p.type].boundingBox.max,r=kiste(p.m.matrix,a.x,a.y,a.z,b.x,b.y,b.z,p.trophy?TABLE:0),q=p.b.position,w=.9*p.s;if(!p.trophy)spiegelR(r,p.m.matrix,a,b);for(const x of[-w,w])for(const z of[-w,w])punkt(r,q.x+x,q.y,q.z+z);return[r[0]-8,r[1]-8,r[2]+8,r[3]+8];};
   const lage=p=>p.lage?p.lage():[p.x,p.y,p.z,p.rx,p.ry,p.rz,p.s,p.lift,p.m.visible?1:0,p.schnitt?p.schnitt.voll:2,p.schnitt?p.schnitt.draht:0,p.schnitt?p.schnitt.form:0,p.nt||0,p.hub||0],dinge=()=>[...pieces,...trophies,...teile,...wrack,...draehte,...hi.alle],mk=m=>m.visible?m.material.id:0,feld=m=>{const r=[1e9,1e9,-1e9,-1e9],q=m.position;for(const x of[-.5,.5])for(const z of[-.5,.5])punkt(r,q.x+x,q.y,q.z+z);return[r[0]-3,r[1]-3,r[2]+3,r[3]+3];};
   const uhrR=()=>{const r=kiste(clock.g.matrixWorld,-1.75,0,-1.1,1.75,1.5,1.1,TABLE);return[r[0]-14,r[1]-14,r[2]+14,r[3]+14];};
   let uhrNeu=false;
@@ -469,18 +513,18 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     for(const m of marks)if(mk(m)!==m.k0){m.k0=mk(m);bew.push(feld(m));}const u=clock.but.w.position.y+'|'+clock.sec;if(u!==clock.k0){clock.k0=u;uhrNeu=false;if(clock.g.visible)bew.push(uhrR());}}
   const teilbar=()=>post&&bild>=2&&(mb===0||mb===1)&&still<2e-5&&Math.abs(dim)<.002&&effekte()<.002;
   function ausschnitt(R,neu,mal,schatten=neu){
-    const D=dprNow,x0=Math.max(0,Math.floor(R[0]*D)),y0=Math.max(0,Math.floor(R[1]*D)),x1=Math.min(Math.round(W*D),Math.ceil(R[2]*D)),y1=Math.min(Math.round(H*D),Math.ceil(R[3]*D)),w=x1-x0,h=y1-y0;if(w<4||h<4)return;
-    const p=werte(),k=mal||clamp(Math.floor(QUAL[level].mp/(w*h)),1,6);renderer.shadowMap.needsUpdate=schatten;
-    for(let i=0;i<k;i++){taste(zz,x0/D,y0/D,w/D,h/D);post.sample(scene,camera,zz,p,[x0,Math.round(H*D)-y1,w,h],neu&&!i);zz++;}ruhig();
+    const D=dprNow,x0=Math.max(0,Math.floor(R[0]*D)),y0=Math.max(0,Math.floor(R[1]*D)),x1=Math.min(Math.round(W*D),Math.ceil(R[2]*D)),y1=Math.min(Math.round(H*D),Math.ceil(R[3]*D)),w=x1-x0,h=y1-y0;if(w<4||h<4)return[];
+    const F=[x0,Math.round(H*D)-y1,w,h],p=werte(),k=mal||clamp(Math.floor(QUAL[level].mp/(w*h)),1,6);renderer.shadowMap.needsUpdate=schatten;
+    for(let i=0;i<k;i++){taste(zz,x0/D,y0/D,w/D,h/D);post.sample(scene,camera,zz,p,F,neu&&!i);zz++;}ruhig();return[F]; // was sich auf der Leinwand ändert
   }
   const groesse=R=>Math.max(0,Math.min(W,R[2])-Math.max(0,R[0]))*Math.max(0,Math.min(H,R[3])-Math.max(0,R[1]))*dprNow*dprNow;
   /* Viele kleine veränderte Bereiche zu höchstens drei zusammenfassen, sodass möglichst wenig Fläche neu gezeichnet wird */
   function buendeln(L){L=L.filter(R=>groesse(R)>0);for(;;){let a=-1,b=-1,k=1e12;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const z=groesse(dazu(L[i],L[j]))-groesse(L[i])-groesse(L[j]);if(z<k){k=z;a=i;b=j;}}if(a<0||(k>1.2e5&&L.length<4))return L;const z=dazu(L[a],L[b]);L.splice(b,1);L[a]=z;}}
   function malen(){ // nach jedem Schritt: Teilbilder, wenn möglich, sonst das ganze Bild
     const ganz=()=>{bild=0;rest=null;bew=[];render();};if(!teilbar()){ganz();return;}
-    vergleichen();const mp=QUAL[level].mp,B=buendeln(bew);bew=[];if(!B.length&&!rest)return;let g=0;
-    if(B.length){g=B.reduce((s,R)=>s+groesse(R),0);if(g>mp*1.4){ganz();return;}B.forEach((R,i)=>{ausschnitt(R,true,clamp(Math.floor(mp/g),1,6),!i);rest=dazu(rest,R);});restN=0;}
-    if(rest&&(!g||groesse(rest)+g<mp*1.2)){ausschnitt(rest,false,1);if(!g)restN++;}post.zeige(werte());
+    vergleichen();const mp=QUAL[level].mp,B=buendeln(bew);bew=[];if(!B.length&&!rest)return;let g=0;const L=[];if(B.length)spiegeln();
+    if(B.length){g=B.reduce((s,R)=>s+groesse(R),0);if(g>mp*1.4){ganz();return;}B.forEach((R,i)=>{L.push(...ausschnitt(R,true,clamp(Math.floor(mp/g),1,6),!i));rest=dazu(rest,R);});restN=0;}
+    if(rest&&(!g||groesse(rest)+g<mp*1.2)){L.push(...ausschnitt(rest,false,1));if(!g)restN++;}post.zeige(werte(),L);
   }
   function step(dt){
     dt=Math.min(dt,.05);slow.v+=(slow.z-slow.v)*(1-Math.exp(-dt*slow.r));
@@ -498,11 +542,11 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
   function tickClock(dt){const c=clock;if(menu&&mb===1&&!calm&&!hand.w&&!document.hidden&&(bis-=dt)<=0){bis=PAUSE;schau(dran++%3);}if(c.on&&!menu)c.t[c.on]+=dt;const sec=Math.floor(c.t.w)+'/'+Math.floor(c.t.b)+(c.on||'x');
     if(sec!==c.sec){c.sec=sec;if(c.g.visible||menu){c.anzeige();uhrNeu=true;}}
     for(const s of['w','b']){const y=c.on===s?.985:1.05,b=c.but[s].position;if(Math.abs(y-b.y)>.001){b.y+=(y-b.y)*(1-Math.exp(-dt*14));wake();}}}
-  function uhrBild(){uhrNeu=false;clock.k0=clock.but.w.position.y+'|'+clock.sec;if(clock.g.visible){ausschnitt(uhrR(),true,6,false);post.zeige(werte());}} // nur die Ziffern der Uhr neu zeichnen
+  function uhrBild(){uhrNeu=false;clock.k0=clock.but.w.position.y+'|'+clock.sec;if(clock.g.visible)post.zeige(werte(),ausschnitt(uhrR(),true,6,false));} // nur die Ziffern der Uhr neu zeichnen
   let lastT=0,run=true,ab=0,lahm=0;const fr=[];
   function loop(now){
     if(!run)return;requestAnimationFrame(loop);const raw=(now-lastT)/1000;lastT=now;if(raw<=0)return;
-    if(need<=0){tickClock(raw>.25?.016:raw);if(need<=0){fr.length=0;if(post){if(bild<QUAL[level].n)standbild(raw);else if(rest){if(restN<QUAL[level].n){ausschnitt(rest,false,1);restN++;post.zeige(werte());}else rest=null;}else if(uhrNeu)uhrBild();}return;}} // steht alles still, ruht auch die Grafik – das schont den Akku
+    if(need<=0){tickClock(raw>.25?.016:raw);if(need<=0){fr.length=0;if(post){if(bild<QUAL[level].n)standbild(raw);else if(rest){if(restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else rest=null;}else if(uhrNeu)uhrBild();}return;}} // steht alles still, ruht auch die Grafik – das schont den Akku
     need--;step(raw>.25?.016:raw);malen();
     // Tempo messen (mittlerer Wert, einzelne Ruckler zählen nicht) und bei Bedarf sparsamer zeichnen
     if(!ab)ab=now+1200;if(now<ab)return;let ms=0;
@@ -519,7 +563,7 @@ vec2 zf=floor(vQ),q=abs(fract(vQ-.5)-.5)/max(fwidth(vQ),1e-5)/uPx;diffuseColor.r
     updateCam(0);oblique();clock.g.visible=true;render();bru.vorwaermen(false);q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g1.m,g2.m,g3.m,g4.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
 
-  return{zeigen,schau,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setBoard,animateMove,mark,setSide,setHeld,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){ausschnitt(rest,false,1);restN++;post.zeige(werte());}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,regie:R.w,hand:hand.w,slow:slow.v,rest:!!rest,restN}),
+  return{zeigen,schau,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setBoard,animateMove,mark,setSide,setHeld,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,regie:R.w,hand:hand.w,slow:slow.v,rest:!!rest,restN}),
     setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){const a=mb===1&&pose0?menuP(0):null;pads=p;fitCam();if(a){for(const q in ruck)ruck[q]=0;const b=menuP(0);for(const q in ruck)ruck[q]=a[q]-b[q];}},
     setMenu(on){if(on!==menu){if(on){regieAus();bis=6;hand.w=0;stufe=level;if(!mb)heldA=heldT;}else if(stufe!==level){level=stufe;build();}}menu=on;if(!on)resetView();fitCam();},
     screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
