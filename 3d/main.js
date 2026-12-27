@@ -2,6 +2,7 @@
 import {createWorld} from './world.js';
 import {loadAssets} from './assets.js';
 import {fresh,gen,next,legal,isW,aiMove} from './engine.js';
+import {profi} from './profi.js';
 import {audio,sfx,unlock,setSfx,setMusic,setFlip,ducken} from './sound.js';
 import {createNet,cleanCode} from './net.js';
 let vt=0;
@@ -13,22 +14,23 @@ let world;
 
 /* ---------- Computergegner im Hintergrund, damit nichts ruckelt ---------- */
 let worker=null,wid=0;const waitW=new Map();
-try{worker=new Worker(new URL('ai-worker.js?v=2',import.meta.url),{type:'module'});
+try{worker=new Worker(new URL('ai-worker.js?v=3',import.meta.url),{type:'module'});
   worker.onmessage=e=>{const f=waitW.get(e.data.id);waitW.delete(e.data.id);f&&f(e.data.m);};
   worker.onerror=()=>{worker=null;for(const f of waitW.values())f(null);waitW.clear();};}catch(e){worker=null;}
-const think=(b,l,remis)=>new Promise(ok=>{if(!worker)return ok(aiMove(b,l,remis));const id=++wid;waitW.set(id,m=>ok(m||aiMove(b,l,remis)));worker.postMessage({id,b,level:l,remis});});
+const hier=(b,l,remis)=>l==='pro'?profi(b,remis,250):aiMove(b,l,remis); // ohne Hintergrundrechner
+const think=(b,l,remis)=>new Promise(ok=>{if(!worker)return ok(hier(b,l,remis));const id=++wid;waitW.set(id,m=>ok(m||hier(b,l,remis)));worker.postMessage({id,b,level:l,remis});});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* Der Rechner denkt immer als Schwarz. Zieht Weiß, wird das Brett dafür umgedreht und der Zug wieder zurück */
 const drehen=b=>b.map(r=>r.map(p=>p&&(isW(p)?p.toLowerCase():p.toUpperCase())).reverse()).reverse();
 async function denke(S,l){const um=S.turn==='w',f=m=>um?m.map(x=>5-x):m,m=await think(um?drehen(S.b):S.b,l,gen(S.b,S.turn).filter(m=>next(S,m).win==='draw').map(f));return m&&f(m);}
 async function tipp(){
   if(lock||S.win||S.mode!=='ai'||S.turn!==me)return;const g=gid,s=S;$('tip').disabled=true;
-  const z=await denke(S,'hard');$('tip').disabled=false;if(g!==gid||s!==S||lock||!z)return;
+  const z=await denke(S,'pro');$('tip').disabled=false;if(g!==gid||s!==S||lock||!z)return;
   sel=[z[0],z[1]];moves=[z];sfx('select',{x:z[1]-2.5});marks();world.zeigen(z);melde('Tipp: Tippe auf das markierte Feld',2600);
 }
 
 /* ---------- Anzeige ---------- */
-const NAME={w:'Weiß',b:'Schwarz'},GRUND={rep:'Dreimal dieselbe Stellung',long:'50 Züge ohne Schlagen',kings:'Nur noch die Könige übrig',none:'Kein Zug mehr möglich'},STUFE={easy:'Leicht',mid:'Mittel',hard:'Schwer'};
+const NAME={w:'Weiß',b:'Schwarz'},GRUND={rep:'Dreimal dieselbe Stellung',long:'50 Züge ohne Schlagen',kings:'Nur noch die Könige übrig',none:'Kein Zug mehr möglich'},STUFE={easy:'Leicht',mid:'Mittel',hard:'Schwer',pro:'Profi'};
 const melde=(t,ms=2400)=>{$('sub').textContent=t;clearTimeout(vt);vt=setTimeout(draw,ms);}; // kurzer Hinweis unter der Überschrift
 const zurueck=()=>!lock&&S.mode!=='net'&&hist.some(s=>s.mode!=='ai'||s.turn===me); // gibt es einen eigenen Zug, den man zurücknehmen kann?
 function draw(){

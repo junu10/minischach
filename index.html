@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="fassung" content="6">
+<meta name="fassung" content="7">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Mini-Schach 6×6</title>
 <style>
@@ -55,7 +55,7 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 #online p{margin:0 0 8px}
 #online button{background:color-mix(in srgb,var(--card) 80%,#fff 12%)}
 #code{font:700 34px/1 "Inter Tight",Inter,sans-serif;letter-spacing:6px;color:var(--soft)}
-#lvlRow button{padding:0 8px}#lvlRow #farbe{flex:0 0 52px;padding:0;background:var(--lt);font-size:30px;line-height:1}
+#lvlRow{gap:6px}#lvlRow button{padding:0 2px;font-size:clamp(13px,3.9vw,16px)}#lvlRow #farbe{flex:0 0 52px;padding:0;background:var(--lt);font-size:30px;line-height:1}
 #ask{position:fixed;left:16px;right:16px;bottom:24px;z-index:9;max-width:420px;margin:0 auto;padding:20px 18px 18px;border-radius:14px;background:var(--card);text-align:center;box-shadow:0 0 0 200vmax rgba(0,28,24,.55)}
 #ask[hidden]{display:none}#ask h2{font:700 26px/1.1 "Inter Tight",Inter,sans-serif;margin:0}#ask p{margin:6px 0 14px}#ask button{width:100%;min-height:52px;margin-top:8px;background:color-mix(in srgb,var(--card) 80%,#fff 12%)}#ask #askJ{background:var(--soft);color:#00463c}
 details{margin-top:18px;background:var(--card);border-radius:10px;padding:10px 14px}
@@ -75,6 +75,7 @@ main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15
 #ask{bottom:12px;padding:14px 16px}#ask p{margin:4px 0 6px}#ask button{min-height:46px}
 }
 @media (orientation:landscape) and (max-height:820px) and (min-width:540px) and (max-width:700px){main>.row button{padding:0 4px;font-size:14px}main>.row{gap:6px}#lvlRow #farbe{flex-basis:44px;font-size:28px}}
+@media (max-width:350px){main>.row button{padding:0 6px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -90,6 +91,7 @@ main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15
   <button id="lvl-easy">Leicht</button>
   <button id="lvl-mid" class="on">Mittel</button>
   <button id="lvl-hard">Schwer</button>
+  <button id="lvl-pro">Profi</button>
   <button id="farbe" title="Farbe wechseln"></button>
 </div>
 <div id="online">
@@ -202,7 +204,7 @@ function evalB(b){
 }
 const LEVELS={easy:{depth:1,noise:120,rand:0.22,q:false},mid:{depth:2,noise:33,rand:0.03,q:false},hard:{depth:3,noise:6,rand:0,q:true}};
 let level='mid';
-try{const l=localStorage.getItem('ms6-level');if(LEVELS[l])level=l;}catch(e){}
+try{const l=localStorage.getItem('ms6-level');if(LEVELS[l]||l==='pro')level=l;}catch(e){}
 let useQ=false;
 const capVal=(b,m)=>b[m[2]][m[3]]?V[b[m[2]][m[3]].toUpperCase()]:0;
 function quies(b,side,a,bt,qd){
@@ -229,7 +231,7 @@ function search(b,side,depth,a,bt){
 /* Der Rechner denkt immer als Schwarz. Zieht Weiß, wird das Brett dafür umgedreht und der Zug wieder zurück */
 const drehen=b=>b.map(r=>r.map(p=>p&&(isW(p)?p.toLowerCase():p.toUpperCase())).reverse()).reverse();
 function aiMove(){
-  const L=LEVELS[level],um=S.turn==='w',f=m=>um?m.map(x=>N-1-x):m,b=um?drehen(S.b):S.b; useQ=L.q;
+  const L=LEVELS[level]||LEVELS.hard,um=S.turn==='w',f=m=>um?m.map(x=>N-1-x):m,b=um?drehen(S.b):S.b; useQ=L.q;
   const ms=gen(b,'b'),remis=m=>next(S,f(m)).win===REMIS;
   const kc=ms.find(m=>b[m[2]][m[3]]&&b[m[2]][m[3]].toUpperCase()==='K');
   if(kc)return f(kc);
@@ -301,11 +303,20 @@ function doMove(m){
   draw();
   rechner(ruhig()?320:480);
 }
+/* Stufe Profi rechnet im Hintergrund, mit demselben Rechner wie das 3D-Spiel */
+let helfer=null,frei=null;
+function profiZug(){
+  const um=S.turn==='w',f=m=>um?m.map(x=>N-1-x):m,remis=gen(S.b,S.turn).filter(m=>next(S,m).win===REMIS).map(f);
+  return new Promise(ok=>{const weg=()=>{helfer=null;ok(null);},uhr=setTimeout(weg,6000);frei=m=>{clearTimeout(uhr);ok(m&&f(m));};
+    try{if(!helfer){helfer=new Worker('3d/ai-worker.js?v=3',{type:'module'});helfer.onmessage=e=>frei&&frei(e.data.m);}helfer.onerror=()=>{clearTimeout(uhr);weg();};helfer.postMessage({id:1,b:um?drehen(S.b):S.b,level:'pro',remis});}catch(e){clearTimeout(uhr);weg();}});
+}
 /* Computer ist dran? */
 let denkt=0;
 function rechner(ms){
   if(S.win||S.mode!=='ai'||S.turn===ich())return;
-  busy=true;draw();clearTimeout(denkt);denkt=setTimeout(()=>{doMove(aiMove());busy=false;draw();},ms);
+  busy=true;draw();clearTimeout(denkt);const alt=S,los=m=>{if(S!==alt||!busy)return;doMove(m||aiMove());busy=false;draw();};
+  if(level!=='pro'){denkt=setTimeout(()=>los(),ms);return;}
+  const z=profiZug(),t0=performance.now();z.then(m=>{denkt=setTimeout(()=>los(m),Math.max(0,ms-performance.now()+t0));});
 }
 const zurueck=()=>!busy&&S.mode!=='net'&&hist.some(s=>s.mode!=='ai'||s.turn===ich());
 function tap(r,c){
@@ -352,7 +363,7 @@ function draw(){
   $('mAi').classList.toggle('on',S.mode==='ai'); $('mTwo').classList.toggle('on',S.mode==='two'); $('mNet').classList.toggle('on',S.mode==='net');
   $('online').classList.toggle('show',S.mode==='net');
   $('lvlRow').style.display=S.mode==='ai'?'flex':'none';
-  for(const l of ['easy','mid','hard'])$('lvl-'+l).classList.toggle('on',level===l);
+  for(const l of ['easy','mid','hard','pro'])$('lvl-'+l).classList.toggle('on',level===l);
   $('farbe').innerHTML=piece(farbe==='w'?'K':'k');$('farbe').setAttribute('aria-label','Du spielst '+NAME[farbe]+'. Antippen zum Wechseln');
   $('undo').disabled=!zurueck();
   $('new').disabled=busy||(S.mode==='net'&&!netReady());
@@ -587,7 +598,7 @@ $('undo').addEventListener('click',()=>{
 });
 const setMode=async m=>{if(busy||!await darf()||busy)return;if(m!=='net'||S.mode==='net')netReset();start(m);};
 $('mAi').addEventListener('click',()=>setMode('ai'));
-for(const l of ['easy','mid','hard'])$('lvl-'+l).addEventListener('click',()=>setLevel(l));
+for(const l of ['easy','mid','hard','pro'])$('lvl-'+l).addEventListener('click',()=>setLevel(l));
 $('mTwo').addEventListener('click',()=>setMode('two'));
 $('mNet').addEventListener('click',()=>setMode('net'));
 $('hostBtn').addEventListener('click',()=>hostGame());
