@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="fassung" content="3">
+<meta name="fassung" content="4">
+<link rel="preload" as="image" href="bild/brett.webp?v=1"><link rel="preload" as="image" href="bild/figuren.webp?v=1">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Mini-Schach 6×6</title>
 <style>
@@ -20,22 +21,27 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--soft);outline-o
 button.on{background:var(--soft);color:#00463c}
 input{padding:0 12px;background:#fff;color:#14110f;text-transform:uppercase;letter-spacing:3px;width:100%}
 main{max-width:560px;margin:0 auto;padding:16px 12px 24px}
-h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
+h1{font:700 min(32px,8.5vw)/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}header a{display:grid;place-items:center;min-width:52px;min-height:40px;margin:-4px 0 4px;border-radius:10px;background:var(--card);color:var(--soft);font-weight:600;text-decoration:none}
 #status{font-weight:600;min-height:26px;margin-bottom:8px;color:var(--soft)}
 #status.win{color:var(--acc);font-size:20px}#status.remis{color:var(--acc)}
-.cap{min-height:28px;font-size:22px;line-height:28px;letter-spacing:-2px}
-#board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;max-width:min(100%,calc(100svh - 280px));margin:0 auto;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);border:6px solid #6b4a2b;user-select:none}
-.sq{position:relative;aspect-ratio:1/1;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:min(12vw,64px);line-height:1;cursor:pointer}
+.cap{display:flex;min-height:30px;font-size:22px;line-height:28px}.bild .cap .f{width:30px;height:30px;margin-right:-10px}
+#board{--br:min(100vw - 12px,100svh - 280px,560px);display:grid;grid-template:.16fr repeat(6,minmax(0,1fr)) .16fr/.16fr repeat(6,minmax(0,1fr)) .16fr;width:var(--br);aspect-ratio:1;margin:0 calc(50% - var(--br)/2);border-radius:5px;box-shadow:0 14px 34px rgba(0,20,16,.5),0 3px 8px rgba(0,20,16,.4);background:#6b4a2b;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.sq{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:calc(var(--br)*.12);line-height:1;cursor:pointer}
 .sq span{display:block;line-height:1;height:1em;transition:transform .14s ease-out;will-change:transform}
-.sq.s span{transform:translateY(-6%) scale(1.1)}
+.sq.s{overflow:visible;z-index:3}.sq.s span{transform:translateY(-7%) scale(1.1)}
+/* Mit Bildern: Holzbrett und Figuren aus dem 3D-Spiel. Fehlen sie, bleiben Farbfelder und Schriftzeichen */
+.bild #board{background:url(bild/brett.webp?v=1) 0 0/100% 100%}.bild .l,.bild .d{background:none}
+.bild .f{font-size:0;width:100%;height:100%;background:url(bild/figuren.webp?v=1) calc(var(--x)*25%) calc(var(--y)*100%)/500% 200%}
 .sq.anim{overflow:visible;z-index:5}
-.ghost{position:absolute;inset:0;display:flex!important;align-items:center;justify-content:center;height:auto!important;pointer-events:none}
+.ghost{position:absolute;inset:0;display:flex!important;align-items:center;justify-content:center;height:auto!important;pointer-events:none}.bild .ghost{display:block!important;height:100%!important}
 .l{background:var(--lt)}.d{background:var(--dk)}
-.sq.s{background:var(--sel)}.sq.last{box-shadow:inset 0 0 0 100px rgba(255,220,0,.28)}
-.sq.dot::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(0,0,0,.25)}
-.sq.hit::after{content:"";position:absolute;inset:4%;border-radius:50%;border:4px solid rgba(200,30,30,.6)}
-.w{color:#fff;text-shadow:0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
-.b{color:#1a1a1a;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.sq.last{background-image:radial-gradient(circle,rgba(255,206,20,.20) 40%,rgba(255,206,20,.46))}
+.sq.s{background-image:none;background-color:rgba(230,238,50,.55);box-shadow:inset 0 0 0 2px #f2f8a0}
+.sq.dot::after{content:"";position:absolute;width:31%;height:31%;border-radius:50%;background:rgba(0,70,60,.72);box-shadow:inset 1px 2px 3px rgba(0,25,20,.5),0 1px 0 rgba(255,255,255,.22)}
+.sq.hit::before{content:"";position:absolute;inset:3%;border-radius:50%;border:calc(var(--br)*.0135) solid #f2412c}
+.f.w{color:#fff;text-shadow:0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+.f.b{color:#1a1a1a;text-shadow:0 1px 0 rgba(255,255,255,.35)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .row button,.row .btn{flex:1}
 .btn{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;background:#25d366;color:#04331a;font-weight:600;text-decoration:none}
@@ -44,7 +50,7 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 #online p{margin:0 0 8px}
 #online button{background:color-mix(in srgb,var(--card) 80%,#fff 12%)}
 #code{font:700 34px/1 "Inter Tight",Inter,sans-serif;letter-spacing:6px;color:var(--soft)}
-#lvlRow button{padding:0 8px}#lvlRow #farbe{flex:0 0 52px;padding:0;background:var(--lt);font-size:30px;line-height:1}
+#lvlRow button{padding:0 8px}#lvlRow #farbe{flex:0 0 52px;padding:0;background:#c79f77;font-size:30px;line-height:1;overflow:hidden}.bild #farbe .f{display:block;width:44px;height:44px;margin:0 auto}
 #ask{position:fixed;left:16px;right:16px;bottom:24px;z-index:9;max-width:420px;margin:0 auto;padding:20px 18px 18px;border-radius:14px;background:var(--card);text-align:center;box-shadow:0 0 0 200vmax rgba(0,28,24,.55)}
 #ask[hidden]{display:none}#ask h2{font:700 26px/1.1 "Inter Tight",Inter,sans-serif;margin:0}#ask p{margin:6px 0 14px}#ask button{width:100%;min-height:52px;margin-top:8px;background:color-mix(in srgb,var(--card) 80%,#fff 12%)}#ask #askJ{background:var(--soft);color:#00463c}
 details{margin-top:18px;background:var(--card);border-radius:10px;padding:10px 14px}
@@ -54,12 +60,11 @@ details ul{margin:8px 0 4px;padding-left:20px}
 @media (orientation:landscape) and (max-height:820px) and (min-width:540px){
 main{--br:min(100svh - 16px,100vw - 304px,760px);max-width:none;display:grid;grid-template-columns:var(--br) minmax(0,360px);grid-template-rows:repeat(11,auto) minmax(0,1fr);justify-content:center;column-gap:16px;padding:8px 12px}
 main>*{grid-column:2}
-#board{grid-column:1;grid-row:1/span 12;width:var(--br);max-width:none;margin:0;align-self:start;position:sticky;top:8px}
-.sq{font-size:calc(var(--br)*.125)}
+#board{--br:inherit;grid-column:1;grid-row:1/span 12;margin:0;align-self:start;position:sticky;top:8px}
 main>.row button{padding:0 8px}
 }
 @media (orientation:landscape) and (max-height:480px) and (min-width:540px){
-h1{font-size:22px;margin:0 0 8px}#status{margin-bottom:2px}.cap{min-height:22px;font-size:20px;line-height:22px}
+h1{font-size:22px;margin:0 0 8px}#status{margin-bottom:2px}.cap{min-height:24px;font-size:20px;line-height:22px}.bild .cap .f{width:24px;height:24px;margin-right:-8px}
 main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15px}#capBot{margin-bottom:6px}details{margin-top:2px}
 #ask{bottom:12px;padding:14px 16px}#ask p{margin:4px 0 6px}#ask button{min-height:46px}
 }
@@ -69,7 +74,7 @@ main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15
 </head>
 <body>
 <main>
-<h1>Mini-Schach 6×6</h1>
+<header><h1>Mini-Schach 6×6</h1><a href="3d/" aria-label="Zum 3D-Spiel">3D</a></header>
 <div class="row" style="margin:0 0 10px">
   <button id="mAi" class="on">Computer</button>
   <button id="mTwo">Zu zweit</button>
@@ -244,10 +249,8 @@ function applyAnim(){
   const a=src.getBoundingClientRect(), b=dst.getBoundingClientRect();
   dst.classList.add('anim');
   if(anim.cap){
-    const g=document.createElement('span');
-    g.className='ghost '+(isW(anim.cap)?'w':'b'); g.textContent=(G[anim.cap.toUpperCase()]||'')+'\uFE0E';
+    dst.insertAdjacentHTML('afterbegin',piece(anim.cap));const g=dst.firstElementChild;g.classList.add('ghost');
     g.style.transition=`opacity ${AD*0.5*rem}ms ease ${AD*0.45*rem}ms, transform ${AD*0.5*rem}ms ease ${AD*0.45*rem}ms`;
-    dst.insertBefore(g,p);
     requestAnimationFrame(()=>{g.style.opacity='0';g.style.transform='scale(.55)';});
   }
   p.style.transition='none';
@@ -289,7 +292,7 @@ function tap(r,c){
   else{sel=null;moves=[];}
   draw();
 }
-const piece=p=>`<span class="${isW(p)?'w':'b'}">${G[p.toUpperCase()]||''}\uFE0E</span>`;
+const piece=p=>`<span class="f ${isW(p)?'w':'b'}" style="--x:${'PRNQK'.indexOf(p.toUpperCase())};--y:${isW(p)?0:1}">${G[p.toUpperCase()]||''}\uFE0E</span>`;
 function draw(){
   const flip=ich()==='b';
   let h='';
@@ -299,7 +302,7 @@ function draw(){
     if(sel&&sel[0]===r&&sel[1]===c)cls.push('s');
     if(S.last&&((S.last[0]===r&&S.last[1]===c)||(S.last[2]===r&&S.last[3]===c)))cls.push('last');
     if(moves.some(x=>x[2]===r&&x[3]===c))cls.push(p?'hit':'dot');
-    h+=`<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}">${p?piece(p):''}</div>`;
+    h+=`<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}" style="grid-area:${i+2}/${j+2}">${p?piece(p):''}</div>`;
   }
   $('board').innerHTML=h;
   applyAnim();
@@ -505,6 +508,9 @@ function moveSound(prev,next){
   sfx(promo?'promote':caps?'capture':'move');
 }
 document.addEventListener('visibilitychange',()=>{const h=document.visibilityState==='hidden';if(AU.el){if(h)AU.el.pause();else if(AU.music)setMusic(true);}if(AU.ctx){if(h)AU.ctx.suspend();else AU.ctx.resume();}});
+
+/* Bilder erst verwenden, wenn beide geladen sind */
+Promise.all(['brett','figuren'].map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=ok;i.onerror=no;i.src='bild/'+n+'.webp?v=1';}))).then(()=>document.body.classList.add('bild')).catch(()=>{});
 
 /* ---------- Bedienung ---------- */
 $('board').addEventListener('click',e=>{const t=e.target.closest('.sq');if(t)tap(+t.dataset.r,+t.dataset.c);});
