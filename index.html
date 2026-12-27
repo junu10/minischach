@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="fassung" content="2">
+<meta name="fassung" content="3">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Mini-Schach 6×6</title>
 <style>
@@ -42,6 +42,7 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 #online{display:none;background:var(--card);border-radius:10px;padding:12px;margin-bottom:10px}
 #online.show{display:block}
 #online p{margin:0 0 8px}
+#online button{background:color-mix(in srgb,var(--card) 80%,#fff 12%)}
 #code{font:700 34px/1 "Inter Tight",Inter,sans-serif;letter-spacing:6px;color:var(--soft)}
 #lvlRow button{padding:0 8px}#lvlRow #farbe{flex:0 0 52px;padding:0;background:var(--lt);font-size:30px;line-height:1}
 #ask{position:fixed;left:16px;right:16px;bottom:24px;z-index:9;max-width:420px;margin:0 auto;padding:20px 18px 18px;border-radius:14px;background:var(--card);text-align:center;box-shadow:0 0 0 200vmax rgba(0,28,24,.55)}
@@ -49,6 +50,20 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 details{margin-top:18px;background:var(--card);border-radius:10px;padding:10px 14px}
 summary{cursor:pointer;font-weight:600}
 details ul{margin:8px 0 4px;padding-left:20px}
+/* Handy quer oder niedriges Fenster: Brett links in voller Höhe, alles andere rechts daneben */
+@media (orientation:landscape) and (max-height:820px) and (min-width:540px){
+main{--br:min(100svh - 16px,100vw - 304px,760px);max-width:none;display:grid;grid-template-columns:var(--br) minmax(0,360px);grid-template-rows:repeat(11,auto) minmax(0,1fr);justify-content:center;column-gap:16px;padding:8px 12px}
+main>*{grid-column:2}
+#board{grid-column:1;grid-row:1/span 12;width:var(--br);max-width:none;margin:0;align-self:start;position:sticky;top:8px}
+.sq{font-size:calc(var(--br)*.125)}
+main>.row button{padding:0 8px}
+}
+@media (orientation:landscape) and (max-height:480px) and (min-width:540px){
+h1{font-size:22px;margin:0 0 8px}#status{margin-bottom:2px}.cap{min-height:22px;font-size:20px;line-height:22px}
+main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15px}#capBot{margin-bottom:6px}details{margin-top:2px}
+#ask{bottom:12px;padding:14px 16px}#ask p{margin:4px 0 6px}#ask button{min-height:46px}
+}
+@media (orientation:landscape) and (max-height:820px) and (min-width:540px) and (max-width:700px){main>.row button{padding:0 4px;font-size:14px}main>.row{gap:6px}#lvlRow #farbe{flex-basis:44px;font-size:28px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
