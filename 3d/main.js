@@ -47,18 +47,18 @@ function draw(){
   else t=NAME[S.turn]+' ist am Zug';
   st.textContent=t;st.className=cls;if(Date.now()>=hinweis){sub.textContent=s;sub.className='';uhrzeit();}
   $('undo').disabled=!zurueck();$('tip').hidden=S.mode!=='ai'&&S.mode!=='puz';$('grB').hidden=S.mode!=='net';if(S.mode!=='net')$('grP').hidden=true;$('again').lastChild.textContent=S.mode==='puz'?'Nächstes':'Neu';
-  $('zeitB').lastElementChild.textContent=zeit?zeit+' min':'aus';$('zeitB').setAttribute('aria-pressed',!!zeit);$('zeitB').setAttribute('aria-label',zeit?'Zeit: '+zeit+' Minuten für jeden':'Ohne Zeit');
+  $('zeitB').lastElementChild.textContent=zeit?zeit+' min':'Zeit aus';$('zeitB').setAttribute('aria-pressed',!!zeit);$('zeitB').setAttribute('aria-label',zeit?'Zeit: '+zeit+' Minuten für jeden':'Ohne Zeit');
   {const b=$('drehB');b.hidden=S.mode!=='two';b.setAttribute('aria-pressed',dreh);b.querySelector('use').setAttribute('href','#iDreh'+(dreh?'':'Aus'));}
   $('again').disabled=S.mode==='net'&&!(net&&net.ready()&&S.last);
   for(const[ids,an,n,i]of[[['sfxB','sfxH'],audio.on,'Ton','#iTon'],[['musB','musH'],audio.music,'Musik','#iMusik']])for(const id of ids){const b=$(id);b.lastElementChild.textContent=n+(an?' an':' aus');b.setAttribute('aria-pressed',an);b.querySelector('use').setAttribute('href',i+(an?'':'Aus'));}
-  {const n=STUFE[level]||STUFE.mid,b=$('lv');b.firstElementChild.textContent=n;b.setAttribute('aria-label','Stufe: '+n+'. Antippen zum Ändern');}
+  for(const l in STUFE)$('lv-'+l).setAttribute('aria-pressed',l===level);$('held').dataset.f=farbe;
   {const b=$('fb');b.dataset.f=farbe;b.lastElementChild.textContent=NAME[farbe];b.setAttribute('aria-label','Du spielst '+NAME[farbe]+'. Antippen zum Ändern');}
   $('pMain').classList.toggle('has',!($('resume').hidden=!(playing||store.get('game')||store.get('net'))));
 }
 const marks=()=>world.mark(sel,moves,S.last,S.b);
 function save(){if(S.mode!=='net'&&S.mode!=='puz'&&!q.has('finale'))store.set('game',S.win?null:{S,level});}
 const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
-function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,m:!$('pMain').hidden?$('ctl').offsetHeight:document.querySelector('.sheet:not([hidden])')?.offsetHeight,mt:!$('pMain').hidden?$('hd').offsetHeight:0,mr:(document.querySelector('#menu>section:not([hidden])')?.getBoundingClientRect().right)||0});}
+function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q});}
 /* Wer sitzt unten? Gegen den Computer und online die eigene Farbe, zu zweit am selben Gerät immer der Spieler am Zug – oder bei ausgeschaltetem „Drehen“ durchgehend Weiß */
 const unten=()=>S.mode==='two'?dreh&&S.turn==='b':me==='b';
 function side(snap){blick=unten();world.setSide(blick,snap);setFlip(blick);}
@@ -71,11 +71,13 @@ function begin(state,intro=true,sanft=false){
   if(S.win)end(false);else ai(intro);
 }
 const offen=S=>!S.win&&(S.z===undefined||S.mode==='net'?!!S.last:S.z>(S.me==='b'?1:0)),laeuft=()=>playing&&offen(S); // offen: angefangen und noch nicht zu Ende. Der erste Zug des Computers allein zählt nicht
+let blendT=0;
+function blende(an){const m=$('menu');clearTimeout(blendT);if(an){if(m.hidden){m.hidden=false;m.offsetWidth;}m.classList.remove('weg');}else{m.classList.add('weg');blendT=setTimeout(()=>{m.hidden=true;},420);}} // Die Startseite blendet über dem Brett ein und aus
 function show(p){ // p: null = Brett, sonst Menüseite
   const aus=p==='pMain'&&playing&&(S.win||S.mode==='puz')&&S.mode!=='net';if(aus){gid++;ducken(false);playing=lock=false;S=fresh(S.mode==='puz'?'ai':S.mode);hist=[];sel=null;moves=[];} // zu Ende gespielt: Die Startseite zeigt wieder die Grundstellung
-  zu(null);inMenu=!!p;$('hud').hidden=!!p;$('menu').hidden=!p;for(const i of['pMain','pNet','pRules'])$(i).hidden=i!==p;
+  zu(null);inMenu=!!p;$('hud').hidden=!!p;blende(!!p);for(const i of['pMain','pNet','pRules'])$(i).hidden=i!==p;
   if(p)$('end').hidden=true;else if(S.win&&playing)$('end').hidden=false;
-  draw();pads();world.setMenu(!!p);if(aus){world.setBoard(S,true);marks();}if(!p)side(true);
+  draw();pads();world.setMenu(!!p);if(aus){world.setBoard(S,false);marks();}if(!p)side(true);
 }
 async function play(m,remote){
   const g=gid,p=S.b[m[0]][m[1]],cap=S.b[m[2]][m[3]],n=next(S,m),ch=n.b[m[2]][m[3]];
@@ -145,7 +147,7 @@ async function neu(){
 }
 /* Online: nächste Partie mit getauschten Farben. Hat der Gegner noch die alte Fassung, bleiben sie gleich */
 function revanche(){if(!net||!net.ready())return;gefragt=0;const hc=S.hc==='b'?'b':'w',n={...fresh('net'),hc:netInfo.v2?(hc==='w'?'b':'w'):hc};net.send(n);hist=[];begin(n);}
-const waehle=f=>{farbe=f;store.set('farbe',f);world.setHeld(f==='b');draw();};
+const waehle=f=>{farbe=f;store.set('farbe',f);draw();};
 /* Startseite: Was geht verloren, wenn man jetzt etwas Neues anfängt? */
 async function darf(){
   const g=store.get('game'),n=S.mode==='net'&&laeuft();if(!n&&!(playing?laeuft():g&&g.S&&offen(g.S)))return true;
@@ -192,7 +194,7 @@ function leaveNet(){if(net)net.stop();store.set('net',null);}
 function init(){
   window.belegt=()=>playing||!inMenu||!!(net&&net.code); // dann lädt sich die Seite nicht von selbst neu (siehe index.html)
   const on=(i,f)=>$(i).addEventListener('click',()=>{unlock();sfx('ui');f();});
-  on('lv',()=>{const L=Object.keys(STUFE);level=L[(L.indexOf(level)+1)%L.length];store.set('level',level);draw();});
+  for(const l in STUFE)on('lv-'+l,()=>{level=l;store.set('level',l);draw();});
   on('fb',()=>waehle(farbe==='w'?'b':'w'));
   on('go',async()=>{if(!await darf())return;leaveNet();hist=[];begin(neuAi());});
   document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');show('pMain');}));
@@ -218,8 +220,11 @@ function init(){
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});
   addEventListener('gesturestart',e=>e.preventDefault()); // iPhone: Seite nicht mit zwei Fingern vergrößern
   const bg=()=>{const c=getComputedStyle(document.body).backgroundColor;world.setBg(c);const t=document.querySelector('meta[name=theme-color]');if(t)t.content=c;};bg();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',bg);
-  world.setHeld(farbe==='b',true);world.setBoard(S,true);show('pMain');
-  $('load').style.opacity=0;setTimeout(()=>$('load').remove(),700);
+  world.setBoard(S,false);show('pMain');
+  // Springer: Antippen wählt die Farbe, ab und zu läuft ein Streifen Zeichnung darüber
+  const held=$('held');held.style.setProperty('--a','104%');const band=()=>{if(inMenu&&!document.hidden&&!$('pMain').hidden&&!held.classList.contains('band'))held.classList.add('band');};held.addEventListener('animationend',()=>held.classList.remove('band'));setInterval(band,9000);
+  held.addEventListener('click',e=>{const f=e.clientX<held.getBoundingClientRect().left+held.offsetWidth/2?'w':'b';unlock();sfx('select',{r:f==='w'?1.2:.85});if(f===farbe)band();else waehle(f);});
+  $('load').hidden=true;const w=window.wartend;window.wartend=false;if(w&&$(w))setTimeout(()=>$(w).click(),30);
   const h=cleanCode(location.hash.slice(1));
   if(h.length===5){history.replaceState(null,'',location.pathname+location.search);const n=store.get('net');join(h,!!(n&&n.code===h&&n.host));}
   // Adresse mit ?finale: Probestellung, in der beide Damen sofort den König schlagen können. Gespeicherte Partien bleiben unberührt
@@ -230,8 +235,8 @@ function init(){
 /* ---------- Start: erst laden, dann aufbauen ---------- */
 async function start(){
   const c=document.createElement('canvas');if(!c.getContext('webgl2'))throw Object.assign(Error('webgl'),{gl:true});
-  const A=await loadAssets(p=>{$('bal').style.transform='scaleX('+p+')';});
+  const A=await loadAssets(p=>{$('bal').style.transform='scaleX('+p+')';$('held').style.setProperty('--a',(-4+92*p)+'%');});
   world=createWorld($('cv'),sfx,A,{onTap:tap,onUhr:()=>uhrzeit(),onAblauf:c=>ablauf(c),leise:ducken,buzz:p=>{if(audio.on&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}},manual:q.has('manual'),level:q.has('q')?+q.get('q'):undefined});
   init();
 }
-start().catch(e=>{console.error(e);$('load')?.remove();$('menu').hidden=true;$('fail').hidden=false;if(!e.gl){$('failT').textContent='Das Laden hat nicht geklappt. Prüfe deine Verbindung und lade die Seite neu.';$('failH').textContent='Ups';}});
+start().catch(e=>{console.error(e);$('load').hidden=true;$('menu').hidden=true;$('fail').hidden=false;if(!e.gl){$('failT').textContent='Das Laden hat nicht geklappt. Prüfe deine Verbindung und lade die Seite neu.';$('failH').textContent='Ups';}});

@@ -1,0 +1,20 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Springer für die Startseite</title><body style="margin:0;background:#00463c">
+<script type="importmap">{"imports":{"three":"../../3d/lib/three.module.min.js"}}</script>
+<script type="module">
+// Zeichnet die Springer der Startseite mit durchsichtigem Hintergrund, einmal lackiert und einmal als CAD-Zeichnung. springer.mjs macht daraus die Bilder
+import * as THREE from 'three';import {loadAssets} from '../../3d/assets.js';import {buildPieces,flaeche,uGrund} from '../../3d/pieces.js';import {uBild,uPx,uStrich,uSL,linienMat} from '../../3d/linien.js';
+const B=1600,H=1840,A=await loadAssets(),r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:true});r.setPixelRatio(1);r.setSize(B,H);r.toneMapping=THREE.NeutralToneMapping;r.setClearColor(0,0);document.body.append(r.domElement);
+const s=new THREE.Scene(),e=new THREE.Scene(),pan=(c,i,x,y,z,w,h)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);e.add(m);};
+e.background=new THREE.Color(.20,.24,.23);pan(0xffffff,6,-7,11,8,6,6);pan(0xf4f8ff,5.5,13,6,-6,2.2,10);pan(0xffffff,2.2,2,5,15,12,3);pan(0xf4f8ff,4.5,-14,5,-3,2.0,12);pan(0xffffff,3.0,15,4,2,1.6,12);pan(0xffffff,3.0,-4.4,13,-5.2,5.2,4.6);
+s.environment=new THREE.PMREMGenerator(r).fromScene(e,.004,.1,100).texture;s.environmentIntensity=.40;const sun=new THREE.DirectionalLight(0xfff5e8,3.3);sun.position.set(-5.2,8.3,5.6);s.add(sun);
+const set=buildPieces(A),cam=new THREE.PerspectiveCamera(17,B/H,.1,60);uBild.value.set(400,460);uPx.value=4;uGrund.value.set('#0b5a4c');const X=100.5;
+/* w: weiß, draht: als Zeichnung, dreh: Blickrichtung, x: Verschiebung */
+window.male=(w,draht,dreh,o={})=>{for(const q of s.children.slice())if(q.isMesh)s.remove(q);const g=set.voll.N,mats=[],lin=(geo,c,b)=>{const l=new THREE.Mesh(geo,linienMat({vor:.002,...c,breite:b}));l.frustumCulled=false;return l;};let m;
+  if(draht){m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:w?'#e6f5c8':'#02231d',transparent:true,opacity:w?.15:.66}));const z=new THREE.Mesh(g,new THREE.MeshBasicMaterial({colorWrite:false}));z.renderOrder=-5;m.add(z); // verdeckt, was hinten liegt
+    const hin=(geo,c,b,a)=>{const l=lin(geo,{farbe:c,misch:true},b);l.material.uniforms.uA.value=a;l.material.depthTest=false;return l;};
+    m.add(hin(set.draht.N,w?'#e6f5c8':'#79ab99',.7,.16),lin(set.draht.N,{farbe:w?'#e6f5c8':'#86b9a7'},.95),lin(set.kante.N,{farbe:w?'#fdfff6':'#c4e6d9'},1.5));}
+  else{m=new THREE.Mesh(g,flaeche(w));m.add(lin(set.kante.N,{licht:w?['#1d2a25','#080f0d']:['#eaf5f1','#71857f'],farbe:'#fff'},w?1.05:.95));}
+  m.frustumCulled=false;m.position.set(X,0,.5);m.rotation.y=dreh;s.add(m);m.updateMatrixWorld();const el=o.el??.10,d=o.d??6.6,y=o.y??.60;cam.position.set(X+(o.x||0),y+Math.sin(el)*d,.5+Math.cos(el)*d);cam.lookAt(X+(o.x||0),y,.5);cam.updateMatrixWorld();cam.updateProjectionMatrix();
+  uStrich.value=1;uSL.value.copy(sun.position).normalize().transformDirection(cam.matrixWorldInverse);r.toneMappingExposure=w?1.12:1.18;r.render(s,cam);return r.domElement.toDataURL('image/png');};
+window.fertig=true;
+</script>

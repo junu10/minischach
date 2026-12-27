@@ -45,21 +45,21 @@ export function createWorld(canvas,sfx,A,opt={}){
     
     const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(s,.008,.1,100).texture;pm.dispose();};licht();
   scene.environmentIntensity=.46;
-  const rig=new THREE.Group();scene.add(rig);let rigA=0,heldT=0,heldA=0; // heldT, heldA: Startbild, 0 = Weiß unten, PI = Schwarz unten (Ziel und Stand)
+  const rig=new THREE.Group();scene.add(rig);let rigA=0;
   const sun=new THREE.DirectionalLight(0xfff5e8,2.9);sun.position.set(-5.2,9.3,3.5);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-5.6,right:5.6,top:5.6,bottom:-5.6,near:3,far:19});sun.shadow.bias=-.0006;sun.shadow.normalBias=.022;rig.add(sun,sun.target);uSchM.value=sun.shadow.matrix;
 
   /* ---------- Zeichenfläche: das Grün des 2D-Spiels mit Konstruktionsraster ---------- */
-  const uBg=uGrund,uWeit={value:0}; // uWeit: 1 auf der Startseite. Dort blickt man flacher und weiter, der helle Bereich reicht dann weiter nach hinten, damit alles so grün wirkt wie im Spiel
+  const uBg=uGrund;
   const sky=new THREE.Mesh(new THREE.SphereGeometry(120,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uBg},vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform vec3 uBg;varying vec3 vD;void main(){float y=normalize(vD).y;gl_FragColor=vec4(uBg*mix(.62,1.35,smoothstep(0.,.42,y)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-4;scene.add(sky);
   const deskM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.94,metalness:0,envMapIntensity:.7});
-  deskM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uBg,uPx,uWeit});
+  deskM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uBg,uPx});
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=(modelMatrix*vec4(position,1.)).xz;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-uniform vec3 uBg;uniform float uPx,uWeit;varying vec2 vQ;
+uniform vec3 uBg;uniform float uPx;varying vec2 vQ;
 float raster(vec2 q,float b){vec2 d=max(fwidth(q),1e-5),a=abs(fract(q-.5)-.5)/d;b*=uPx*.5;vec2 l=1.-smoothstep(vec2(b-.5),vec2(b+.5),a);return max(l.x,l.y)*(1.-smoothstep(.12,.42,max(d.x,d.y)*uPx));}`)
       .replace('#include <color_fragment>',`#include <color_fragment>
-float rd=length(vQ*vec2(1.,.86))*mix(1.,.5,uWeit),bk=length(max(abs(vQ)-vec2(3.2),0.));vec3 gr=uBg*mix(1.46,.52,smoothstep(1.5,11.,length(vQ*vec2(1.,.86)+vec2(1.1,-.5))*mix(1.,.5,uWeit))),li=uBg*1.15+vec3(.10,.125,.10);
+float rd=length(vQ*vec2(1.,.86)),bk=length(max(abs(vQ)-vec2(3.2),0.));vec3 gr=uBg*mix(1.46,.52,smoothstep(1.5,11.,length(vQ*vec2(1.,.86)+vec2(1.1,-.5)))),li=uBg*1.15+vec3(.10,.125,.10);
 float ra=max(raster(vQ*5.,.36)*.36,raster(vQ,.5)*.9)*(1.-smoothstep(6.,15.,rd));diffuseColor.rgb=mix(gr,li,ra)*mix(.44,1.,smoothstep(0.,.75,bk));`)
       .replace('#include <aomap_fragment>','reflectedLight.directSpecular=reflectedLight.indirectSpecular=vec3(0.);')
       .replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,uBg*.62,smoothstep(9.,22.,rd));\n#include <opaque_fragment>');};
@@ -150,7 +150,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   const BLICK=.60,ob={a:0,flach:1,tilt:0,x:0,z:-1,off:0,yaw:0,cot:0,q:new THREE.Quaternion()};
   const ss=new THREE.Vector2(); // Lichtrichtung am Bildschirm
   const _e=new THREE.Euler(0,0,0,'ZXY'),_q=new THREE.Quaternion(),_t=new THREE.Quaternion(),_o=new THREE.Vector3(),_s=new THREE.Vector3(),v3=new THREE.Vector3(),ax=new THREE.Vector3(),_m=new THREE.Matrix4();
-  function oblique(){const d=camera.getWorldDirection(_s),h=Math.hypot(d.x,d.z)||1e-6,el=Math.asin(clamp(-d.y,.02,1));ob.x=d.x/h;ob.z=d.z/h;const m=1-mb*mb*(3-2*mb);ob.tilt=Math.max(0,el-BLICK)*m;ob.cot=Math.cos(el)/Math.sin(el);ob.a=Math.atan2(ob.x,ob.z);ob.flach=ob.tilt>0?lerp(1,Math.sin(BLICK)/Math.sin(el),.8):1;ob.off=-.21*clamp((el-.75)/.3,0,1)*m;ob.yaw=cam.az*m;ax.set(ob.z,0,-ob.x);uAuf.value.setFromMatrix4(_m.makeRotationAxis(ax,-ob.tilt));uSchub.value.set(ob.x*ob.cot,-1,ob.z*ob.cot).multiplyScalar(.35*Math.sin(ob.tilt));uSL.value.copy(sun.position).applyAxisAngle(_s.set(0,1,0),rigA).transformDirection(camera.matrixWorldInverse);ss.copy(uSL.value).normalize();}
+  function oblique(){const d=camera.getWorldDirection(_s),h=Math.hypot(d.x,d.z)||1e-6,el=Math.asin(clamp(-d.y,.02,1));ob.x=d.x/h;ob.z=d.z/h;ob.tilt=Math.max(0,el-BLICK);ob.cot=Math.cos(el)/Math.sin(el);ob.a=Math.atan2(ob.x,ob.z);ob.flach=ob.tilt>0?lerp(1,Math.sin(BLICK)/Math.sin(el),.8):1;ob.off=-.21*clamp((el-.75)/.3,0,1);ob.yaw=cam.az;ax.set(ob.z,0,-ob.x);uAuf.value.setFromMatrix4(_m.makeRotationAxis(ax,-ob.tilt));uSchub.value.set(ob.x*ob.cot,-1,ob.z*ob.cot).multiplyScalar(.35*Math.sin(ob.tilt));uSL.value.copy(sun.position).applyAxisAngle(_s.set(0,1,0),rigA).transformDirection(camera.matrixWorldInverse);ss.copy(uSL.value).normalize();}
   function pose(p,x,y,z){const a=ob.tilt*p.k,lift=FOOT[p.type]*Math.sin(a)*p.s*.94,f=ob.off*p.k*p.s-lift*ob.cot;_e.set(p.rx,p.ry+ob.yaw*p.k,p.rz,'ZXY');
     _q.setFromAxisAngle(ax,a).multiply(_t.setFromEuler(_e));if(p.kipp)_q.premultiply(p.kipp);p.m.matrix.compose(_o.set(x+ob.x*f,y+lift,z+ob.z*f),_q,_s.setScalar(Math.max(.0001,p.s)));p.m.matrixWorldNeedsUpdate=true;p.b.position.x=x+ob.x*ob.off*p.k*p.s;p.b.position.z=z+ob.z*ob.off*p.k*p.s;}
   function makePiece(ch){const ice=isW(ch),type=ch.toUpperCase(),m=new THREE.Mesh(set.voll[type],flaeche(ice)),k=new THREE.Mesh(set.kante[type],KM[+ice]);m.castShadow=m.receiveShadow=true;m.customDepthMaterial=SM;m.matrixAutoUpdate=k.matrixAutoUpdate=false;m.add(k);
@@ -159,7 +159,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function schneide(p,voll,draht,tw=0,bx=0,bz=0,roS=1,roD=1){
     if(voll===null){if(!p.schnitt)return;const c=p.schnitt;p.schnitt=null;p.m.material=c.m0;p.m.customDepthMaterial=p.frei?undefined:SM;p.l.material=KM[+p.ice];p.m.remove(p.d);p.d.material.dispose();c.m.dispose();c.t.dispose();c.k.dispose();p.d=null;p.m.castShadow=true;p.grund=0;return;}
     if(!p.schnitt){const m=flaeche(p.ice,true),u=m.userData.u;if(p.frei)u.uKipp.value=0;const t=schattenMat(u),k=kantenMat(p.ice),c={m,t,k,u,m0:p.m.material};p.schnitt=c;p.m.material=m;p.m.customDepthMaterial=t;p.l.material=k;p.d=new THREE.Mesh(set.draht[p.type],drahtMat(p.ice?'w':'b'));p.d.matrixAutoUpdate=false;p.m.add(p.d);}
-    const c=p.schnitt,h=HEIGHT[p.type],y=voll>=1?9:voll<=0?-9:voll*h,d=p.d.material.uniforms;c.voll=voll;c.draht=draht;c.m.visible=c.k.visible=voll>0;c.form=tw+bx*7+bz*13+roS*3+roD*5;const ro=roD<1||roS<1;c.u.uRo.value=roS;c.k.uniforms.uRo.value.set(-1,roS<1?roS:2);c.u.uEb.value.set(-9,y);c.k.uniforms.uE.value.set(-9,y);if(ro)d.uE.value.set(-9,9);else d.uE.value.set(voll*h,draht*h+.001);d.uRo.value.set(ro?roS:-1,ro?Math.min(roD,.9999):2);d.uForm.value.x=tw;d.uBieg.value.set(bx,bz);p.m.castShadow=voll>.02&&roS>.6;p.grund=1-(ro?Math.max(roS,.25*roD):Math.max(voll,.25*draht));
+    const c=p.schnitt,h=HEIGHT[p.type],y=voll>=1?9:voll<=0?-9:voll*h,d=p.d.material.uniforms;c.voll=voll;c.draht=draht;c.m.visible=c.k.visible=voll>0;c.form=tw+bx*7+bz*13+roS*3+roD*5;const ro=roD<1||roS<1;c.u.uRo.value=roS;c.k.uniforms.uRo.value.set(-1,roS<1?roS:2);c.u.uEb.value.set(-9,y);c.k.uniforms.uE.value.set(-9,y);if(ro)d.uE.value.set(-9,9);else d.uE.value.set(voll*h,draht*h+.001);d.uRo.value.set(ro?roS:-1,ro?Math.min(roD,.9999):2);d.uForm.value.x=tw;d.uBieg.value.set(bx,bz);p.d.visible=ro||draht>0;p.m.castShadow=voll>.02&&roS>.6;p.grund=1-(ro?Math.max(roS,.25*roD):Math.max(voll,.25*draht));
   }
   const neu=p=>p.akt=(p.akt||0)+1; // jede neue Drahtbewegung löst die vorige derselben Figur ab
   const kill=p=>{neu(p);schneide(p,null);if(p.n){p.m.remove(p.n);p.n.material.dispose();p.n=null;}scene.remove(p.m,p.b);p.m.material.dispose();};
@@ -380,48 +380,30 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   async function zeigen(m){const p=at(m[0],m[1]);if(!p)return;const h=HEIGHT[p.type],mat=drahtMat('t',{misch:true}),g=drahtbild(set.draht[p.type],mat,set.voll[p.type].boundingBox,p.m.matrix),u=mat.uniforms,q={type:p.type,k:1,s:1,rx:0,ry:p.ry,rz:0,m:g.m,b:{position:new THREE.Vector3()}},x0=X(m[1]),z0=Z(m[0]),x1=X(m[3]),z1=Z(m[2]),hoch=p.type==='N'?.8:.12,da=()=>draehte.includes(g);zeigt=g;
     for(let i=0;i<3&&da();i++){await tween(.72,t=>{if(!da())return;const e=calm?1:E.io(t);pose(q,lerp(x0,x1,e),.04+4*e*(1-e)*hoch,lerp(z0,z1,e));g.a=Math.min(1,t*5)*.95;u.uA.value=g.a;u.uE.value.set(-99,99);});if(i<2){await wait(.34);await tween(.26,t=>{if(!da())return;g.a=.95*(1-t);u.uA.value=g.a;u.uE.value.x=h*t;});}}
   }
-  /* Gelegentlich auf dem Startbild: Eine Welle läuft durch das Brett, die Figuren werden zu Draht und wieder fest */
-  const PAUSE=12;let bis=6,dran=0; // bis: Sekunden bis zum nächsten Mal
-  function schau(k){if(k===3){if(!calm)abtasten();return;}const weite=k===1?p=>Math.hypot(p.x,p.z)/3.6:k===0?p=>(p.x+3)/6:p=>(3-p.z)/6;
-    if(k===1)welle(0,0,{hoch:.34,breit:.5,weit:5.4,d:1.7,a:1});else welle(k===0?-60:0,k===0?0:60,{von:56.4,weit:7.2,hoch:.34,breit:.5,d:1.8,a:1});
-    for(const p of pieces.slice()){const w=Math.max(0,weite(p));wait(.12+w*.85).then(()=>abbauen(p,.40)).then(ok=>ok&&schwingen(p,.62,.25,.05)).then(()=>{if(pieces.includes(p)&&p.schnitt&&p.schnitt.voll===0)return aufbauen(p,.62);});}
-  }
-
   /* Zeichnungsansicht an und aus: Eine Abtastlinie läuft von links nach rechts durchs Bild */
   const quer0=()=>{const a=pose0?pose0.az:0;uPl.value.x=Math.cos(a);uPl.value.y=-Math.sin(a);},netze=()=>{for(const p of[...pieces,...trophies])planNetz(p);};
   function planFest(){wisch=0;uPl.value.z=uPl.value.w=-99;if(planAn)uPl.value.w=99;netze();bild=0;}
   function plan(an){if(an===planAn)return;planAn=an;if(calm){planFest();wake();return;}const id=wisch=++wischN;quer0();const u=uPl.value;u.z=an?-99:-6.8;u.w=an?-6.8:99;netze();sfx('schnitt',{v:.4,r:1.2});tween(1.15,t=>{if(wisch===id)u[an?'w':'z']=lerp(-6.8,6.8,E.weich(t));}).then(()=>{if(wisch===id)planFest();});}
   let wischN=0;
-  /* Startseite: Ein Streifen Zeichnung wandert über das Brett */
-  function abtasten(){const id=wisch=++wischN;quer0();const u=uPl.value;u.z=-9.4;u.w=-6.6;netze();tween(3.0,t=>{if(wisch===id){const x=lerp(-6.6,9.4,E.io(t)*.35+t*.65);u.w=x;u.z=x-2.8;}}).then(()=>{if(wisch===id)planFest();});}
 
   /* ---------- Kamera ---------- */
   /* Eine Kamerastellung: Winkel az, Neigung el, Bildwinkel fov, Blickpunkt x y z, s = Logarithmus der Bildhöhe in Feldern am Blickpunkt, ox oy = Verschiebung in Bildpunkten */
   const cam={az:0,azT:0,el:1,elT:1,zoom:1,zoomT:1,fit:14,home:1,side:0,offY:0,fov:24,uhr:true};
-  let W=1,H=1,menu=true,stufe=0,pads={t:90,b:90},level=0,mb=1; // mb: 1 = Startbild, 0 = Spiel
+  let W=1,H=1,menu=true,pads={t:90,b:90},level=0; // menu: Die Startseite liegt darüber, solange ruht die Grafik
   const VIEWS=[[1.2,1.08],[1.48,1.48],[.86,.72],[1.2,1.08]]; // die vierte ist die CAD-Zeichnung
   let view=0;try{view=clamp(+localStorage.getItem('ms3d-view')||0,0,3);}catch(e){}
-  const HERO={az:-.22,el:.72,fov:20,x:0,y:.1,z:.1,s:3,ox:0,oy:0};
   const gross=(d,fov)=>Math.log(2*d*Math.tan(fov*Math.PI/360)),nahe=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a)),sanft=t=>t*t*(3-2*t);
   const misch=(a,b,e)=>{const p={az:lerp(a.az,nahe(a.az,b.az),e)};for(const k of['el','fov','x','y','z','s','ox','oy'])p[k]=lerp(a[k],b[k],e);return p;};
   function place(c,az,el,d,x=0,y=0,z=0){c.position.set(x+Math.sin(az)*Math.cos(el)*d,y+Math.sin(el)*d,z+Math.cos(az)*Math.cos(el)*d);c.lookAt(x,y,z);}
   /* Kamera wirklich dorthin stellen */
-  function stellen(P,wx=0,wy=0,roll=0){camera.fov=P.fov;camera.aspect=W/H;camera.near=mb>0||R.w>0?.4:1;place(camera,P.az,Math.max(.05,P.el),Math.exp(P.s)/(2*Math.tan(P.fov*Math.PI/360)),P.x,P.y,P.z);if(roll)camera.rotateZ(roll);camera.setViewOffset(W,H,vo.x=P.ox+wx,vo.y=P.oy+wy,W,H);camera.updateProjectionMatrix();camera.updateMatrixWorld();}
+  function stellen(P,wx=0,wy=0,roll=0){camera.fov=P.fov;camera.aspect=W/H;camera.near=R.w>0?.4:1;place(camera,P.az,Math.max(.05,P.el),Math.exp(P.s)/(2*Math.tan(P.fov*Math.PI/360)),P.x,P.y,P.z);if(roll)camera.rotateZ(roll);camera.setViewOffset(W,H,vo.x=P.ox+wx,vo.y=P.oy+wy,W,H);camera.updateProjectionMatrix();camera.updateMatrixWorld();}
   /* Größe und Verschiebung, mit denen alle Punkte genau in ein Rechteck am Bildschirm passen */
   function passt(P,pts,x0,y0,x1,y1){
     camera.fov=P.fov;camera.aspect=W/H;camera.clearViewOffset();camera.updateProjectionMatrix();let lo=4,hi=220,q;
     const box=d=>{place(camera,P.az,P.el,d,P.x,P.y,P.z);camera.updateMatrixWorld();const r=[1e9,1e9,-1e9,-1e9];for(const[x,y,z]of pts)punkt(r,x,y,z);return r;};
     for(let i=0;i<22;i++){const d=(lo+hi)/2;q=box(d);if(q[2]-q[0]>x1-x0||q[3]-q[1]>y1-y0)lo=d;else hi=d;}q=box(hi);if(pose0)stellen(pose0);return{...P,s:gross(hi,P.fov),ox:(q[0]+q[2])/2-(x0+x1)/2,oy:(q[1]+q[3])/2-(y0+y1)/2};
   }
-  /* Startbild: Blick schräg von oben, das ganze Brett so groß wie möglich im freien Platz neben bzw. über den Knöpfen. Hohe Blätter wie die Regeln legen sich einfach davor.
-     ECK: Ecken des Bretts und Köpfe der Figuren, frei: dieser Platz mit etwas Rand */
-  const ECK=[-1,1].flatMap(a=>[-1,1].flatMap(b=>[[3.22*a,0,3.22*b],[3.22*a,-.42,3.22*b],[2.6*a,HEIGHT.R,2.6*b],[1.5*a,HEIGHT.N,2.6*b],[.5*a,HEIGHT.K,2.6*b]]));let frei=[0,0,1,1];
-  function fitHero(){
-    const wide=W>H&&W>=540,x=wide?(pads.mr||W*.4)+W*.01:0,y=wide?H*.03:(pads.mt||H*.03),z=wide?H*.97:H-(pads.m>H*.6?H*.42:pads.m||H*.42),mw=(W-x)*(wide?.03:.0175),mh=(z-y)*.025;
-    frei=[x+mw,y+mh,W-mw,z-mh];Object.assign(HERO,passt({...HERO,az:wide?-.30:-.16,el:wide?.56:.62,fov:36},ECK,...frei));
-  }
   function fitCam(){
-    fitHero();
     const port=H>W;cam.fov=port?17:22;cam.home=VIEWS[view][port?0:1];camera.fov=cam.fov;camera.aspect=W/H;camera.clearViewOffset();camera.updateProjectionMatrix();
     const T=pads.t,B=pads.b,av=Math.max(.3,1-(T+B)/H);let lo=7,hi=90,y0,y1;
     for(let i=0;i<22;i++){const d=(lo+hi)/2;place(camera,0,cam.home,d);camera.updateMatrixWorld();let mx=0;y0=9;y1=-9;
@@ -430,16 +412,6 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     cam.fit=hi;const cy=(y0+y1)/2,want=(B-T)/H-(port?Math.max(0,av-(y1-y0)/2)*.5:0);cam.offY=(want-cy)*H/2;
     cam.uhr=!port;cam.uz=-5.6;if(port)for(const z of[-5.6,-5.45,-5.3,-5.15]){v3.set(0,TABLE+1.16,z-.5).project(camera);if((1-v3.y)/2*H-cam.offY>T-13){cam.uhr=true;cam.uz=z;break;}}wake(); // Uhr so weit zum Brett rücken, dass sie frei unter der Schrift steht, sonst weglassen
   }
-  /* Startseite: Die Kamera steht still. Mit dem Finger lässt sich das Brett drehen, aber nicht zoomen; kurz nach dem Loslassen kehrt sie zurück */
-  const hand={w:0,an:false,ruhe:9,p:null,vaz:0,vel:0},ruck={s:0,ox:0,oy:0,el:0};
-  function menuP(dt){
-    let P={...HERO,az:HERO.az+heldA};if(heldA!==heldT)P=passt(P,ECK,...frei); // auch beim Umdrehen bleibt das ganze Brett im Bild
-    if(hand.w>0){const h=hand.p;
-      if(!hand.an){h.az+=hand.vaz*dt;h.el+=hand.vel*dt;const k=Math.exp(-dt*3.1);hand.vaz*=k;hand.vel*=k;}h.el=clamp(h.el,.06,1.5);const z=passt({...HERO,az:h.az,el:h.el},ECK,...frei),q=1-Math.exp(-dt*9);for(const k of['s','ox','oy'])h[k]+=(z[k]-h[k])*q; // auch gedreht bleibt immer das ganze Brett im Bild
-      hand.ruhe+=dt;if(hand.an||hand.ruhe<4)hand.w=1;else hand.w=Math.max(0,hand.w-dt/2.4);P=misch(P,h,sanft(hand.w));}
-    const k=Math.exp(-dt*4.5);for(const q in ruck){ruck[q]*=k;P={...P,[q]:P[q]+ruck[q]};}return P;
-  }
-  function greifen(){if(hand.w<1){hand.p={...menuP(0)};hand.vaz=hand.vel=0;}hand.w=1;hand.ruhe=0;wake();}
   /* Regie beim Königsschlag: eigene Kamerafahrt, danach geht es sanft zurück in die Spielansicht */
   const R={w:0,wT:0,p:null,t:0,laeuft:false};
   function schwenk(ziel,d,e=E.weich){if(menu)return wait(d,true);const a={...(R.w>0?R.p:pose0)};R.p=a;R.w=R.wT=1;R.laeuft=true;const id=R.id=(R.id||0)+1;return tween(d,t=>{if(R.id===id)R.p=misch(a,ziel,e(t));},true);}
@@ -447,19 +419,15 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   const vo={x:0,y:0};let pv=[],still=0,pose0=null;
   function updateCam(dt){
     const f=1-Math.exp(-dt*5),g=1-Math.exp(-dt*3.2);cam.az+=(cam.azT-cam.az)*g;cam.el+=(cam.elT-cam.el)*f;cam.zoom+=(cam.zoomT-cam.zoom)*f;if(Math.abs(cam.azT-cam.az)<6e-4)cam.az=cam.azT;if(Math.abs(cam.elT-cam.el)<6e-4)cam.el=cam.elT;if(Math.abs(cam.zoomT-cam.zoom)<6e-4)cam.zoom=cam.zoomT; // unsichtbaren Rest der Bewegung abschneiden, damit das Bild früher ganz scharf wird
-    if(menu&&mb===1&&heldA!==heldT){const t=nahe(heldA,heldT);heldA+=(t-heldA)*g;if(Math.abs(t-heldA)<6e-4)heldA=heldT;}
-    const sz=menu?heldT:cam.side,rt=sz+Math.round((rigA-sz)/TAU)*TAU;rigA+=(rt-rigA)*g;if(Math.abs(rt-rigA)<6e-4)rigA=rt;rig.rotation.y=rigA;scene.environmentRotation.y=rigA;
-    mb=clamp(mb+(menu?dt/1.1:-dt/(calm?.01:1.25)),0,1);const e=uWeit.value=sanft(mb);
-    let P={az:cam.az,el:cam.el,fov:cam.fov,x:0,y:0,z:0,s:gross(cam.fit*cam.zoom,cam.fov),ox:0,oy:cam.offY};if(e>0)P=misch(P,menuP(dt),e);
+    const sz=cam.side,rt=sz+Math.round((rigA-sz)/TAU)*TAU;rigA+=(rt-rigA)*g;if(Math.abs(rt-rigA)<6e-4)rigA=rt;rig.rotation.y=rigA;scene.environmentRotation.y=rigA;
+    let P={az:cam.az,el:cam.el,fov:cam.fov,x:0,y:0,z:0,s:gross(cam.fit*cam.zoom,cam.fov),ox:0,oy:cam.offY};
     R.w=R.wT?1:Math.max(0,R.w-dt/.95);if(R.w>0){if(!R.laeuft&&R.wT){R.t+=dt;const q=R.p;P={...q,az:q.az+.17*Math.sin(R.t*.55)*Math.exp(-R.t*.16)*(1-sanft(clamp((R.t-9)/6,0,1)))};}else P=misch(P,R.p,sanft(R.w));}pose0=P;
     const wb=beben.a>0?beben.a*Math.max(7,H*.017):0,bt=beben.t;if(wb)P={...P,s:P.s+beben.a*.055}; // der Knall stößt auch die Kamera zurück
     stellen(P,wb*(.7*Math.sin(bt*61)+.4*Math.sin(bt*103+1)),wb*(.7*Math.cos(bt*53)+.4*Math.sin(bt*89)),wb?beben.a*.016*Math.sin(bt*47):0);
-    clock.g.visible=e<.96&&cam.uhr&&!(R.wT&&spot.aT>0);const pt=H>W;clock.g.position.set(pt?0:pads.links?-5.2:5.7,TABLE,(pt?cam.uz:pads.links?2.1:0)-e*24);
+    clock.g.visible=cam.uhr&&!(R.wT&&spot.aT>0);const pt=H>W;clock.g.position.set(pt?0:pads.links?-5.2:5.7,TABLE,pt?cam.uz:pads.links?2.1:0);
     const nv=[camera.position.x,camera.position.y,camera.position.z,camera.rotation.x,camera.rotation.y,camera.rotation.z,camera.fov,vo.x*.01,vo.y*.01];still=pv.length?Math.max(...nv.map((v,i)=>Math.abs(v-pv[i]))):1;pv=nv;
   }
-  function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;if(!mb)rigA=base;}wake();}
-  /* Startseite: von welcher Seite man aufs Brett schaut. Hat man gerade von Hand gedreht, geht es von dort aus weiter */
-  function setHeld(b,snap){if(menu&&hand.w>0){const P=menuP(0);hand.w=0;heldA=P.az-HERO.az;for(const q in ruck)ruck[q]=P[q]-HERO[q];}heldT=b?Math.PI:0;if(snap)heldA=rigA=heldT;wake();}
+  function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;rigA=base;}wake();}
   function nextView(){const off=R.wT||Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=[3,2,0,1][view]; // Schräg, CAD-Zeichnung, Von oben, Flach
     try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();plan(view===3);return view;}
   function resetView(){regieAus();setSide(cam.side>1);cam.elT=cam.home;cam.zoomT=1;}
@@ -481,11 +449,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   canvas.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});try{canvas.setPointerCapture(e.pointerId);}catch(_){}if(ptr.size===1){moved=0;multi=false;}else{multi=true;pinch=0;}});
   canvas.addEventListener('pointermove',e=>{const q=ptr.get(e.pointerId);if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
     if(ptr.size===1&&!multi){moved+=Math.hypot(dx,dy);if(moved<=9)return;const a=-dx/W*3.2*(W>H?1.4:1),b=dy/H*2.6;canvas.classList.add('zieht');
-      if(menu){greifen();hand.an=true;hand.p.az+=a;hand.p.el=clamp(hand.p.el+b,.06,1.5);const n=performance.now(),t=Math.max(.008,(n-zuletzt)/1000);zuletzt=n;if(t<.12){hand.vaz=lerp(hand.vaz,clamp(a/t,-5,5),.4);hand.vel=lerp(hand.vel,clamp(b/t,-2,2),.4);}else hand.vaz=hand.vel=0;}
-      else if(!R.laeuft){if(R.wT)regieAus(true);cam.azT+=a;cam.elT=clamp(cam.elT+b,.3,1.5);wake();}}
+      if(!R.laeuft){if(R.wT)regieAus(true);cam.azT+=a;cam.elT=clamp(cam.elT+b,.3,1.5);wake();}}
     else if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){if(!menu&&!R.laeuft){if(R.wT)regieAus(true);cam.zoomT=clamp(cam.zoomT*pinch/d,.4,1.5);wake();}}pinch=d;}});
-  const up=e=>{const had=ptr.delete(e.pointerId);if(!ptr.size){canvas.classList.remove('zieht');if(hand.an){hand.an=false;hand.ruhe=0;if(performance.now()-zuletzt>90)hand.vaz=hand.vel=0;}}
-    if(had&&e.type==='pointerup'&&!ptr.size&&!multi&&moved<=9){const b=canvas.getBoundingClientRect(),q=pick(e.clientX-b.left,e.clientY-b.top);if(!menu){if(opt.onTap)opt.onTap(q);}else if(q.sq&&!calm&&wogen.length<4){sfx('select',{x:q.sq[1]-2.5});welle(X(q.sq[1]),Z(q.sq[0]),{von:.1,weit:5.6,hoch:.30,breit:.45,d:1.3});}}}; // auf der Startseite löst Antippen eine Welle aus
+  const up=e=>{const had=ptr.delete(e.pointerId);if(!ptr.size)canvas.classList.remove('zieht');
+    if(had&&e.type==='pointerup'&&!ptr.size&&!multi&&moved<=9){const b=canvas.getBoundingClientRect(),q=pick(e.clientX-b.left,e.clientY-b.top);if(!menu&&opt.onTap)opt.onTap(q);}}; // auf der Startseite löst Antippen eine Welle aus
   canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
   canvas.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(clamp(e.deltaY*(e.deltaMode?18:1),-160,160)*.0014);if(!menu&&!R.laeuft){if(R.wT)regieAus(true);cam.zoomT=clamp(cam.zoomT*f,.4,1.5);wake();}},{passive:false}); // gezoomt wird nur im Spiel
 
@@ -508,7 +475,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   /* Spiegelbild der Figuren: dieselbe Szene ohne Brett und Tisch, von unter dem Brett aus gesehen, mit einfacheren Schatten. Danach weichgezeichnet und verkleinert */
   const _u=new THREE.Vector3(),_z=new THREE.Vector3(),_d=new THREE.Matrix4();
   function spiegeln(){
-    spg.neu=false;const e=uWeit.value,el=pose0?pose0.el:1;spg.uSp.value=post&&R.w===0?Math.max(e,1-sanft(clamp((el-.62)/.22,0,1))):0;if(spg.uSp.value<.01){spg.uSp.value=0;return;}
+    spg.neu=false;const el=pose0?pose0.el:1;spg.uSp.value=post&&R.w===0?1-sanft(clamp((el-.62)/.22,0,1)):0;if(spg.uSp.value<.01){spg.uSp.value=0;return;}
     const r=[1e9,1e9,-1e9,-1e9];camera.updateMatrixWorld();for(const x of[-3.25,3.25])for(const z of[-3.25,3.25])punkt(r,x,0,z);const x=Math.max(0,r[0])-8,y=Math.max(0,r[1])-8,w=Math.min(W,r[2])+8-x,h=Math.min(H,r[3])+8-y;if(w<24||h<24){spg.uSp.value=0;return;}
     const b=Math.max(64,Math.ceil(Math.min(post.w,post.h*1.3,1500)*.42)),t=Math.max(64,Math.ceil(b*.62)),a=spg.auge,c=spg.cam;
     if(!spg.rt||spg.rt.width!==b||spg.rt.height!==t){if(spg.rt){spg.rt.dispose();spg.kl.dispose();}spg.rt=new THREE.WebGLRenderTarget(b,t,{type:THREE.HalfFloatType});spg.kl=new THREE.WebGLRenderTarget(b,t,{type:THREE.HalfFloatType,depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});}
@@ -549,7 +516,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function vergleichen(){stehende();for(const p of dinge()){const l=lage(p);if(!p.lg||l.length!==p.lg.length||l.some((v,i)=>Math.abs(v-p.lg[i])>1e-4)){const n=p.m.visible?bereich(p):null,z=dazu(p.rk,n);if(z)bew.push(z);p.rk=n;p.lg=l;spNeu=true;if(p.sh!==undefined&&!p.frei)nachbarn(p);}}
     if(spNeu&&!bew.length){spNeu=false;for(const p of pieces)if(nachbarn(p)&&p.m.visible){const a=set.voll[p.type].boundingBox;bew.push(koerperR(p.m.matrix,a.min,a.max));}}
     for(const m of marks)if(mk(m)!==m.k0){m.k0=mk(m);bew.push(feld(m));}const u=clock.but.w.position.y+'|'+clock.sec;if(u!==clock.k0){clock.k0=u;uhrNeu=false;if(clock.g.visible)bew.push(uhrR());}}
-  const teilbar=()=>post&&bild>=2&&(mb===0||mb===1)&&still<2e-5&&Math.abs(dim)<.002&&effekte()<.002;
+  const teilbar=()=>post&&bild>=2&&still<2e-5&&Math.abs(dim)<.002&&effekte()<.002;
   function ausschnitt(R,neu,mal,schatten=neu){
     const D=dprNow,x0=Math.max(0,Math.floor(R[0]*D)),y0=Math.max(0,Math.floor(R[1]*D)),x1=Math.min(Math.round(W*D),Math.ceil(R[2]*D)),y1=Math.min(Math.round(H*D),Math.ceil(R[3]*D)),w=x1-x0,h=y1-y0;if(w<4||h<4)return[];
     const F=[x0,Math.round(H*D)-y1,w,h],p=werte(),k=mal||clamp(Math.floor(QUAL[level].mp/(w*h)),1,6);renderer.shadowMap.needsUpdate=schatten;
@@ -576,24 +543,24 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     if(selP){const a=Math.min(1,selA+dt*4);if(a!==selA){selA=a;need=3;}hi.achse.set(selP.m.matrix,-.04,HEIGHT[selP.type]+.04+.26*E.out(selA),selA);}
     for(const p of trophies){p.b.position.y=TABLE+.008;pose(p,p.x,p.y,p.z);p.b.rotation.y=ob.a;const bs=p.s*Math.max(.001,1-p.grund);p.b.scale.set(bs,bs,bs*ob.flach);}
     dim+=(dimT-dim)*(1-Math.exp(-dt*(dimT>dim?5:4)));
-    if((menu&&(mb<1||hand.w>0||heldA!==heldT))||(!menu&&mb>0)||tweens.length||R.laeuft||(R.wT&&R.t<16)||(R.w>0&&!R.wT)||fliegt||effekte()>.002||lifting>.0004||still>2e-5||Math.abs(dim-dimT)>.002)need=3;
+    if(tweens.length||R.laeuft||(R.wT&&R.t<16)||(R.w>0&&!R.wT)||fliegt||effekte()>.002||lifting>.0004||still>2e-5||Math.abs(dim-dimT)>.002)need=3;
   }
-  function tickClock(dt){const c=clock;if(menu&&mb===1&&!calm&&!hand.w&&!document.hidden&&(bis-=dt)<=0){bis=PAUSE;schau((dran+++3)%4);}{const n=performance.now(),d=opt.manual?dt:Math.min(1,(n-c.z)/1000);c.z=n;if(c.on&&!menu){c.t[c.on]+=d;if(c.lim&&c.t[c.on]>=c.lim&&opt.onAblauf)opt.onAblauf(c.on);}}const sec=Math.floor(c.t.w)+'/'+Math.floor(c.t.b)+(c.on||'x');
+  function tickClock(dt){const c=clock;{const n=performance.now(),d=opt.manual?dt:Math.min(1,(n-c.z)/1000);c.z=n;if(c.on&&!menu){c.t[c.on]+=d;if(c.lim&&c.t[c.on]>=c.lim&&opt.onAblauf)opt.onAblauf(c.on);}}const sec=Math.floor(c.t.w)+'/'+Math.floor(c.t.b)+(c.on||'x');
     if(sec!==c.sec){c.sec=sec;if(c.g.visible||menu){c.anzeige();uhrNeu=true;}if(opt.onUhr)opt.onUhr();}
     for(const s of['w','b']){const y=c.hoch-(c.on===s?.07:0),b=c.but[s].position;if(Math.abs(y-b.y)>.001){b.y+=(y-b.y)*(1-Math.exp(-dt*14));wake();}}}
   function uhrBild(){uhrNeu=false;clock.k0=clock.but.w.position.y+'|'+clock.sec;if(clock.g.visible)post.zeige(werte(),ausschnitt(uhrR(),true,6,false));} // nur die Ziffern der Uhr neu zeichnen
   let lastT=0,run=true,ab=0,lahm=0;const fr=[];
   function loop(now){
-    if(!run)return;requestAnimationFrame(loop);const raw=(now-lastT)/1000;lastT=now;if(raw<=0)return;
+    if(!run)return;requestAnimationFrame(loop);const raw=(now-lastT)/1000;lastT=now;if(raw<=0||menu)return;
     if(need<=0){tickClock(raw>.25?.016:raw);if(need<=0){fr.length=0;if(post){if(bild<QUAL[level].n)standbild(raw);else if(rest){if(restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else rest=null;}else if(uhrNeu)uhrBild();}return;}} // steht alles still, ruht auch die Grafik – das schont den Akku
     need--;step(raw>.25?.016:raw);malen();
     // Tempo messen (mittlerer Wert, einzelne Ruckler zählen nicht) und bei Bedarf sparsamer zeichnen
     if(!ab)ab=now+1200;if(now<ab)return;let ms=0;
     if(raw>=.25){if(++lahm>=4)ms=999;}else{lahm=0;if(fr.push(raw)>=48){fr.sort((a,b)=>a-b);ms=fr[28]*1000;fr.length=0;}}
-    if(ms>24&&level<QUAL.length-1){level=Math.min(QUAL.length-1,level+(ms>60?2:1));fr.length=lahm=0;ab=now+800;if(!menu)try{localStorage.setItem('ms3d-q2',level);}catch(e){}build();}
+    if(ms>24&&level<QUAL.length-1){level=Math.min(QUAL.length-1,level+(ms>60?2:1));fr.length=lahm=0;ab=now+800;try{localStorage.setItem('ms3d-q2',level);}catch(e){}build();}
   }
   try{const q=+localStorage.getItem('ms3d-q2');if(q>0&&q<QUAL.length)level=Math.max(level,q-1);}catch(e){}
-  if(opt.level!==undefined)level=opt.level;stufe=level;
+  if(opt.level!==undefined)level=opt.level;
   addEventListener('resize',resize);resize();cam.el=cam.elT=cam.home;clock.anzeige();
   /* Alle Darstellungen einmal unsichtbar hinter dem Ladebild zeichnen: So ruckelt es beim ersten Schlagen nicht */
   {updateCam(0);oblique();render(); // erst ein leeres Bild: Die Schattenprogramme richten sich nach dem Licht des vorigen Bildes
@@ -602,8 +569,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     updateCam(0);oblique();clock.g.visible=true;clock.g.position.set(0,TABLE,0);render();bru.vorwaermen(false);q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g5,g1.m,g2.m,g3.m,g4.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
 
-  return{zeigen,schau,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setZeit(l,t){clock.lim=l||0;clock.t=t?{...t}:{w:0,b:0};clock.sec=-1;wake();},zeiten:()=>({...clock.t}),setBoard,animateMove,mark,setSide,setHeld,resetView,nextView,step,render,resize,cam,scene,THREE,hero:HERO,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,mb,dim,dimT,regie:R.w,hand:hand.w,slow:slow.v,rest:!!rest,restN}),
-    setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){const a=mb===1&&pose0?menuP(0):null;pads=p;fitCam();if(a){for(const q in ruck)ruck[q]=0;const b=menuP(0);for(const q in ruck)ruck[q]=a[q]-b[q];}},
-    setMenu(on){if(on!==menu){if(on){regieAus();bis=6;hand.w=0;stufe=level;if(!mb)heldA=heldT;}else if(stufe!==level){level=stufe;build();}}menu=on;if(!on)resetView();fitCam();plan(!on&&view===3);},
+  return{zeigen,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setZeit(l,t){clock.lim=l||0;clock.t=t?{...t}:{w:0,b:0};clock.sec=-1;wake();},zeiten:()=>({...clock.t}),setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,dim,dimT,regie:R.w,slow:slow.v,rest:!!rest,restN}),
+    setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){pads=p;fitCam();},
+    setMenu(on){menu=on;if(on)regieAus();else resetView();fitCam();if(!on){cam.az=cam.azT;cam.el=cam.elT=cam.home;cam.zoom=1;plan(view===3);}},
     screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
 }
