@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="fassung" content="8">
+<meta name="fassung" content="9">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#00463c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -25,7 +25,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--soft);outline-o
 button.on{background:var(--soft);color:#00463c}
 input{padding:0 12px;background:#fff;color:#14110f;text-transform:uppercase;letter-spacing:3px;width:100%}
 main{max-width:560px;margin:0 auto;padding:16px 12px 24px}
-h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}#zu3d{flex:none;display:grid;place-items:center;padding:0 12px;min-height:44px;margin:-4px 0 4px;border-radius:10px;background:var(--soft);color:#00463c;font-weight:600;font-size:15px;text-decoration:none}#zu3d:focus-visible{outline:3px solid #fff;outline-offset:2px}
+h1{font:700 min(32px,7.8vw)/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 #status{font-weight:600;min-height:26px;margin-bottom:8px;color:var(--soft)}
 #status.win{color:var(--acc);font-size:20px}#status.remis{color:var(--acc)}
 .cap{min-height:28px;font-size:22px;line-height:28px;letter-spacing:-2px}
@@ -42,7 +43,7 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 .w{color:#fff;text-shadow:0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
 .b{color:#1a1a1a;text-shadow:0 1px 0 rgba(255,255,255,.35)}
 .w{--f:#fff;--k:#10201c}.b{--f:#1a1a1a;--k:#1a1a1a}
-/* CAD-Effekte. draht: Umriss, der sich von unten mit Farbe füllt. tl: Scheiben einer geschlagenen Figur. #cad: Linien über dem Brett */
+/* CAD-Effekte. draht: Umriss, der sich von unten mit Farbe füllt. #cad: Linien über dem Brett */
 .draht{text-shadow:none!important;color:color-mix(in srgb,var(--f) 14%,transparent)!important;-webkit-text-stroke:.022em var(--k);background:linear-gradient(to top,var(--f) calc(100% - .09em),#ff6f59 calc(100% - .09em)) bottom/100% 0% no-repeat;-webkit-background-clip:text;background-clip:text;transition:none!important}
 #cad{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 .sq.p{background:color-mix(in srgb,#00463c 80%,#cfe6bd);box-shadow:inset 0 0 0 .5px #a9c9ae}
@@ -79,14 +80,14 @@ h1{font-size:22px;margin:0 0 8px}#status{margin-bottom:2px}.cap{min-height:22px;
 main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15px}#capBot{margin-bottom:6px}details{margin-top:2px}
 #ask{bottom:12px;padding:14px 16px}#ask p{margin:4px 0 6px}#ask button{min-height:46px}
 }
-@media (orientation:landscape) and (max-height:820px) and (min-width:540px) and (max-width:700px){main>.row button{padding:0 4px;font-size:14px}main>.row{gap:6px}#lvlRow #farbe{flex-basis:44px;font-size:28px}}
+@media (orientation:landscape) and (max-height:820px) and (min-width:540px) and (max-width:700px){main>.row button{padding:0 4px;font-size:14px}main>.row{gap:6px}#lvlRow{gap:4px}#lvlRow button{font-size:13px;padding:0 1px}#lvlRow #farbe{flex-basis:44px;font-size:28px}}
 @media (max-width:350px){main>.row button{padding:0 6px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-<h1>Mini-Schach 6×6</h1>
+<header><h1>Mini-Schach 6×6</h1><a id="zu3d" href="3d/" aria-label="Zum 3D-Spiel wechseln">3D-Spiel</a></header>
 <div class="row" style="margin:0 0 10px">
   <button id="mAi" class="on">Computer</button>
   <button id="mTwo">Zu zweit</button>
@@ -250,16 +251,13 @@ function aiMove(){
   return f(pick);
 }
 function setLevel(l){level=l;try{localStorage.setItem('ms6-level',l);}catch(e){}draw();}
-/* ---------- Zug-Animation: Die Figur wird zum Umriss, fährt zum Ziel und füllt sich dort wieder mit Farbe. Geschlagene werden in Scheiben zerlegt ---------- */
-const AD=260, FU=260, KO='#ff6f59'; let anim=null, bau=null;
+/* ---------- Zug-Animation: Die Figur gleitet ruhig zum Ziel, eine geschlagene blendet aus ---------- */
+const AD=210, KO='#ff6f59'; let anim=null, bau=null;
 const ruhig=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 const ort=(r,c)=>ich()==='b'?[N-1-c+.5,N-1-r+.5]:[c+.5,r+.5]; // Mitte eines Felds im Bild, in Feldern
 function startAnim(prev,m){
   if(ruhig())return;
   anim={from:[m[0],m[1]],to:[m[2],m[3]],cap:prev.b[m[2]][m[3]],t0:performance.now()};bau=null;
-  const a=ort(m[0],m[1]),b=ort(m[2],m[3]);
-  linie(620,(k,q,t)=>{const e=Math.min(1,t*2.4),w=t>.55?(1-t)/.45:1;k.globalAlpha=w;k.strokeStyle=KO;k.lineWidth=q*.035;k.setLineDash([q*.13,q*.09]);k.beginPath();k.moveTo(a[0]*q,a[1]*q);k.lineTo((a[0]+(b[0]-a[0])*e)*q,(a[1]+(b[1]-a[1])*e)*q);k.stroke();
-    k.setLineDash([]);k.lineWidth=q*.022;k.beginPath();k.arc(a[0]*q,a[1]*q,q*.10,0,7);k.stroke();if(t>.4){const u=Math.min(1,(t-.4)/.35);k.beginPath();k.arc(b[0]*q,b[1]*q,q*(.30+.16*u),-1.57,-1.57+6.284*u);k.stroke();}});
 }
 function fuellen(el,start,d){el.classList.add('draht');const a=el.animate([{backgroundSize:'100% 0%'},{backgroundSize:'100% 100%'}],{duration:d,delay:start,fill:'both',easing:'ease-in-out'});a.onfinish=()=>{el.classList.remove('draht');a.cancel();};}
 function applyAnim(){
@@ -268,14 +266,12 @@ function applyAnim(){
     const el=jetzt-bau;if(el>1500)bau=null;else B.querySelectorAll('.sq span').forEach(p=>{const i=Array.prototype.indexOf.call(B.children,p.parentNode),d=(i%N)*85+(i/N|0)*18-el;if(d+650>0){p.animate([{opacity:0,transform:'scale(.9)'},{opacity:1,transform:'none'}],{duration:220,delay:d,fill:'backwards'});fuellen(p,d+260,390);}});
   }
   if(!anim)return;
-  const el=jetzt-anim.t0;if(el>=AD+FU){anim=null;return;}
+  const el=jetzt-anim.t0;if(el>=AD){anim=null;return;}
   const q=(r,c)=>B.querySelector(`.sq[data-r="${r}"][data-c="${c}"]`),src=q(...anim.from),dst=q(...anim.to),p=dst&&dst.querySelector('span');if(!src||!p)return;
   const a=src.getBoundingClientRect(),b=dst.getBoundingClientRect();dst.classList.add('anim');
-  if(anim.cap)for(let i=0;i<3;i++){const g=document.createElement('span');g.className='ghost '+(isW(anim.cap)?'w':'b');g.textContent=G[anim.cap.toUpperCase()]+'\uFE0E';g.style.clipPath=['inset(0 0 58% 0)','inset(42% 0 32% 0)','inset(68% 0 0 0)'][i];dst.insertBefore(g,p);
-    g.animate([{transform:'none',opacity:1},{transform:`translate(${[34,-30,34][i]}%,${[-26,-4,14][i]}%)`,opacity:1,offset:.6},{transform:`translate(${[52,-48,52][i]}%,${[-34,-4,20][i]}%)`,opacity:0}],{duration:460,delay:60-el,fill:'both',easing:'cubic-bezier(.2,.8,.3,1)'}).onfinish=()=>g.remove();}
+  if(anim.cap){const g=document.createElement('span');g.className='ghost '+(isW(anim.cap)?'w':'b');g.textContent=G[anim.cap.toUpperCase()]+'\uFE0E';dst.insertBefore(g,p);g.animate([{opacity:1},{opacity:0}],{duration:AD*.6,delay:AD*.4-el,fill:'both'}).onfinish=()=>g.remove();}
   p.style.position='relative';p.style.zIndex='2';
-  p.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(1.08)`},{transform:'none'}],{duration:AD,delay:-el,easing:'cubic-bezier(.3,.6,.25,1)',fill:'backwards'});
-  fuellen(p,AD-el,FU);
+  p.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},{transform:'none'}],{duration:AD,delay:-el,easing:'cubic-bezier(.35,.05,.25,1)',fill:'backwards'});
 }
 /* Linien über dem Brett: feste (Auswahl) und vergängliche */
 const cad=document.createElement('canvas');cad.id='cad';cad.setAttribute('aria-hidden','true');let linien=[],plan=false,planX=0,lauf=0; // planX: so viele Spalten sind schon Zeichnung
@@ -284,7 +280,7 @@ function linie(d,f){linien.push({t0:performance.now(),d,f});if(!lauf)lauf=reques
 function malen(){
   lauf=0;const w=cad.clientWidth,D=Math.min(3,window.devicePixelRatio||1),px=Math.round(w*D);if(!w)return;if(cad.width!==px)cad.width=cad.height=px;
   const k=cad.getContext('2d'),q=px/N,jetzt=performance.now();k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,px,px);
-  if(sel){ // Mittelachsen der gewählten Figur und Hilfslinien zu ihren Zielen
+  if(sel&&plan){ // in der CAD-Zeichnung: Mittelachsen der gewählten Figur und Hilfslinien zu ihren Zielen
     const a=ort(...sel);k.save();k.strokeStyle='#00463c';k.globalAlpha=.55;k.lineWidth=q*.018;k.setLineDash([q*.16,q*.05,q*.03,q*.05]);k.beginPath();k.moveTo(a[0]*q,(a[1]-.62)*q);k.lineTo(a[0]*q,(a[1]+.62)*q);k.moveTo((a[0]-.62)*q,a[1]*q);k.lineTo((a[0]+.62)*q,a[1]*q);k.stroke();
     k.strokeStyle=KO;k.globalAlpha=.8;k.setLineDash([q*.07,q*.07]);for(const m of moves){const b=ort(m[2],m[3]),l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=.42/l,v=1-.18/l;k.beginPath();k.moveTo((a[0]+(b[0]-a[0])*u)*q,(a[1]+(b[1]-a[1])*u)*q);k.lineTo((a[0]+(b[0]-a[0])*v)*q,(a[1]+(b[1]-a[1])*v)*q);k.stroke();}k.restore();}
   linien=linien.filter(l=>jetzt-l.t0<l.d);for(const l of linien){k.save();l.f(k,q,(jetzt-l.t0)/l.d);k.restore();}
@@ -308,7 +304,7 @@ function doMove(m){
   moveSound(prevS,S);
   if(S.mode==='net')send();
   draw();
-  rechner(ruhig()?320:480);
+  rechner(320);
 }
 /* Stufe Profi rechnet im Hintergrund, mit demselben Rechner wie das 3D-Spiel */
 let helfer=null,frei=null;
@@ -561,11 +557,12 @@ $('board').addEventListener('click',e=>{const t=e.target.closest('.sq');if(t)tap
 /* Rückfrage, bevor eine laufende Partie weg ist. Antwort: true = ja, false = nein, null = von selbst geschlossen */
 let antwort=null, eingang=false; // eingang: Der Gegner fragt
 function zu(v){$('ask').hidden=true;const f=antwort;antwort=null;eingang=false;if(f)f(v);}
-function frage(p,ja='Neu anfangen',nein='Weiterspielen'){zu(null);$('askT').textContent='Neue Partie?';$('askP').textContent=p;$('askJ').textContent=ja;$('askN').textContent=nein;$('ask').hidden=false;return new Promise(ok=>{antwort=ok;});}
+function frage(p,ja='Neu anfangen',nein='Weiterspielen',titel='Neue Partie?'){zu(null);$('askT').textContent=titel;$('askP').textContent=p;$('askJ').textContent=ja;$('askN').textContent=nein;$('ask').hidden=false;return new Promise(ok=>{antwort=ok;});}
 $('askJ').addEventListener('click',()=>zu(true));$('askN').addEventListener('click',()=>zu(false));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ask').hidden)zu(false);});
 const laeuft=()=>!S.win&&(S.mode==='net'?started&&!!S.last:S.z>(S.me==='b'?1:0)); // hat man selbst schon gezogen?
 const darf=async()=>!laeuft()||await frage(S.mode==='net'?'Du verlässt dann die Online-Partie.':'Die laufende Partie ist dann weg.')===true;
+$('zu3d').addEventListener('click',async e=>{if(!laeuft()||e.ctrlKey||e.metaKey)return;e.preventDefault();if(await frage(S.mode==='net'?'Du verlässt dann die Online-Partie.':'Die laufende Partie ist dann weg.','Wechseln','Weiterspielen','Zum 3D-Spiel?')===true)location.href='3d/';});
 function start(mode){S=fresh(mode);hist=[];sel=null;moves=[];neuBau();draw();rechner(1500);}
 function neuBau(){if(ruhig())return;anim=null;bau=performance.now();linie(900,(k,q,t)=>{k.fillStyle=KO;k.globalAlpha=t>.85?(1-t)/.15:1;k.fillRect(N*q*t-q*.012,0,q*.024,N*q);});}
 $('cadBtn').addEventListener('click',()=>{sfx('select');setPlan(!plan);});addEventListener('resize',()=>{if(!lauf)malen();});

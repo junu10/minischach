@@ -316,13 +316,6 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
       b.geist=.34;b.ton=clamp(1.08-50*(D.m-.0033),.72,1.16);b.kr=kr;if(kr)ph.los(b,[vx*2.1,9.6,vz*2.1],[vz*9,3,-vx*9]);else ph.los(b,[Math.cos(a)*Math.cos(el)*s,Math.sin(el)*s,Math.sin(a)*Math.cos(el)*s],w);b.weit=i%5<2;return b;});
     bru.spritzen(st.o[0],st.o[2]);
   }
-  /* Das Brett reißt unter dem Einschlag: gezackte Strahlen mit Verästelungen. Die Höhe der Punkte ist der Abstand zur Mitte, so lässt sich das Reißen über uE steuern */
-  function brettrisse(x,z){
-    const dick=[],fein=[],drin=q=>Math.abs(x+q[0])<3.15&&Math.abs(z+q[1])<3.15,zug=(L,p,w,l,ast)=>{let g=0;while(g<l){const s=Math.min(l-g+.02,zz1(.13,.30)),u=w+zz1(-.42,.42),q=[p[0]+Math.cos(u)*s,p[1]+Math.sin(u)*s];if(!drin(q))return;(ast&&g>l*.55?fein:L).push(p[0],Math.hypot(...p),p[1],q[0],Math.hypot(...q),q[1]);if(ast&&Math.random()<.5)zug(fein,q,w+(Math.random()<.5?-1:1)*zz1(.5,.95),zz1(.22,.62),false);p=q;g+=s;}},n=10,o=Math.random()*TAU;
-    for(let i=0;i<n;i++){const w=o+TAU*(i+zz1(-.25,.25))/n;zug(dick,[Math.cos(w)*.24,Math.sin(w)*.24],w,zz1(.75,2.3),true);const a=w+.05,b=w+TAU/n-.05,r=zz1(.46,.62);if(i%3)fein.push(Math.cos(a)*r,r,Math.sin(a)*r,Math.cos((a+b)/2)*r*1.06,r,Math.sin((a+b)/2)*r*1.06,Math.cos((a+b)/2)*r*1.06,r,Math.sin((a+b)/2)*r*1.06,Math.cos(b)*r,r,Math.sin(b)*r);}
-    const M=_m.makeTranslation(x,.0045,z).multiply(new THREE.Matrix4().makeScale(1,1e-4,1)).clone(),box=new THREE.Box3(new THREE.Vector3(-2.7,0,-2.7),new THREE.Vector3(2.7,1,2.7)),R=[[dick,{farbe:'#26120a',breite:2.5}],[fein,{farbe:'#33190d',breite:1.3}],[[...dick,...fein],{farbe:FARBE.schnitt,breite:2,plus:true}]].map(([L,o],i)=>{const m=linienMat({...o,vor:i>1?.0030:.0016}),k=linien(L),g=drahtbild(k,m,box,M),frei=g.frei;g.frei=()=>{frei();k.dispose();};if(i<2)g.m.renderOrder=0;return[g,m];});
-    tween(.16,t=>{for(const[g,m]of R){m.uniforms.uE.value.y=3.4*E.out(t);if(g.a<3)g.a=1+t;}});const[g,m]=R[2];tween(2.4,t=>{g.a=1.9*Math.pow(1-t,2);m.uniforms.uA.value=g.a;}).then(()=>g.frei());
-  }
   function truemmer(g){ // Lage der Stücke, Leuchtspuren und Krümel nachführen
     if(!st||!st.teile)return false;const B=bru.box;B.min.set(9,9,9);B.max.set(-9,-9,-9);st.licht=Math.max(0,st.licht-g*.75);bru.glut(.85*st.licht*st.licht);
     st.teile.forEach((b,i)=>{const l=ph.lage(b),r=b.D.r,[x,y,z]=b.x;bru.lage(i,l.x,l.q);v3.set(x-r,y-r,z-r);B.min.min(v3);v3.set(x+r,y+r,z+r);B.max.max(v3);const k=.075;bru.schweif(i,[x-b.v[0]*k,y-b.v[1]*k,z-b.v[2]*k],b.x);});
@@ -357,7 +350,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     zerbrechen(v);neg.v=1;neg.t=.055;beben.a=.55;beben.t=0;beben.k=9;if(opt.buzz)opt.buzz([25,30,140]);schwenk(K(S.az+S.dir*.05,.20,50,.86,2.9,3.1),.13,E.out);
     knall.y=.8;await tween(.17,t=>{bru.riss(1.75*E.out(t));if(st)st.gluehen(.25+.75*t,.006+.050*t*t);knall.v=3.2*t*t;p.y=OB-.10*t+zz1(-.014,.014);});
     // Der Knall
-    ton('knall',{direkt:true});blitz.v=1.7;knall.y=.72;knall.v=11;knall.ziel=1.0;ring.y=.72;ring.r=.35;ring.a=.62;beben.a=1.5;beben.k=6;zerplatzen(Math.sin(cam.azT),Math.cos(cam.azT),S,Math.exp(sicht(2.9,3.1))/(2*Math.tan(25*Math.PI/180)));brettrisse(x1,z1);const oben=p.y;tween(.06,t=>{p.y=oben*(1-t*t);}).then(()=>{p.b.visible=true;});
+    ton('knall',{direkt:true});blitz.v=1.7;knall.y=.72;knall.v=11;knall.ziel=1.0;ring.y=.72;ring.r=.35;ring.a=.62;beben.a=1.5;beben.k=6;zerplatzen(Math.sin(cam.azT),Math.cos(cam.azT),S,Math.exp(sicht(2.9,3.1))/(2*Math.tan(25*Math.PI/180)));const oben=p.y;tween(.06,t=>{p.y=oben*(1-t*t);}).then(()=>{p.b.visible=true;});
     for(const[w,h,b]of[[0,.42,.5],[.13,.26,.55]])wait(w).then(()=>welle(x1,z1,{hoch:h,breit:b,weit:7.6,d:1.05,dick:1.7}));
     {const mat=linienMat({farbe:'#ffd9c8',rand:FARBE.schnitt,breite:1.25,plus:true,form:'kugel'}),g=drahtbild(KUGEL,mat,new THREE.Box3(new THREE.Vector3(-1,-1,-1),new THREE.Vector3(1,1,1)),null);tween(.62,t=>{const r=.35+7.5*(1-Math.pow(1-t,1.5));g.m.matrix.makeRotationY(t*.8).setPosition(x1,.72,z1).scale(_s.set(r,r,r));g.m.matrixWorldNeedsUpdate=true;g.a=.62*Math.pow(1-t,1.3);mat.uniforms.uA.value=g.a;}).then(()=>g.frei());}
     const fort=q=>{const r=Math.max(.7,Math.hypot(q.x-x1,q.z-z1)),e=[(q.x-x1)/r,(q.z-z1)/r],f=1.22-.075*r;fallen(q,[(e[0]*zz1(2.6,3.9)+zz1(-.4,.4))*f,zz1(3.9,5.4)*f,(e[1]*zz1(2.6,3.9)+zz1(-.4,.4))*f],[e[1]*zz1(4,9)*f+zz1(-2,2),zz1(-3,3),-e[0]*zz1(4,9)*f+zz1(-2,2)],!!q.schnitt);};
