@@ -51,7 +51,7 @@ function draw(){
   {const b=$('drehB');b.hidden=S.mode!=='two';b.setAttribute('aria-pressed',dreh);b.querySelector('use').setAttribute('href','#iDreh'+(dreh?'':'Aus'));}
   $('again').disabled=S.mode==='net'&&!(net&&net.ready()&&S.last);
   for(const[ids,an,n,i]of[[['sfxB','sfxH'],audio.on,'Ton','#iTon'],[['musB','musH'],audio.music,'Musik','#iMusik']])for(const id of ids){const b=$(id);b.lastElementChild.textContent=n+(an?' an':' aus');b.setAttribute('aria-pressed',an);b.querySelector('use').setAttribute('href',i+(an?'':'Aus'));}
-  for(const l in STUFE)$('lv-'+l).setAttribute('aria-pressed',l===level);$('held').dataset.f=farbe;
+  for(const l in STUFE)$('lv-'+l).setAttribute('aria-pressed',l===level);Held.farbe(farbe);
   {const b=$('fb');b.dataset.f=farbe;b.lastElementChild.textContent=NAME[farbe];b.setAttribute('aria-label','Du spielst '+NAME[farbe]+'. Antippen zum Ändern');}
   $('pMain').classList.toggle('has',!($('resume').hidden=!(playing||store.get('game')||store.get('net'))));
 }
@@ -222,8 +222,8 @@ function init(){
   const bg=()=>{const c=getComputedStyle(document.body).backgroundColor;world.setBg(c);const t=document.querySelector('meta[name=theme-color]');if(t)t.content=c;};bg();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',bg);
   world.setBoard(S,false);show('pMain');
   // Springer: Antippen wählt die Farbe, ab und zu läuft ein Streifen Zeichnung darüber
-  const held=$('held');held.style.setProperty('--a','104%');const band=()=>{if(inMenu&&!document.hidden&&!$('pMain').hidden&&!held.classList.contains('band'))held.classList.add('band');};held.addEventListener('animationend',()=>held.classList.remove('band'));setInterval(band,9000);
-  held.addEventListener('click',e=>{const f=e.clientX<held.getBoundingClientRect().left+held.offsetWidth/2?'w':'b';unlock();sfx('select',{r:f==='w'?1.2:.85});if(f===farbe)band();else waehle(f);});
+  Held.fertig();setInterval(()=>{if(inMenu&&!$('pMain').hidden)Held.band();},9000);
+  $('held').addEventListener('click',e=>{const m=parseFloat(getComputedStyle($('held')).getPropertyValue('--l'))||0,f=e.clientX<(m+innerWidth)/2?'w':'b';unlock();sfx('select',{r:f==='w'?1.2:.85});if(f===farbe)Held.band();else waehle(f);});
   $('load').hidden=true;const w=window.wartend;window.wartend=false;if(w&&$(w))setTimeout(()=>$(w).click(),30);
   const h=cleanCode(location.hash.slice(1));
   if(h.length===5){history.replaceState(null,'',location.pathname+location.search);const n=store.get('net');join(h,!!(n&&n.code===h&&n.host));}
@@ -235,7 +235,7 @@ function init(){
 /* ---------- Start: erst laden, dann aufbauen ---------- */
 async function start(){
   const c=document.createElement('canvas');if(!c.getContext('webgl2'))throw Object.assign(Error('webgl'),{gl:true});
-  const A=await loadAssets(p=>{$('bal').style.transform='scaleX('+p+')';$('held').style.setProperty('--a',(-4+92*p)+'%');});
+  const A=await loadAssets(p=>{$('bal').style.transform='scaleX('+p+')';Held.lade(p);});
   world=createWorld($('cv'),sfx,A,{onTap:tap,onUhr:()=>uhrzeit(),onAblauf:c=>ablauf(c),leise:ducken,buzz:p=>{if(audio.on&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}},manual:q.has('manual'),level:q.has('q')?+q.get('q'):undefined});
   init();
 }
