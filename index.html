@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="fassung" content="5">
+<meta name="fassung" content="6">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Mini-Schach 6×6</title>
 <style>
@@ -24,7 +24,7 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 #status{font-weight:600;min-height:26px;margin-bottom:8px;color:var(--soft)}
 #status.win{color:var(--acc);font-size:20px}#status.remis{color:var(--acc)}
 .cap{min-height:28px;font-size:22px;line-height:28px;letter-spacing:-2px}
-#board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;max-width:min(100%,calc(100svh - 280px));margin:0 auto;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);border:6px solid #6b4a2b;user-select:none}
+#board{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;max-width:min(100%,calc(100svh - 280px));margin:0 auto;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);border:6px solid #6b4a2b;user-select:none}
 .sq{position:relative;aspect-ratio:1/1;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:min(12vw,64px);line-height:1;cursor:pointer}
 .sq span{display:block;line-height:1;height:1em;transition:transform .14s ease-out;will-change:transform}
 .sq.s span{transform:translateY(-6%) scale(1.1)}
@@ -36,6 +36,17 @@ h1{font:700 32px/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12px}
 .sq.hit::after{content:"";position:absolute;inset:4%;border-radius:50%;border:4px solid rgba(200,30,30,.6)}
 .w{color:#fff;text-shadow:0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
 .b{color:#1a1a1a;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.w{--f:#fff;--k:#10201c}.b{--f:#1a1a1a;--k:#1a1a1a}
+/* CAD-Effekte. draht: Umriss, der sich von unten mit Farbe füllt. tl: Scheiben einer geschlagenen Figur. #cad: Linien über dem Brett */
+.draht{text-shadow:none!important;color:color-mix(in srgb,var(--f) 14%,transparent)!important;-webkit-text-stroke:.022em var(--k);background:linear-gradient(to top,var(--f) calc(100% - .09em),#ff6f59 calc(100% - .09em)) bottom/100% 0% no-repeat;-webkit-background-clip:text;background-clip:text;transition:none!important}
+#cad{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+.sq.p{background:color-mix(in srgb,#00463c 80%,#cfe6bd);box-shadow:inset 0 0 0 .5px #a9c9ae}
+.sq.p.d{background:repeating-linear-gradient(135deg,#7ba08c 0 1.2px,#003d34 1.2px 6px)}
+.sq.p.last{box-shadow:inset 0 0 0 .5px #a9c9ae,inset 0 0 0 100px rgba(255,214,0,.30)}.sq.p.s{background:#a8ab3a}
+.sq.p.dot::after{background:#e6f5c8;opacity:.75}
+.sq.p .w{color:#e9f3d8;--f:#e9f3d8;text-shadow:0 0 1px #04211c,1px 1px 0 #04211c,-1px -1px 0 #04211c,1px -1px 0 #04211c,-1px 1px 0 #04211c}
+.sq.p .b{color:#04211c;--f:#04211c;--k:#cfe9dd;text-shadow:1px 1px 0 #bcd8ca,-1px -1px 0 #bcd8ca,1px -1px 0 #bcd8ca,-1px 1px 0 #bcd8ca}
+#board.p{border-color:#0a5a4e;box-shadow:0 0 0 1px #a9c9ae,0 10px 30px rgba(0,0,0,.35)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .row button,.row .btn{flex:1}
 .btn{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;background:#25d366;color:#04331a;font-weight:600;text-decoration:none}
@@ -107,6 +118,9 @@ main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15
 <div class="row">
   <button id="sfxBtn" aria-pressed="true">Geräusche: an</button>
   <button id="musBtn" aria-pressed="false">Musik: aus</button>
+</div>
+<div class="row">
+  <button id="cadBtn" aria-pressed="false">CAD-Zeichnung: aus</button>
 </div>
 <details>
 <summary>Vereinfachte Regeln</summary>
@@ -227,38 +241,55 @@ function aiMove(){
   return f(pick);
 }
 function setLevel(l){level=l;try{localStorage.setItem('ms6-level',l);}catch(e){}draw();}
-/* ---------- Zug-Animation ---------- */
-const AD=260; let anim=null;
+/* ---------- Zug-Animation: Die Figur wird zum Umriss, fährt zum Ziel und füllt sich dort wieder mit Farbe. Geschlagene werden in Scheiben zerlegt ---------- */
+const AD=260, FU=260, KO='#ff6f59'; let anim=null, bau=null;
+const ruhig=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const ort=(r,c)=>ich()==='b'?[N-1-c+.5,N-1-r+.5]:[c+.5,r+.5]; // Mitte eines Felds im Bild, in Feldern
 function startAnim(prev,m){
-  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  anim={from:[m[0],m[1]],to:[m[2],m[3]],cap:prev.b[m[2]][m[3]],t0:performance.now()};
+  if(ruhig())return;
+  anim={from:[m[0],m[1]],to:[m[2],m[3]],cap:prev.b[m[2]][m[3]],t0:performance.now()};bau=null;
+  const a=ort(m[0],m[1]),b=ort(m[2],m[3]);
+  linie(620,(k,q,t)=>{const e=Math.min(1,t*2.4),w=t>.55?(1-t)/.45:1;k.globalAlpha=w;k.strokeStyle=KO;k.lineWidth=q*.035;k.setLineDash([q*.13,q*.09]);k.beginPath();k.moveTo(a[0]*q,a[1]*q);k.lineTo((a[0]+(b[0]-a[0])*e)*q,(a[1]+(b[1]-a[1])*e)*q);k.stroke();
+    k.setLineDash([]);k.lineWidth=q*.022;k.beginPath();k.arc(a[0]*q,a[1]*q,q*.10,0,7);k.stroke();if(t>.4){const u=Math.min(1,(t-.4)/.35);k.beginPath();k.arc(b[0]*q,b[1]*q,q*(.30+.16*u),-1.57,-1.57+6.284*u);k.stroke();}});
 }
+function fuellen(el,start,d){el.classList.add('draht');const a=el.animate([{backgroundSize:'100% 0%'},{backgroundSize:'100% 100%'}],{duration:d,delay:start,fill:'both',easing:'ease-in-out'});a.onfinish=()=>{el.classList.remove('draht');a.cancel();};}
 function applyAnim(){
-  if(!anim)return;
-  const el=performance.now()-anim.t0;
-  if(el>=AD){anim=null;return;}
-  const rem=1-el/AD, B=$('board');
-  const q=(r,c)=>B.querySelector(`.sq[data-r="${r}"][data-c="${c}"]`);
-  const src=q(...anim.from), dst=q(...anim.to); if(!src||!dst)return;
-  const p=dst.querySelector('span'); if(!p)return;
-  const a=src.getBoundingClientRect(), b=dst.getBoundingClientRect();
-  dst.classList.add('anim');
-  if(anim.cap){
-    const g=document.createElement('span');
-    g.className='ghost '+(isW(anim.cap)?'w':'b'); g.textContent=(G[anim.cap.toUpperCase()]||'')+'\uFE0E';
-    g.style.transition=`opacity ${AD*0.5*rem}ms ease ${AD*0.45*rem}ms, transform ${AD*0.5*rem}ms ease ${AD*0.45*rem}ms`;
-    dst.insertBefore(g,p);
-    requestAnimationFrame(()=>{g.style.opacity='0';g.style.transform='scale(.55)';});
+  const B=$('board'),jetzt=performance.now();
+  if(bau){ // Partiebeginn: Umrisse von links nach rechts, dann füllen sie sich
+    const el=jetzt-bau;if(el>1500)bau=null;else B.querySelectorAll('.sq span').forEach(p=>{const i=Array.prototype.indexOf.call(B.children,p.parentNode),d=(i%N)*85+(i/N|0)*18-el;if(d+650>0){p.animate([{opacity:0,transform:'scale(.9)'},{opacity:1,transform:'none'}],{duration:220,delay:d,fill:'backwards'});fuellen(p,d+260,390);}});
   }
-  p.style.transition='none';
-  p.style.transform=`translate(${(a.left-b.left)*rem}px,${(a.top-b.top)*rem}px) scale(${1+0.08*rem})`;
-  p.style.position='relative'; p.style.zIndex='2';
-  p.getBoundingClientRect();
-  requestAnimationFrame(()=>{
-    p.style.transition=`transform ${AD*rem}ms cubic-bezier(.25,.75,.3,1)`;
-    p.style.transform='translate(0,0) scale(1)';
-  });
+  if(!anim)return;
+  const el=jetzt-anim.t0;if(el>=AD+FU){anim=null;return;}
+  const q=(r,c)=>B.querySelector(`.sq[data-r="${r}"][data-c="${c}"]`),src=q(...anim.from),dst=q(...anim.to),p=dst&&dst.querySelector('span');if(!src||!p)return;
+  const a=src.getBoundingClientRect(),b=dst.getBoundingClientRect();dst.classList.add('anim');
+  if(anim.cap)for(let i=0;i<3;i++){const g=document.createElement('span');g.className='ghost '+(isW(anim.cap)?'w':'b');g.textContent=G[anim.cap.toUpperCase()]+'\uFE0E';g.style.clipPath=['inset(0 0 58% 0)','inset(42% 0 32% 0)','inset(68% 0 0 0)'][i];dst.insertBefore(g,p);
+    g.animate([{transform:'none',opacity:1},{transform:`translate(${[34,-30,34][i]}%,${[-26,-4,14][i]}%)`,opacity:1,offset:.6},{transform:`translate(${[52,-48,52][i]}%,${[-34,-4,20][i]}%)`,opacity:0}],{duration:460,delay:60-el,fill:'both',easing:'cubic-bezier(.2,.8,.3,1)'}).onfinish=()=>g.remove();}
+  p.style.position='relative';p.style.zIndex='2';
+  p.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(1.08)`},{transform:'none'}],{duration:AD,delay:-el,easing:'cubic-bezier(.3,.6,.25,1)',fill:'backwards'});
+  fuellen(p,AD-el,FU);
 }
+/* Linien über dem Brett: feste (Auswahl) und vergängliche */
+const cad=document.createElement('canvas');cad.id='cad';cad.setAttribute('aria-hidden','true');let linien=[],plan=false,planX=0,lauf=0; // planX: so viele Spalten sind schon Zeichnung
+try{plan=localStorage.getItem('ms6-cad')==='1';}catch(e){}planX=plan?N:0;
+function linie(d,f){linien.push({t0:performance.now(),d,f});if(!lauf)lauf=requestAnimationFrame(malen);}
+function malen(){
+  lauf=0;const w=cad.clientWidth,D=Math.min(3,window.devicePixelRatio||1),px=Math.round(w*D);if(!w)return;if(cad.width!==px)cad.width=cad.height=px;
+  const k=cad.getContext('2d'),q=px/N,jetzt=performance.now();k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,px,px);
+  if(sel){ // Mittelachsen der gewählten Figur und Hilfslinien zu ihren Zielen
+    const a=ort(...sel);k.save();k.strokeStyle='#00463c';k.globalAlpha=.55;k.lineWidth=q*.018;k.setLineDash([q*.16,q*.05,q*.03,q*.05]);k.beginPath();k.moveTo(a[0]*q,(a[1]-.62)*q);k.lineTo(a[0]*q,(a[1]+.62)*q);k.moveTo((a[0]-.62)*q,a[1]*q);k.lineTo((a[0]+.62)*q,a[1]*q);k.stroke();
+    k.strokeStyle=KO;k.globalAlpha=.8;k.setLineDash([q*.07,q*.07]);for(const m of moves){const b=ort(m[2],m[3]),l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=.42/l,v=1-.18/l;k.beginPath();k.moveTo((a[0]+(b[0]-a[0])*u)*q,(a[1]+(b[1]-a[1])*u)*q);k.lineTo((a[0]+(b[0]-a[0])*v)*q,(a[1]+(b[1]-a[1])*v)*q);k.stroke();}k.restore();}
+  linien=linien.filter(l=>jetzt-l.t0<l.d);for(const l of linien){k.save();l.f(k,q,(jetzt-l.t0)/l.d);k.restore();}
+  if(linien.length)lauf=requestAnimationFrame(malen);
+}
+/* Zeichnungsansicht: Eine Abtastlinie läuft übers Brett, dahinter wird es zur Zeichnung */
+function setPlan(an){
+  plan=an;try{localStorage.setItem('ms6-cad',an?'1':'0');}catch(e){}
+  if(ruhig()){planX=an?N:0;draw();return;}
+  let alt=-1;linie(720,(k,q,t)=>{const x=N*t,n=Math.floor(x+.5);if(n!==alt&&plan===an){alt=n;planX=an?n:n-N;spalten();}k.fillStyle=KO;k.shadowColor=KO;k.shadowBlur=q*.25;k.fillRect(x*q-q*.02,0,q*.04,N*q);});
+  setTimeout(()=>{if(plan===an){planX=an?N:0;draw();}},740);draw();
+}
+const zeichnung=j=>planX>=0?j<planX:j>=N+planX; // Ist Spalte j gerade Zeichnung?
+function spalten(){[...$('board').children].forEach((e,i)=>{if(e!==cad)e.classList.toggle('p',zeichnung(i%N));});$('board').classList.toggle('p',plan);}
 
 function doMove(m){
   hist.push(S);
@@ -268,7 +299,7 @@ function doMove(m){
   moveSound(prevS,S);
   if(S.mode==='net')send();
   draw();
-  rechner(320);
+  rechner(ruhig()?320:480);
 }
 /* Computer ist dran? */
 let denkt=0;
@@ -295,14 +326,15 @@ function draw(){
   let h='';
   for(let i=0;i<N;i++)for(let j=0;j<N;j++){
     const r=flip?N-1-i:i, c=flip?N-1-j:j;
-    const p=S.b[r][c], cls=['sq',(r+c)%2?'d':'l'];
+    const p=S.b[r][c], cls=['sq',(r+c)%2?'d':'l'];if(zeichnung(j))cls.push('p');
     if(sel&&sel[0]===r&&sel[1]===c)cls.push('s');
     if(S.last&&((S.last[0]===r&&S.last[1]===c)||(S.last[2]===r&&S.last[3]===c)))cls.push('last');
     if(moves.some(x=>x[2]===r&&x[3]===c))cls.push(p?'hit':'dot');
     h+=`<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}">${p?piece(p):''}</div>`;
   }
-  $('board').innerHTML=h;
-  applyAnim();
+  $('board').innerHTML=h;$('board').append(cad);$('board').classList.toggle('p',plan);
+  applyAnim();if(!lauf)malen();
+  $('cadBtn').textContent='CAD-Zeichnung: '+(plan?'an':'aus');$('cadBtn').setAttribute('aria-pressed',plan);$('cadBtn').classList.toggle('on',plan);
   const st=$('status'); st.className=S.win===REMIS?'remis':S.win?'win':'';
   let t;
   if(S.win===REMIS)t=REMIS+(GRUND[S.why]?' – '+GRUND[S.why]:'');
@@ -516,7 +548,9 @@ $('askJ').addEventListener('click',()=>zu(true));$('askN').addEventListener('cli
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ask').hidden)zu(false);});
 const laeuft=()=>!S.win&&(S.mode==='net'?started&&!!S.last:S.z>(S.me==='b'?1:0)); // hat man selbst schon gezogen?
 const darf=async()=>!laeuft()||await frage(S.mode==='net'?'Du verlässt dann die Online-Partie.':'Die laufende Partie ist dann weg.')===true;
-function start(mode){S=fresh(mode);hist=[];sel=null;moves=[];draw();rechner(700);}
+function start(mode){S=fresh(mode);hist=[];sel=null;moves=[];neuBau();draw();rechner(1500);}
+function neuBau(){if(ruhig())return;anim=null;bau=performance.now();linie(900,(k,q,t)=>{k.fillStyle=KO;k.globalAlpha=t>.85?(1-t)/.15:1;k.fillRect(N*q*t-q*.012,0,q*.024,N*q);});}
+$('cadBtn').addEventListener('click',()=>{sfx('select');setPlan(!plan);});addEventListener('resize',()=>{if(!lauf)malen();});
 /* Online: nächste Partie mit getauschten Farben. Hat der Gegner noch die alte Fassung, bleiben sie gleich */
 function revanche(){
   if(!netReady())return;gefragt=0;const hc=S.hc==='b'?'b':'w';
@@ -570,8 +604,8 @@ $('copyLink').addEventListener('click',async()=>{
 });
 window.belegt=()=>!!S.last||S.mode==='net'; // dann lädt sich die Seite nicht von selbst neu (siehe unten)
 const hc=location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g,'');
-S=fresh(hc.length===5?'net':'ai');draw();
-if(hc.length===5){history.replaceState(null,'',location.pathname);joinGame(hc);}else rechner(900);
+S=fresh(hc.length===5?'net':'ai');neuBau();draw();
+if(hc.length===5){history.replaceState(null,'',location.pathname);joinGame(hc);}else rechner(1600);
 }
 </script>
 <script>
