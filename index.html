@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="fassung" content="9">
+<meta name="fassung" content="10">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#00463c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -46,13 +46,6 @@ h1{font:700 min(32px,7.8vw)/1.05 "Inter Tight",Inter,sans-serif;margin:4px 0 12p
 /* CAD-Effekte. draht: Umriss, der sich von unten mit Farbe füllt. #cad: Linien über dem Brett */
 .draht{text-shadow:none!important;color:color-mix(in srgb,var(--f) 14%,transparent)!important;-webkit-text-stroke:.022em var(--k);background:linear-gradient(to top,var(--f) calc(100% - .09em),#ff6f59 calc(100% - .09em)) bottom/100% 0% no-repeat;-webkit-background-clip:text;background-clip:text;transition:none!important}
 #cad{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
-.sq.p{background:color-mix(in srgb,#00463c 80%,#cfe6bd);box-shadow:inset 0 0 0 .5px #a9c9ae}
-.sq.p.d{background:repeating-linear-gradient(135deg,#7ba08c 0 1.2px,#003d34 1.2px 6px)}
-.sq.p.last{box-shadow:inset 0 0 0 .5px #a9c9ae,inset 0 0 0 100px rgba(255,214,0,.30)}.sq.p.s{background:#a8ab3a}
-.sq.p.dot::after{background:#e6f5c8;opacity:.75}
-.sq.p .w{color:#e9f3d8;--f:#e9f3d8;text-shadow:0 0 1px #04211c,1px 1px 0 #04211c,-1px -1px 0 #04211c,1px -1px 0 #04211c,-1px 1px 0 #04211c}
-.sq.p .b{color:#04211c;--f:#04211c;--k:#cfe9dd;text-shadow:1px 1px 0 #bcd8ca,-1px -1px 0 #bcd8ca,1px -1px 0 #bcd8ca,-1px 1px 0 #bcd8ca}
-#board.p{border-color:#0a5a4e;box-shadow:0 0 0 1px #a9c9ae,0 10px 30px rgba(0,0,0,.35)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .row button,.row .btn{flex:1}
 .btn{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;background:#25d366;color:#04331a;font-weight:600;text-decoration:none}
@@ -127,9 +120,6 @@ main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15
   <button id="sfxBtn" aria-pressed="true">Geräusche: an</button>
   <button id="musBtn" aria-pressed="false">Musik: aus</button>
 </div>
-<div class="row">
-  <button id="cadBtn" aria-pressed="false">CAD-Zeichnung: aus</button>
-</div>
 <details>
 <summary>Vereinfachte Regeln</summary>
 <ul>
@@ -140,7 +130,6 @@ main>.row{margin:0 0 6px!important}main>.row button{min-height:40px;font-size:15
 <li>Keine Rochade, kein En-passant.</li>
 <li>Bauern werden am Ende automatisch zur Dame.</li>
 <li>Gegen den Computer wechselst du mit dem König neben den Stufen deine Farbe.</li>
-<li>„CAD-Zeichnung“ unter dem Brett zeigt alles als technische Zeichnung.</li>
 <li>Als App: Wähle im Browser-Menü „Zum Startbildschirm“, dann läuft das Spiel auch ohne Internet.</li>
 <li>Online: Wer das Spiel erstellt, beginnt mit Weiß. Bei der Revanche tauscht ihr die Farben.</li>
 </ul>
@@ -273,28 +262,15 @@ function applyAnim(){
   p.style.position='relative';p.style.zIndex='2';
   p.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},{transform:'none'}],{duration:AD,delay:-el,easing:'cubic-bezier(.35,.05,.25,1)',fill:'backwards'});
 }
-/* Linien über dem Brett: feste (Auswahl) und vergängliche */
-const cad=document.createElement('canvas');cad.id='cad';cad.setAttribute('aria-hidden','true');let linien=[],plan=false,planX=0,lauf=0; // planX: so viele Spalten sind schon Zeichnung
-try{plan=localStorage.getItem('ms6-cad')==='1';}catch(e){}planX=plan?N:0;
+/* Linien über dem Brett, die gleich wieder verschwinden */
+const cad=document.createElement('canvas');cad.id='cad';cad.setAttribute('aria-hidden','true');let linien=[],lauf=0;
 function linie(d,f){linien.push({t0:performance.now(),d,f});if(!lauf)lauf=requestAnimationFrame(malen);}
 function malen(){
   lauf=0;const w=cad.clientWidth,D=Math.min(3,window.devicePixelRatio||1),px=Math.round(w*D);if(!w)return;if(cad.width!==px)cad.width=cad.height=px;
   const k=cad.getContext('2d'),q=px/N,jetzt=performance.now();k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,px,px);
-  if(sel&&plan){ // in der CAD-Zeichnung: Mittelachsen der gewählten Figur und Hilfslinien zu ihren Zielen
-    const a=ort(...sel);k.save();k.strokeStyle='#00463c';k.globalAlpha=.55;k.lineWidth=q*.018;k.setLineDash([q*.16,q*.05,q*.03,q*.05]);k.beginPath();k.moveTo(a[0]*q,(a[1]-.62)*q);k.lineTo(a[0]*q,(a[1]+.62)*q);k.moveTo((a[0]-.62)*q,a[1]*q);k.lineTo((a[0]+.62)*q,a[1]*q);k.stroke();
-    k.strokeStyle=KO;k.globalAlpha=.8;k.setLineDash([q*.07,q*.07]);for(const m of moves){const b=ort(m[2],m[3]),l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=.42/l,v=1-.18/l;k.beginPath();k.moveTo((a[0]+(b[0]-a[0])*u)*q,(a[1]+(b[1]-a[1])*u)*q);k.lineTo((a[0]+(b[0]-a[0])*v)*q,(a[1]+(b[1]-a[1])*v)*q);k.stroke();}k.restore();}
   linien=linien.filter(l=>jetzt-l.t0<l.d);for(const l of linien){k.save();l.f(k,q,(jetzt-l.t0)/l.d);k.restore();}
   if(linien.length)lauf=requestAnimationFrame(malen);
 }
-/* Zeichnungsansicht: Eine Abtastlinie läuft übers Brett, dahinter wird es zur Zeichnung */
-function setPlan(an){
-  plan=an;try{localStorage.setItem('ms6-cad',an?'1':'0');}catch(e){}
-  if(ruhig()){planX=an?N:0;draw();return;}
-  let alt=-1;linie(720,(k,q,t)=>{const x=N*t,n=Math.floor(x+.5);if(n!==alt&&plan===an){alt=n;planX=an?n:n-N;spalten();}k.fillStyle=KO;k.shadowColor=KO;k.shadowBlur=q*.25;k.fillRect(x*q-q*.02,0,q*.04,N*q);});
-  setTimeout(()=>{if(plan===an){planX=an?N:0;draw();}},740);draw();
-}
-const zeichnung=j=>planX>=0?j<planX:j>=N+planX; // Ist Spalte j gerade Zeichnung?
-function spalten(){[...$('board').children].forEach((e,i)=>{if(e!==cad)e.classList.toggle('p',zeichnung(i%N));});$('board').classList.toggle('p',plan);}
 
 function doMove(m){
   hist.push(S);
@@ -340,15 +316,14 @@ function draw(){
   let h='';
   for(let i=0;i<N;i++)for(let j=0;j<N;j++){
     const r=flip?N-1-i:i, c=flip?N-1-j:j;
-    const p=S.b[r][c], cls=['sq',(r+c)%2?'d':'l'];if(zeichnung(j))cls.push('p');
+    const p=S.b[r][c], cls=['sq',(r+c)%2?'d':'l'];
     if(sel&&sel[0]===r&&sel[1]===c)cls.push('s');
     if(S.last&&((S.last[0]===r&&S.last[1]===c)||(S.last[2]===r&&S.last[3]===c)))cls.push('last');
     if(moves.some(x=>x[2]===r&&x[3]===c))cls.push(p?'hit':'dot');
     h+=`<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}">${p?piece(p):''}</div>`;
   }
-  $('board').innerHTML=h;$('board').append(cad);$('board').classList.toggle('p',plan);
+  $('board').innerHTML=h;$('board').append(cad);
   applyAnim();if(!lauf)malen();
-  $('cadBtn').textContent='CAD-Zeichnung: '+(plan?'an':'aus');$('cadBtn').setAttribute('aria-pressed',plan);$('cadBtn').classList.toggle('on',plan);
   const st=$('status'); st.className=S.win===REMIS?'remis':S.win?'win':'';
   let t;
   if(S.win===REMIS)t=REMIS+(GRUND[S.why]?' – '+GRUND[S.why]:'');
@@ -565,7 +540,7 @@ const darf=async()=>!laeuft()||await frage(S.mode==='net'?'Du verlässt dann die
 $('zu3d').addEventListener('click',async e=>{if(!laeuft()||e.ctrlKey||e.metaKey)return;e.preventDefault();if(await frage(S.mode==='net'?'Du verlässt dann die Online-Partie.':'Die laufende Partie ist dann weg.','Wechseln','Weiterspielen','Zum 3D-Spiel?')===true)location.href='3d/';});
 function start(mode){S=fresh(mode);hist=[];sel=null;moves=[];neuBau();draw();rechner(1500);}
 function neuBau(){if(ruhig())return;anim=null;bau=performance.now();linie(900,(k,q,t)=>{k.fillStyle=KO;k.globalAlpha=t>.85?(1-t)/.15:1;k.fillRect(N*q*t-q*.012,0,q*.024,N*q);});}
-$('cadBtn').addEventListener('click',()=>{sfx('select');setPlan(!plan);});addEventListener('resize',()=>{if(!lauf)malen();});
+addEventListener('resize',()=>{if(!lauf)malen();});
 /* Online: nächste Partie mit getauschten Farben. Hat der Gegner noch die alte Fassung, bleiben sie gleich */
 function revanche(){
   if(!netReady())return;gefragt=0;const hc=S.hc==='b'?'b':'w';
