@@ -57,8 +57,7 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 /* 6.68em = Breite des Titels, damit schließt er links und rechts mit den Knöpfen ab */
 #hd h1{white-space:nowrap;font:900 min(calc((100vw - 32px)/6.68),84px)/1 "Big Shoulders","Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.004em;text-shadow:0 2px 20px rgba(0,40,34,.6)}
 /* Das Bild mit dem ganzen Brett füllt die ganze Seite. --t: Höhe des Titels, --u: Höhe der Knöpfe, --l: Breite der Knöpfe im Querformat (setzt das Skript).
-   --bw: Breite des Bilds, --mx --my: wo die Mitte des Bretts liegt. Alles, was sich bewegt, wird nur verschoben: Der Kasten fährt nach rechts, sein Inhalt gleich weit
-   zurück. So bleibt das Bild stehen und nur der Ausschnitt wandert, ruckelfrei auch während das Spiel lädt */
+   --bw: Breite des Bilds, --mx --my: wo die Mitte des Bretts liegt */
 #held{--t:80px;--u:250px;--l:0px;--bw:max(100cqw,min(157cqw,calc((100cqh - var(--t) - var(--u) - 14px)*1.58)));--mx:50cqw;--my:calc(var(--t) + (100cqh - var(--t) - var(--u))*.5);position:absolute;inset:0;overflow:hidden;cursor:pointer;container-type:size}
 #held::before,#held::after{content:"";position:absolute;left:0;right:0;z-index:3;pointer-events:none}
 #held::before{top:0;height:calc(var(--t) + 16px);background:linear-gradient(var(--bg) 20%,transparent)}
@@ -66,10 +65,6 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 .halt{position:absolute;left:0;top:0;width:100cqw;height:100cqh}
 .halt img{position:absolute;max-width:none;width:var(--bw);height:var(--bw);left:calc(var(--mx) - var(--bw)*.5);top:calc(var(--my) - var(--bw)*.491)}
 .halt img.q{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%);mask-image:linear-gradient(90deg,transparent,#000 14%);height:calc(var(--bw)*.62);left:calc(var(--mx) - var(--bw)*.655);top:calc(var(--my) - var(--bw)*.342)} /* breites Bild fürs Querformat und den PC, das Brett steht rechts */
-.lade,.streif,.wisch{position:absolute;top:0;left:0;height:100cqh;overflow:hidden;pointer-events:none;will-change:transform}.lade .halt,.streif .halt,.wisch .halt{will-change:transform}
-.lade{width:100cqw}.streif{width:46cqw}.wisch{width:146cqw}.wisch .streif{left:100cqw}
-.lade{transform:translateX(var(--p,0cqw))}.lade .halt{transform:translateX(calc(var(--p,0cqw)*-1))}.lade,.lade .halt{transition:transform var(--d,.5s) cubic-bezier(.3,.1,.3,1)}
-.lade::before,.streif::before,.streif::after{content:"";position:absolute;z-index:2;top:0;bottom:0;left:0;width:2px;background:var(--acc);box-shadow:0 0 16px 3px color-mix(in srgb,var(--acc) 65%,transparent)}.streif::after{left:auto;right:0}
 #ctl{width:100%;max-width:480px;margin:0 auto;padding:0 16px calc(6px + var(--sb));display:flex;flex-direction:column;gap:12px}
 #ctl .go{min-height:60px;font-size:19px;border-radius:14px;box-shadow:0 10px 26px rgba(0,25,21,.38)}
 /* Gegen den Computer: Start, darunter Stufe und eigene Farbe */
@@ -222,40 +217,26 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load" hidden><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
 <script>
-/* Bild der Startseite: das Brett, direkt aus dem Spiel aufgenommen (tools/brett/aufnahme.mjs), je einmal fertig und einmal als CAD-Zeichnung, wahlweise Weiß oder Schwarz vorne */
-window.Held=(()=>{const $=i=>document.getElementById(i),H=$('held'),ruhig=matchMedia('(prefers-reduced-motion: reduce)').matches,Q=matchMedia('(orientation:landscape) and (min-width:540px)'),N=matchMedia('(prefers-color-scheme: dark)'),datei=n=>'start/'+n+(Q.matches?'_q':'')+(N.matches?'_d':'')+'.webp?v=4';let da='w',soll,aktiv=false,bereit=false,p=0;
-try{if(JSON.parse(localStorage.getItem('ms3d-farbe'))==='b')da='b';}catch(e){}soll=da;
-const halt=(n,eilig)=>{const h=document.createElement('div'),i=new Image();h.className='halt';i.alt='';if(eilig)i.fetchPriority='high';if(Q.matches)i.className='q';i.src=datei(n);h.append(i);return h;},kasten=(k,...x)=>{const d=document.createElement('div');d.className=k;d.append(...x);return d;};
-let voll=halt(da,true),lade=kasten('lade',halt(da+'_draht',true));H.append(voll,lade);
-/* Erst zeigen, wenn beide Bilder da sind, sonst bauen sie sich bei langsamem Netz zeilenweise auf */
-const erst=()=>{H.style.opacity=0;fertigBild(H).then(()=>{H.style.opacity='';if(!ruhig)H.animate([{opacity:0},{opacity:1}],400);});};
+/* Bild der Startseite: das Brett, direkt aus dem Spiel aufgenommen (tools/brett/aufnahme.mjs), wahlweise Weiß oder Schwarz vorne */
+window.Held=(()=>{const $=i=>document.getElementById(i),H=$('held'),ruhig=matchMedia('(prefers-reduced-motion: reduce)').matches,Q=matchMedia('(orientation:landscape) and (min-width:540px)'),N=matchMedia('(prefers-color-scheme: dark)'),datei=n=>'start/'+n+(Q.matches?'_q':'')+(N.matches?'_d':'')+'.webp?v=4';let soll='w',nr=0;
+try{if(JSON.parse(localStorage.getItem('ms3d-farbe'))==='b')soll='b';}catch(e){}
+/* Neues Bild erst zeigen, wenn es ganz geladen ist, dann weich über das alte blenden */
+async function zeige(weg){const id=++nr,h=document.createElement('div'),i=new Image();h.className='halt';i.alt='';i.fetchPriority='high';if(Q.matches)i.className='q';i.src=datei(soll);h.append(i);if(weg)H.replaceChildren();
+  await i.decode().catch(()=>{});if(id!==nr)return;const alt=[...H.children];H.append(h);if(!ruhig)await h.animate([{opacity:0},{opacity:1}],350).finished.catch(()=>{});for(const a of alt)a.remove();}
 const masse=()=>{const c=$('ctl').getBoundingClientRect(),q=Q.matches;if(!c.width)return;for(const[k,v]of[['--t',$('hd').offsetHeight],['--u',c.height],['--l',q?c.right:0]])H.style.setProperty(k,Math.round(v)+'px');};
 new ResizeObserver(masse).observe($('ctl'));addEventListener('resize',masse);setTimeout(masse,0);
-const lauf=(e,von,bis,d)=>e.animate([{transform:`translateX(${von}cqw)`},{transform:`translateX(${bis}cqw)`}],{duration:d,easing:'cubic-bezier(.45,.05,.45,.95)',fill:'both'}),fertigBild=e=>Promise.all([...e.querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))),bild=()=>new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f)));erst();
-const ende=()=>{aktiv=false;if(gedreht&&bereit)tausch();else if(soll!==da)wechsel();};
-/* Handy gedreht oder Dunkelmodus umgeschaltet: anderes Bild */
-let gedreht=false;async function tausch(){gedreht=false;aktiv=true;const v=halt(da);await fertigBild(v);voll.replaceWith(v);voll=v;if(!ruhig)v.animate([{opacity:0},{opacity:1}],350);await bild();ende();}
-for(const m of[Q,N])m.addEventListener('change',()=>{if(lade){voll.firstChild.replaceWith(halt(da).firstChild);lade.firstChild.firstChild.replaceWith(halt(da+'_draht').firstChild);return;}
-  gedreht=true;voll.style.opacity=0;for(const a of H.getAnimations({subtree:true}))a.finish();if(bereit&&!aktiv)tausch();});
-/* Andere Farbe: Die Abtastlinie zieht das neue Bild über das alte, vorneweg als Zeichnung */
-async function wechsel(){aktiv=true;const n=soll,neu=halt(n),s=kasten('streif',halt(n+'_draht')),w=kasten('wisch',neu,s);await fertigBild(w);if(!ruhig){w.style.transform='translateX(-146cqw)';H.append(w);lauf(w,-146,0,1500);lauf(neu,146,0,1500);await lauf(s.firstChild,46,-100,1500).finished;}const v=halt(n);await fertigBild(v);voll.replaceWith(v);voll=v;da=n;await bild();w.remove();ende();}
-return{lade(x){p=Math.max(p,8+82*x);if(lade){lade.style.setProperty('--d','.5s');lade.style.setProperty('--p',p+'cqw');}},
-  kriech(){if(lade&&!ruhig){lade.style.setProperty('--d','7s');lade.style.setProperty('--p','34cqw');}},
-  fertig(){const l=lade;lade=null;l.style.setProperty('--d',ruhig?'0s':'.9s');l.style.setProperty('--p','103cqw');setTimeout(()=>{l.remove();bereit=true;ende();const a=da==='w'?'b':'w';for(const n of[a,a+'_draht'])new Image().src=datei(n);},1000);},
-  farbe(f){if(f===soll)return;soll=f;if(bereit&&!aktiv)wechsel();},
-  /* Ein Streifen Zeichnung wandert über das Bild */
-  async band(){if(!bereit||aktiv||ruhig||document.hidden)return;aktiv=true;const s=kasten('streif',halt(da+'_draht'));await fertigBild(s);s.style.transform='translateX(-46cqw)';H.append(s);lauf(s,-46,100,3000);await lauf(s.firstChild,46,-100,3000).finished;s.remove();ende();}};})();
-Held.kriech();
+for(const m of[Q,N])m.addEventListener('change',()=>zeige(true)); // Handy gedreht oder Dunkelmodus umgeschaltet
+zeige();return{farbe(f){if(f!==soll){soll=f;zeige();}},fertig(){new Image().src=datei(soll==='w'?'b':'w');}};})();
 </script>
 <script>
 /* Die Startseite ist sofort da, das 3D-Brett lädt im Hintergrund. Wer vorher tippt, dessen Knopf wird danach ausgelöst */
 (()=>{const $=i=>document.getElementById(i);try{const g=JSON.parse(localStorage.getItem('ms3d-game')),l=JSON.parse(localStorage.getItem('ms3d-level'))||'mid';if(g||localStorage.getItem('ms3d-net')){$('resume').hidden=false;$('pMain').classList.add('has');}$('lv-'+l)?.setAttribute('aria-pressed',true);}catch(e){}
 window.wartend=null;$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(window.wartend===false||!b)return;window.wartend=b.id;if(['go','resume','mTwo','mNet','mPuz'].includes(b.id))$('load').hidden=false;},true);})();
 </script>
-<script type="module" src="main.js?v=35"></script>
+<script type="module" src="main.js?v=36"></script>
 <script>
 /* Offline: Alles, was die Seite geladen hat, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
-if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...[...['w','b'].flatMap(n=>['','_draht','_q','_draht_q'].map(x=>'start/'+n+x+(matchMedia('(prefers-color-scheme: dark)').matches?'_d':'')+'.webp?v=4')),'../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/big-shoulders-latin-900-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...[...['w','b'].flatMap(n=>['','_q'].map(x=>'start/'+n+x+(matchMedia('(prefers-color-scheme: dark)').matches?'_d':'')+'.webp?v=4')),'../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/big-shoulders-latin-900-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
 </script>
 <script>
 /* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */

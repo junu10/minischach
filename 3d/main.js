@@ -221,9 +221,9 @@ function init(){
   addEventListener('gesturestart',e=>e.preventDefault()); // iPhone: Seite nicht mit zwei Fingern vergrößern
   const bg=()=>{const c=getComputedStyle(document.body).backgroundColor;world.setBg(c);const t=document.querySelector('meta[name=theme-color]');if(t)t.content=c;};bg();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',bg);
   world.setBoard(S,false);show('pMain');
-  // Brett: Antippen der hinteren Figuren holt diese Farbe nach vorne, ab und zu läuft ein Streifen Zeichnung darüber
-  Held.fertig();setInterval(()=>{if(inMenu&&!$('pMain').hidden)Held.band();},9000);
-  $('held').addEventListener('click',e=>{const i=document.querySelector('#held .halt img').getBoundingClientRect(),hinten=e.clientY<i.top+i.width*(innerWidth>innerHeight?.342:.491),f=hinten===(farbe==='w')?'b':'w';unlock();sfx('select',{r:f==='w'?1.2:.85});if(f===farbe)Held.band();else waehle(f);});
+  // Brett: Antippen der hinteren Figuren holt diese Farbe nach vorne
+  Held.fertig();
+  $('held').addEventListener('click',e=>{const i=document.querySelector('#held .halt img').getBoundingClientRect(),hinten=e.clientY<i.top+i.width*(innerWidth>innerHeight?.342:.491),f=hinten===(farbe==='w')?'b':'w';if(f===farbe)return;unlock();sfx('select',{r:f==='w'?1.2:.85});waehle(f);});
   $('load').hidden=true;const w=window.wartend;window.wartend=false;if(w&&$(w))setTimeout(()=>$(w).click(),30);
   const h=cleanCode(location.hash.slice(1));
   if(h.length===5){history.replaceState(null,'',location.pathname+location.search);const n=store.get('net');join(h,!!(n&&n.code===h&&n.host));}
@@ -235,7 +235,7 @@ function init(){
 /* ---------- Start: erst laden, dann aufbauen ---------- */
 async function start(){
   const c=document.createElement('canvas');if(!c.getContext('webgl2'))throw Object.assign(Error('webgl'),{gl:true});
-  const A=await loadAssets(p=>{$('bal').style.transform='scaleX('+p+')';Held.lade(p);});
+  const A=await loadAssets(p=>{$('bal').style.transform='scaleX('+p+')';});
   world=createWorld($('cv'),sfx,A,{onTap:tap,onUhr:()=>uhrzeit(),onAblauf:c=>ablauf(c),leise:ducken,buzz:p=>{if(audio.on&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}},manual:q.has('manual'),level:q.has('q')?+q.get('q'):undefined});
   init();
 }
