@@ -97,7 +97,7 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 .gruss{position:fixed;left:50%;top:calc(92px + var(--st));margin-left:-46px;width:92px;font-size:64px;line-height:92px;text-align:center;border-radius:46px;background:color-mix(in srgb,var(--card) 92%,transparent);box-shadow:inset 0 0 0 1.5px var(--soft),0 10px 26px rgba(0,25,21,.4);pointer-events:none;animation:gruss 2.3s cubic-bezier(.2,1.3,.4,1) both}.gruss.ich{top:auto;bottom:calc(92px + var(--sb));box-shadow:inset 0 0 0 1px var(--rand)}
 @keyframes gruss{0%{transform:scale(.3);opacity:0}14%,82%{transform:none;opacity:1}100%{transform:scale(.8);opacity:0}}
 .sheet{width:100%;max-width:520px;max-height:100%;overflow-y:auto;margin:auto;padding:calc(28px + var(--st)) 18px calc(18px + var(--sb))}
-.sheet h2{font-size:42px}.sheet p{margin:8px 0 12px}.sheet .r{margin-top:10px}
+#nZeit{margin-bottom:14px}#nZeitL{margin-bottom:8px}.sheet h2{font-size:42px}.sheet p{margin:8px 0 12px}.sheet .r{margin-top:10px}
 .sheet ul{margin:10px 0;padding-left:20px}.sheet li{margin:6px 0}.sheet li b{color:var(--soft)}.sheet small{display:block;margin:12px 0 4px;font-size:14px;color:var(--soft)}
 #code{font-size:46px;letter-spacing:6px;color:var(--soft);margin:6px 0 10px;user-select:text;-webkit-user-select:text}
 input{width:100%;padding:0 14px;box-shadow:none;text-transform:uppercase;letter-spacing:4px;background:#fff;color:#14110f}
@@ -132,7 +132,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 @media(orientation:landscape) and (min-width:900px) and (min-height:561px){#top{grid-template-columns:minmax(0,1fr)}#sfxH,#musH{position:fixed;left:clamp(24px,8vw,160px);width:96px;min-height:68px;font-size:14px;gap:4px;border-radius:10px}#sfxH{bottom:calc(50% + 6px)}#musH{top:calc(50% + 6px)}.tg:hover{background:var(--card)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=33","./engine.js":"./engine.js?v=2","./profi.js":"./profi.js?v=2","./raetsel.js":"./raetsel.js?v=1","./net.js":"./net.js?v=3","./pieces.js":"./pieces.js?v=30","./linien.js":"./linien.js?v=30","./post.js":"./post.js?v=30","./assets.js":"./assets.js?v=23","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=34","./engine.js":"./engine.js?v=2","./profi.js":"./profi.js?v=2","./raetsel.js":"./raetsel.js?v=1","./net.js":"./net.js?v=4","./pieces.js":"./pieces.js?v=30","./linien.js":"./linien.js?v=30","./post.js":"./post.js?v=30","./assets.js":"./assets.js?v=23","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -184,6 +184,8 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
     <h2>Online spielen</h2>
     <div id="nStart">
       <p>Erstelle ein Spiel und schick den Link weiter. Wer erstellt, beginnt mit Weiß. Bei der Revanche tauscht ihr die Farben.</p>
+      <p class="lbl" id="nZeitL">Zeit für jeden</p>
+      <div class="stufen" id="nZeit" role="group" aria-labelledby="nZeitL"><button data-z="0">Ohne</button><button data-z="1">1 min</button><button data-z="3">3 min</button><button data-z="5">5 min</button></div>
       <button class="go" id="host" style="width:100%">Spiel erstellen</button>
       <div class="r"><input id="codeIn" maxlength="5" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" aria-label="Spielcode"><button id="join">Beitreten</button></div>
     </div>
@@ -201,7 +203,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <li>Es gibt kein Schachmatt: <b>Wer den König schlägt, gewinnt.</b></li>
       <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
       <li><b>Unentschieden</b> ist es bei dreimal derselben Stellung, nach 50 Zügen ohne Schlagen und Bauernzug oder wenn nur noch die Könige da sind.</li>
-      <li><b>Mit Zeit spielen:</b> Tippe auf der Startseite auf „Zeit“ und wähle 1, 3 oder 5 Minuten für jeden. Wessen Zeit abläuft, der verliert. Steht dort „aus“, zeigt die Uhr nur die Bedenkzeit. Online wird immer ohne Zeit gespielt.</li>
+      <li><b>Mit Zeit spielen:</b> Tippe auf der Startseite auf „Zeit“ und wähle 1, 3 oder 5 Minuten für jeden. Wessen Zeit abläuft, der verliert. Steht dort „aus“, zeigt die Uhr nur die Bedenkzeit. Online wählt die Zeit, wer das Spiel erstellt. Dort startet die Uhr, wenn beide einmal gezogen haben, und läuft auch weiter, wenn jemand die Seite verlässt.</li>
       <li><b>Rätsel:</b> Weiß zieht und muss den König in der angegebenen Zahl von Zügen schlagen. „Zurück“ setzt das Rätsel zurück, „Nächstes“ überspringt es.</li>
       <li><b>Kamera:</b> im Spiel mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
       <li><b>Zu zweit an einem Gerät:</b> Mit „Drehen“ stellst du ein, ob sich das Brett nach jedem Zug zu dem dreht, der dran ist.</li>
@@ -237,7 +239,7 @@ zeige();return{farbe(f){if(f!==soll){soll=f;zeige();}},fertig(){new Image().src=
 (()=>{const $=i=>document.getElementById(i);try{const g=JSON.parse(localStorage.getItem('ms3d-game')),l=JSON.parse(localStorage.getItem('ms3d-level'))||'mid';if(g||localStorage.getItem('ms3d-net')){$('resume').hidden=false;$('pMain').classList.add('has');}$('lv-'+l)?.setAttribute('aria-pressed',true);}catch(e){}
 window.wartend=null;$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(window.wartend===false||!b)return;window.wartend=b.id;if(['go','resume','mTwo','mNet','mPuz'].includes(b.id))$('load').hidden=false;},true);})();
 </script>
-<script type="module" src="main.js?v=43"></script>
+<script type="module" src="main.js?v=44"></script>
 <script>
 /* Offline: Alles, was die Seite geladen hat, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['../','start/brett_w.webp?v=1','start/brett_b.webp?v=1','../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/unbounded-latin-700-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));

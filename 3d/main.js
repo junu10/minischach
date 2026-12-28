@@ -35,14 +35,27 @@ const NAME={w:'Weiß',b:'Schwarz'},GRUND={rep:'Dreimal dieselbe Stellung',long:'
 const melde=(t,ms=2400)=>{hinweis=Date.now()+ms-20;$('sub').textContent=t;$('sub').className='';clearTimeout(vt);vt=setTimeout(draw,ms);}; // kurzer Hinweis unter der Überschrift
 const mmss=s=>{s=Math.max(0,Math.ceil(s));return(s/60|0)+':'+String(s%60).padStart(2,'0');};
 /* Zeile unter der Überschrift, wenn mit Zeit gespielt wird */
-function uhrzeit(){if(!S.zeit||S.win||Date.now()<hinweis)return;const t=world.zeiten(),r=c=>S.zeit-t[c];$('sub').textContent=['w','b'].map(c=>(S.mode==='ai'?c===me?'Du':'Computer':NAME[c])+' '+mmss(r(c))).join(' · ');$('sub').className=r(S.turn)<=10.5&&(S.mode==='two'||S.turn===me)?'eilt':'';}
-function ablauf(c){if(S.win||!S.zeit||S.turn!==c||faehrt||inMenu)return;gid++;lock=false;zu(null);S={...S,win:c==='w'?'b':'w',why:'zeit'};sel=null;moves=[];marks();world.setTurn(null);save();end(true);}
+function uhrzeit(){const on=S.mode==='net';if(!S.zeit||S.win||Date.now()<hinweis||on&&!netzUhr())return;const t=world.zeiten(),r=c=>S.zeit-t[c];$('sub').textContent=(!on?'':!netInfo.up?'Verbinde neu … · ':!netInfo.peer?'Gegner weg · ':'')+(on&&me==='b'?['b','w']:['w','b']).map(c=>(S.mode==='two'?NAME[c]:c===me?'Du':on?'Gegner':'Computer')+' '+mmss(r(c))).join(' · ');$('sub').className=r(S.turn)<=10.5&&(S.mode==='two'||S.turn===me)?'eilt':'';}
+function schluss(c,t){gid++;lock=false;zu(null);S={...S,t,win:c==='w'?'b':'w',why:'zeit'};sel=null;moves=[];marks();world.setTurn(null);save();end(!inMenu);} // c hat keine Zeit mehr
+function ablauf(c){if(S.mode==='net'||S.win||!S.zeit||S.turn!==c||faehrt||inMenu)return;schluss(c,world.zeiten());}
+/* Online mit Zeit: Die Uhr läuft nach der echten Uhrzeit weiter, auch im Menü oder wenn die Seite im Hintergrund ist. Los geht es, wenn beide einmal gezogen haben.
+   Die eigene Zeit überwacht jeder selbst. Meldet sich der Gegner nicht mehr, gilt sein Ablauf nach einer kurzen Zugabe, wenn die Verbindung sicher steht */
+const netzUhr=()=>S.mode==='net'&&!!S.zeit&&!S.win&&S.z>1,GNADE=5;let prueft=false;
+function stelleUhr(){ // S.ts: Uhrzeit des letzten Zugs auf dem Gerät dessen, der gezogen hat. 700 ms sind für die Zuganimation
+  if(S.mode!=='net'||!S.zeit){world.setTurn(S.win?null:S.turn);return;}
+  const v=S.turn===me?net.versatz():0,j=Date.now()+700;world.setZeit(S.zeit,S.t);world.setTurn(netzUhr()?S.turn:null,false,S.ts&&v!==null?Math.min(j,S.ts+v+700):j);
+}
+async function netzAblauf(){
+  if(!netzUhr()||faehrt||prueft||!net||queue.length)return;const c=S.turn,t=world.zeiten();if(t[c]<S.zeit+(c===me?0:GNADE))return;
+  if(c!==me){if(!net.ready()||document.hidden)return;const g=gid,z=S.z;prueft=true;const ok=await net.lebt();prueft=false;if(!ok||g!==gid||z!==S.z||!netzUhr()||faehrt||queue.length)return;}
+  schluss(c,{...S.t,[c]:S.zeit});net.send(S);
+}
 const zurueck=()=>!lock&&S.mode!=='net'&&hist.some(s=>s.mode!=='ai'||s.turn===me); // gibt es einen eigenen Zug, den man zurücknehmen kann?
 function draw(){
   const st=$('status'),sub=$('sub');let t='',s='',cls=S.turn;
   if(S.win){cls=S.win==='draw'?'':S.win;t='';}
   else if(S.mode==='ai'){t=S.turn===me?'Du bist am Zug':'Computer denkt …';s='Stufe '+STUFE[level];}
-  else if(S.mode==='net'){t=S.turn===me?'Du bist am Zug':'Gegner ist am Zug';s=!netInfo.up?'Verbindung wird wiederhergestellt …':!netInfo.peer?'Warte auf deinen Gegner · Code '+(netInfo.code||''):'Du spielst '+NAME[me]+(stand.ich+stand.er?' · Stand '+stand.ich+':'+stand.er:'');}
+  else if(S.mode==='net'){t=S.turn===me?'Du bist am Zug':'Gegner ist am Zug';s=!netInfo.up?'Verbindung wird wiederhergestellt …':!netInfo.peer?'Warte auf deinen Gegner · Code '+(netInfo.code||''):'Du spielst '+NAME[me]+(S.zeit&&S.z<2?' · je '+S.zeit/60+' min':'')+(stand.ich+stand.er?' · Stand '+stand.ich+':'+stand.er:'');}
   else if(S.mode==='puz'){t='Rätsel '+(S.puz+1);s='Schlage den König in '+(S.rest>1?S.rest+' Zügen':'1 Zug');}
   else t=NAME[S.turn]+' ist am Zug';
   st.textContent=t;st.className=cls;if(Date.now()>=hinweis){sub.textContent=s;sub.className='';uhrzeit();}
@@ -67,7 +80,7 @@ function side(snap){blick=unten();world.setSide(blick,snap);setFlip(blick);}
 const mitZeit=S=>zeit?{...S,zeit:zeit*60}:S,neuAi=()=>mitZeit({...fresh('ai'),me:farbe}),neuZwei=()=>mitZeit(fresh('two')),rolle=n=>net.isHost===(n.hc!=='b')?'w':'b'; // hc: Farbe dessen, der das Online-Spiel erstellt hat
 function begin(state,intro=true,sanft=false){
   gid++;faehrt=false;ducken(false);zu(null);S=state;me=S.mode==='net'?rolle(S):S.me==='b'?'b':'w';sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
-  world.setBoard(S,intro,sanft);world.setTurn(S.win?null:S.turn,true);world.setZeit(S.zeit,S.t);show(null);side(true);marks();draw();save();
+  world.setBoard(S,intro,sanft);world.setTurn(S.win?null:S.turn,true);world.setZeit(S.zeit,S.t);if(S.mode==='net')stelleUhr();show(null);side(true);marks();draw();save();
   if(S.win)end(false);else ai(intro);
 }
 const offen=S=>!S.win&&(S.z===undefined||S.mode==='net'?!!S.last:S.z>(S.me==='b'?1:0)),laeuft=()=>playing&&offen(S); // offen: angefangen und noch nicht zu Ende. Der erste Zug des Computers allein zählt nicht
@@ -79,16 +92,17 @@ function show(p){ // p: null = Brett, sonst Menüseite
   if(p)$('end').hidden=true;else if(S.win&&playing)$('end').hidden=false;
   draw();pads();world.setMenu(!!p);if(aus){world.setBoard(S,false);marks();}if(!p)side(true);
 }
-async function play(m,remote){
+async function play(m,remote){ // remote: der Stand, den der Gegner geschickt hat
+  if(!remote&&netzUhr()&&world.zeiten()[me]>=S.zeit){netzAblauf();return;}
   const g=gid,p=S.b[m[0]][m[1]],cap=S.b[m[2]][m[3]],n=next(S,m),ch=n.b[m[2]][m[3]];
   if(S.mode==='puz'&&S.turn==='b')n.rest=kuerzeste(n.b,S.rest-1);
-  const alt=S;if(S.mode!=='net')hist.push(S);if(S.zeit)n.t=world.zeiten();S=n;sel=null;moves=[];lock=true;
+  const alt=S;if(S.mode!=='net')hist.push(S);if(S.zeit){n.t=world.zeiten();if(S.mode==='net'){const e=me==='w'?'b':'w';if(remote){n.t={...S.t||{w:0,b:0},[e]:remote.t?remote.t[e]:n.t[e]};n.ts=remote.ts;}else n.ts=Date.now();for(const c in n.t)n.t[c]=Math.round(n.t[c]*100)/100;world.setZeit(S.zeit,n.t);world.setTurn(null);}}S=n;sel=null;moves=[];lock=true;
   if(S.mode==='net'&&!remote)net.send(S);
   save();draw();
   const brain=S.mode==='ai'&&S.turn!==me&&!S.win?denke(S,level):null;
   faehrt=true;await world.animateMove(m,cap,ch!==p?ch:null);
   if(g!==gid)return;faehrt=false;
-  lock=false;marks();world.setTurn(S.win?null:S.turn);
+  lock=false;marks();stelleUhr();
   if(S.win){end(true);return;}
   if(S.mode==='puz'&&S.turn==='b'){puzzle(alt,m);return;}
   if(S.mode==='two')setTimeout(()=>{if(g===gid&&!lock&&!inMenu&&unten()!==blick)side(false);},cap?1000:250);
@@ -107,7 +121,7 @@ async function ai(intro){if(S.mode!=='ai'||S.turn===me||S.win)return;const g=gid
 function end(sound){
   const mine=S.mode==='two'?S.win:me,w=S.win;if(S.mode==='net')zaehle();if(S.mode==='puz'&&w==='w')store.set('raetsel',(S.puz+1)%RAETSEL.length);
   if(sound){sfx(w==='draw'?'join':w===mine?'win':'lose');const g=gid;setTimeout(()=>{if(g===gid)ducken(false);},4200);} // erst wenn der Schlussklang ausläuft, kommt die Musik zurück
-  $('endT').textContent=w==='draw'?'Unentschieden':NAME[w]+' gewinnt';$('endP').textContent=S.mode==='puz'?'Rätsel '+(S.puz+1)+' von '+RAETSEL.length:(w==='draw'||S.why==='zeit')&&GRUND[S.why]||(S.mode==='net'?'Stand '+stand.ich+':'+stand.er:'');if(S.mode==='puz')$('endT').textContent='Gelöst!';$('endB').textContent=S.mode==='puz'?'Nächstes Rätsel':S.mode==='net'?'Revanche, Farben tauschen':'Neues Spiel';if(S.mode==='net'&&!netInfo.v2)$('endB').textContent='Neues Spiel';$('end').className=w;$('end').hidden=inMenu;draw();
+  $('endT').textContent=w==='draw'?'Unentschieden':NAME[w]+' gewinnt';$('endP').textContent=S.mode==='puz'?'Rätsel '+(S.puz+1)+' von '+RAETSEL.length:(w==='draw'||S.why==='zeit')&&GRUND[S.why]+(S.mode==='net'?' · Stand '+stand.ich+':'+stand.er:'')||(S.mode==='net'?'Stand '+stand.ich+':'+stand.er:'');if(S.mode==='puz')$('endT').textContent='Gelöst!';$('endB').textContent=S.mode==='puz'?'Nächstes Rätsel':S.mode==='net'?'Revanche, Farben tauschen':'Neues Spiel';if(S.mode==='net'&&!netInfo.v2)$('endB').textContent='Neues Spiel';$('end').className=w;$('end').hidden=inMenu;draw();
 }
 function tap({sq,pc,sd=1,pd=1}){
   unlock();if(!$('ask').hidden){if(!eingang)zu(false);return;}if(lock||S.win||inMenu)return;
@@ -146,7 +160,7 @@ async function neu(){
   hist=[];begin(S.mode==='ai'?neuAi():neuZwei());
 }
 /* Online: nächste Partie mit getauschten Farben. Hat der Gegner noch die alte Fassung, bleiben sie gleich */
-function revanche(){if(!net||!net.ready())return;gefragt=0;const hc=S.hc==='b'?'b':'w',n={...fresh('net'),hc:netInfo.v2?(hc==='w'?'b':'w'):hc};net.send(n);hist=[];begin(n);}
+function revanche(){if(!net||!net.ready())return;gefragt=0;const hc=S.hc==='b'?'b':'w',n={...fresh('net'),...(S.zeit?{zeit:S.zeit}:{}),hc:netInfo.v2?(hc==='w'?'b':'w'):hc};net.send(n);hist=[];begin(n);}
 const waehle=f=>{farbe=f;store.set('farbe',f);draw();};
 /* Startseite: Was geht verloren, wenn man jetzt etwas Neues anfängt? */
 async function darf(){
@@ -164,7 +178,7 @@ function zeigGruss(i,ich){const e=document.createElement('div');e.className='gru
 function getNet(){
   return net||(net=createNet({
     onStatus(i){netInfo=i;if(i.started){$('nText').textContent=i.peer?'Dein Gegner ist da.':'Schick den Link an deinen Gegner. Du kannst ruhig zu WhatsApp wechseln.';}else if(i.text)$('nText').textContent=i.text;
-      $('code').textContent=i.code||'';$('inv').hidden=!(i.host&&i.started);if(i.code){const l=link(i.code);$('wa').href='https://wa.me/?text='+encodeURIComponent('Spiel Mini-Schach mit mir! Einfach öffnen: '+l);}
+      $('code').textContent=i.code||'';$('inv').hidden=!(i.host&&i.started);if(i.code){const l=link(i.code);$('wa').href='https://wa.me/?text='+encodeURIComponent('Spiel Mini-Schach mit mir!'+(S.mode==='net'&&S.zeit?' '+(S.zeit===60?'1 Minute':S.zeit/60+' Minuten')+' für jeden.':'')+' Einfach öffnen: '+l);}
       if(S.mode==='net')draw();},
     onFrage(a){
       if(S.mode!=='net')return;
@@ -176,18 +190,20 @@ function getNet(){
     onGruss(i){if(S.mode==='net'&&!inMenu)zeigGruss(i);},
     onPeer(){sfx('join');if(inMenu&&!$('pNet').hidden&&S.mode==='net')show(null);},
     onState(n,first){n={...n,mode:'net'};
-      if(first){ladeStand();me=rolle(n);store.set('net',{code:net.code,host:net.isHost});const waitHere=net.isHost&&!n.last;gid++;hist=[];S=n;if(waitHere){sel=null;moves=[];lock=false;playing=true;world.setBoard(S,false);draw();}else begin(n);return;}
+      if(first){ladeStand();me=rolle(n);store.set('net',{code:net.code,host:net.isHost});const waitHere=net.isHost&&!n.last;gid++;hist=[];S=n;if(waitHere){sel=null;moves=[];lock=false;playing=true;world.setBoard(S,false);stelleUhr();draw();}else begin(n);return;}
       queue.push(n);if(!lock)drain();}
   }));
 }
 function drain(){
   if(lock||!queue.length)return;const n=queue.shift(),m=n.last;
-  if(m&&!S.win&&legal(S,m)&&JSON.stringify(next(S,m).b)===JSON.stringify(n.b)){play(m,true);return;}
+  if(m&&!S.win&&legal(S,m)&&JSON.stringify(next(S,m).b)===JSON.stringify(n.b)){play(m,n);return;}
+  if(n.why==='zeit'&&!S.win&&n.turn===S.turn&&JSON.stringify(n.b)===JSON.stringify(S.b)){schluss(n.turn,n.t||S.t);if(queue.length)drain();return;}
   if(JSON.stringify(n)!==JSON.stringify(S)){const rest=queue;begin(n,!n.last,true);queue=rest;}
   if(queue.length)drain();
 }
+const zeitWahl=()=>document.querySelectorAll('#nZeit button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===zeit));
 const link=c=>location.origin+location.pathname+'#'+c;
-function netPage(wait){show('pNet');$('nStart').hidden=wait;$('nWait').hidden=!wait;$('inv').hidden=true;$('nText').textContent='';$('code').textContent='';pads();}
+function netPage(wait){show('pNet');zeitWahl();$('nStart').hidden=wait;$('nWait').hidden=!wait;$('inv').hidden=true;$('nText').textContent='';$('code').textContent='';pads();}
 function join(c,asHost){c=cleanCode(c);if(c.length!==5){$('codeIn').focus();return;}playing=false;netPage(true);getNet().join(c,asHost);}
 function leaveNet(){if(net)net.stop();store.set('net',null);}
 
@@ -203,7 +219,9 @@ function init(){
   on('zeitB',()=>{zeit=[1,3,5,0][[0,1,3,5].indexOf(zeit)];store.set('zeit',zeit);draw();});
   on('grB',()=>{$('grP').hidden=!$('grP').hidden;});document.querySelectorAll('#grP button').forEach((b,i)=>b.addEventListener('click',()=>{$('grP').hidden=true;if(!net||!net.ready()||Date.now()-grussT<1200)return;grussT=Date.now();net.gruss(i);zeigGruss(i,true);}));
   on('mNet',()=>netPage(!!(net&&net.code&&S.mode==='net')&&(getNet(),true)));
-  on('host',()=>{playing=false;netPage(true);getNet().host(fresh('net'));});
+  on('host',()=>{playing=false;netPage(true);getNet().host(mitZeit(fresh('net')));});
+  document.querySelectorAll('#nZeit button').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');zeit=+b.dataset.z;store.set('zeit',zeit);draw();zeitWahl();}));
+  setInterval(netzAblauf,400);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(uhrzeit,50);});
   on('join',()=>join($('codeIn').value));$('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')join($('codeIn').value);});
   on('enter',()=>begin(S,!S.last));
   on('copy',async()=>{const l=link(net.code);try{await navigator.clipboard.writeText(l);$('copy').textContent='Kopiert';}catch(e){$('nText').textContent=l;}setTimeout(()=>$('copy').textContent='Link kopieren',2000);});
