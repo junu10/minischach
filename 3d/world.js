@@ -390,8 +390,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   /* Eine Kamerastellung: Winkel az, Neigung el, Bildwinkel fov, Blickpunkt x y z, s = Logarithmus der Bildhöhe in Feldern am Blickpunkt, ox oy = Verschiebung in Bildpunkten */
   const cam={az:0,azT:0,el:1,elT:1,zoom:1,zoomT:1,fit:14,home:1,side:0,offY:0,fov:24,uhr:true};
   let W=1,H=1,menu=true,pads={t:90,b:90},level=0; // menu: Die Startseite liegt darüber, solange ruht die Grafik
-  const VIEWS=[[1.2,1.08],[1.48,1.48],[.86,.72],[1.2,1.08]]; // die vierte ist die CAD-Zeichnung
-  let view=0;try{view=clamp(+localStorage.getItem('ms3d-view')||0,0,3);}catch(e){}
+  const VIEWS=[[1.2,1.08],[1.48,1.48],[.86,.72]];
+  let view=0;try{view=+localStorage.getItem('ms3d-view')||0;if(!VIEWS[view])view=0;}catch(e){}
   const gross=(d,fov)=>Math.log(2*d*Math.tan(fov*Math.PI/360)),nahe=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a)),sanft=t=>t*t*(3-2*t);
   const misch=(a,b,e)=>{const p={az:lerp(a.az,nahe(a.az,b.az),e)};for(const k of['el','fov','x','y','z','s','ox','oy'])p[k]=lerp(a[k],b[k],e);return p;};
   function place(c,az,el,d,x=0,y=0,z=0){c.position.set(x+Math.sin(az)*Math.cos(el)*d,y+Math.sin(el)*d,z+Math.cos(az)*Math.cos(el)*d);c.lookAt(x,y,z);}
@@ -428,8 +428,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     const nv=[camera.position.x,camera.position.y,camera.position.z,camera.rotation.x,camera.rotation.y,camera.rotation.z,camera.fov,vo.x*.01,vo.y*.01];still=pv.length?Math.max(...nv.map((v,i)=>Math.abs(v-pv[i]))):1;pv=nv;
   }
   function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;rigA=base;}wake();}
-  function nextView(){const off=R.wT||Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=[3,2,0,1][view]; // Schräg, CAD-Zeichnung, Von oben, Flach
-    try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();plan(view===3);return view;}
+  function nextView(){const off=R.wT||Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=(view+1)%3; // Schräg, Von oben, Flach
+    try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();return view;}
   function resetView(){regieAus();setSide(cam.side>1);cam.elT=cam.home;cam.zoomT=1;}
 
   /* ---------- Bedienung: Tippen, Drehen, Zoomen ---------- */
@@ -571,6 +571,6 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
 
   return{zeigen,kamera:()=>pose0,setTurn(s,reset){if(reset)clock.t={w:0,b:0};clock.on=s;clock.sec=-1;wake();},setZeit(l,t){clock.lim=l||0;clock.t=t?{...t}:{w:0,b:0};clock.sec=-1;wake();},zeiten:()=>({...clock.t}),setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,dim,dimT,regie:R.w,slow:slow.v,rest:!!rest,restN}),
     setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){pads=p;fitCam();},
-    setMenu(on){menu=on;if(on)regieAus();else resetView();fitCam();if(!on){cam.az=cam.azT;cam.el=cam.elT=cam.home;cam.zoom=1;plan(view===3);}},
+    setMenu(on){menu=on;if(on)regieAus();else resetView();fitCam();if(!on){cam.az=cam.azT;cam.el=cam.elT=cam.home;cam.zoom=1;}},
     screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
 }

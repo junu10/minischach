@@ -210,7 +210,7 @@ function init(){
   on('resume',()=>{if(playing){show(null);marks();return;}const n=store.get('net'),g=store.get('game');if(g&&g.S){level=g.level||level;hist=[];begin(g.S,false);}else if(n)join(n.code,n.host);});
   on('rulesB',()=>show('pRules'));
   for(const i of['sfxB','sfxH'])on(i,()=>{setSfx(!audio.on);draw();});for(const i of['musB','musH'])on(i,()=>{setMusic(!audio.music);draw();});
-  on('menuBtn',()=>show('pMain'));on('view',()=>{const v=world.nextView();side(false);melde('Ansicht: '+['Schräg','Von oben','Flach','CAD-Zeichnung'][v],1600);});
+  on('menuBtn',()=>show('pMain'));on('view',()=>{const v=world.nextView();side(false);melde('Ansicht: '+['Schräg','Von oben','Flach'][v],1600);});
   on('tip',tipp);
   on('drehB',()=>{dreh=!dreh;store.set('dreh',dreh);draw();if(!S.win){melde(dreh?'Brett dreht sich mit':'Brett bleibt stehen');if(!lock&&unten()!==blick)side(false);}});
   on('undo',()=>{if(!zurueck())return;let s=hist.pop();while((s.mode==='ai'||s.mode==='puz')&&s.turn!==me)s=hist.pop();begin(s,false,true);});
