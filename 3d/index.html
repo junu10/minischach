@@ -17,7 +17,7 @@
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Inter Tight";font-weight:700;font-display:swap;src:url(../fonts/inter-tight-latin-700-normal.woff2) format("woff2")}
-@font-face{font-family:"Outfit";font-weight:600;font-display:swap;src:url(../fonts/outfit-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Outfit";font-weight:700;font-display:swap;src:url(../fonts/outfit-latin-700-normal.woff2) format("woff2")}
 /* Farben wie im 2D-Spiel */
 :root{color-scheme:light dark;--bg:#00463c;--card:#0a5a4e;--ink:#fff;--soft:#e6f5c8;--acc:#ff6f59;--on:#00463c;--rand:rgba(230,245,200,.18);--licht:#0f7462;--tief:#00312a;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root{--bg:#0b2420;--card:#123530;--licht:#17493f;--tief:#071714}}
@@ -54,8 +54,10 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #pMain{position:relative;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;background:var(--bg)}
 #hd,#ctl{position:relative;z-index:4}
 #hd{padding:calc(20px + var(--st)) 16px 0;text-align:center;pointer-events:none}
-/* 7.55em = Breite des Titels, damit schließt er links und rechts mit den Knöpfen ab */
-#hd h1{white-space:nowrap;font:600 min(calc((100vw - 34px)/7.55),78px)/1.12 Outfit,"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:0}
+/* 8.15em = Breite des Titels, damit schließt er links und rechts mit den Knöpfen ab. „6×6“ steht auf drei Holzfeldern */
+#hd h1{display:flex;align-items:center;justify-content:center;gap:.28em;white-space:nowrap;font:700 min(calc((100vw - 38px)/8.15),74px)/1.16 Outfit,"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:0}
+#hd h1 b{display:flex;overflow:hidden;border-radius:.3em;font-size:.63em;line-height:1.55;color:#2b180b;box-shadow:0 0 0 3px #6b4a2b,0 0 0 4px #c89c6c,0 6px 14px rgba(0,20,16,.4)}
+#hd h1 i{width:1.11em;font-style:normal;text-align:center;background:#f0d9b5 url(start/holz_hell.webp?v=1) center/cover}#hd h1 i:nth-child(2){background:#b58863 url(start/holz_dunkel.webp?v=1) center/cover}
 /* Das ganze Brett steht freigestellt im Licht. --t: Höhe des Titels, --u: Höhe der Knöpfe, --l: Breite der Knöpfe im Querformat (setzt das Skript).
    --bw: Breite des Bilds (das Brett darin ist .803 breit und .81 hoch), --mx --my: Mitte des Bretts */
 #held{--t:80px;--u:290px;--l:0px;--bw:min(115cqw,calc((100cqh - var(--t) - var(--u) - 22px)*1.235));--mx:50cqw;--my:calc(var(--t) + (100cqh - var(--t) - var(--u))*.5);position:absolute;inset:0;overflow:hidden;cursor:pointer;container-type:size}
@@ -115,13 +117,13 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 #load div{width:min(240px,60vw);height:6px;border-radius:3px;background:var(--card);overflow:hidden}
 #bal{display:block;height:100%;background:var(--soft);transform:scaleX(0);transform-origin:left;transition:transform .3s}
 /* Breite Bildschirme: Menü links, Brett rechts */
-@media(orientation:landscape) and (min-width:540px){#pMain{justify-content:center;gap:34px;padding-left:max(20px,6vw)}#hd,#ctl{width:min(440px,42vw);margin:0}#hd{text-align:left;padding:0 16px}#hd h1{font-size:min(53px,calc((42vw - 34px)/7.55))}
+@media(orientation:landscape) and (min-width:540px){#pMain{justify-content:center;gap:34px;padding-left:max(20px,6vw)}#hd,#ctl{width:min(440px,42vw);margin:0}#hd{padding:0 18px}#hd h1{justify-content:flex-start;font-size:min(49px,calc((42vw - 38px)/8.15))}
 #held{--bw:min(calc((100cqw - var(--l))*1.13),113cqh);--mx:calc(var(--l) + (100cqw - var(--l))*.49);--my:51cqh}}
 @media(orientation:landscape) and (min-width:540px){#pMain.has{gap:22px}#go img{height:calc(var(--g)*1.4)}}
 /* Großer Bildschirm: Titel und Knöpfe etwas größer */
-@media(orientation:landscape) and (min-width:1500px) and (min-height:760px){#hd,#ctl{width:520px}#ctl{--g:92px;--k:118px;max-width:none;gap:17px}.has #ctl{--g:76px;--k:110px}#hd h1{font-size:64px}#ctl .go{font-size:23px}.has #resume{min-height:64px}.has #go{font-size:20px}.stufen button{min-height:48px;font-size:17px}#fb{min-height:54px;font-size:17px;padding:0 13px 0 10px}#fb svg{width:28px;height:28px}#ctl .r button{font-size:17px}.ic button,.ic .btn{font-size:13.5px;min-height:56px}}
-@media(orientation:landscape) and (min-width:540px) and (max-height:620px){#pMain{gap:20px;padding-left:max(4px,env(safe-area-inset-left,0px))}#hd,#ctl{width:min(350px,56vw)}#hd{padding:0 14px}#hd h1{font-size:min(42px,calc((56vw - 28px)/7.55))}#ctl,.has #ctl{--g:54px;--k:72px;gap:11px;padding:0 14px 2px}#ctl .go,.has #go{font-size:17px}.has #resume{min-height:42px}.ki,.has .ki{gap:10px}.has #ctl{--g:46px;--k:66px;gap:10px}#pMain.has{gap:13px}#go img,.has #go img{height:calc(var(--g)*1.3)}.stufen button{min-height:34px;font-size:13px;letter-spacing:-.01em}#fb{min-height:40px;font-size:13px}#ctl .r button{font-size:13.5px}.ic button,.ic .btn{min-height:40px;font-size:11px}.sheet{padding:10px 16px}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}.sheet button,.sheet .btn{min-height:46px}}
-@media(orientation:landscape) and (min-width:540px) and (max-height:350px){#pMain{gap:16px}#pMain.has{gap:9px}#hd h1{font-size:30px}#ctl,.has #ctl{--g:44px;--k:58px;gap:9px}.ki,.has .ki{gap:8px}.has #ctl{--g:40px;--k:54px}.has #resume{min-height:36px}.ic{margin-top:-2px}.ic span{display:none}.ic button,.ic .btn{min-height:34px}.ic #zeitB span{display:block}.ic #zeitB{flex-direction:row}}
+@media(orientation:landscape) and (min-width:1500px) and (min-height:760px){#hd,#ctl{width:520px}#ctl{--g:92px;--k:118px;max-width:none;gap:17px}.has #ctl{--g:76px;--k:110px}#hd h1{font-size:59px}#ctl .go{font-size:23px}.has #resume{min-height:64px}.has #go{font-size:20px}.stufen button{min-height:48px;font-size:17px}#fb{min-height:54px;font-size:17px;padding:0 13px 0 10px}#fb svg{width:28px;height:28px}#ctl .r button{font-size:17px}.ic button,.ic .btn{font-size:13.5px;min-height:56px}}
+@media(orientation:landscape) and (min-width:540px) and (max-height:620px){#pMain{gap:20px;padding-left:max(4px,env(safe-area-inset-left,0px))}#hd,#ctl{width:min(350px,56vw)}#hd{padding:0 14px}#hd h1{font-size:min(39px,calc((56vw - 28px)/8.15))}#ctl,.has #ctl{--g:54px;--k:72px;gap:11px;padding:0 14px 2px}#ctl .go,.has #go{font-size:17px}.has #resume{min-height:42px}.ki,.has .ki{gap:10px}.has #ctl{--g:46px;--k:66px;gap:10px}#pMain.has{gap:13px}#go img,.has #go img{height:calc(var(--g)*1.3)}.stufen button{min-height:34px;font-size:13px;letter-spacing:-.01em}#fb{min-height:40px;font-size:13px}#ctl .r button{font-size:13.5px}.ic button,.ic .btn{min-height:40px;font-size:11px}.sheet{padding:10px 16px}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}.sheet button,.sheet .btn{min-height:46px}}
+@media(orientation:landscape) and (min-width:540px) and (max-height:350px){#pMain{gap:16px}#pMain.has{gap:9px}#hd h1{font-size:28px}#ctl,.has #ctl{--g:44px;--k:58px;gap:9px}.ki,.has .ki{gap:8px}.has #ctl{--g:40px;--k:54px}.has #resume{min-height:36px}.ic{margin-top:-2px}.ic span{display:none}.ic button,.ic .btn{min-height:34px}.ic #zeitB span{display:block}.ic #zeitB{flex-direction:row}}
 @media(orientation:portrait) and (max-height:700px){#hd{padding-top:calc(12px + var(--st))}#ctl{--g:62px;--k:80px;gap:11px}#ctl .go{font-size:18.5px}.ki,.has .ki{gap:11px}.has #ctl{--g:52px;--k:74px;gap:10px}.has #resume{min-height:46px}.has #go{font-size:17px}.stufen button{min-height:38px}#fb{min-height:44px}.ic button,.ic .btn{min-height:44px}.sheet h2{font-size:34px}}
 @media(orientation:portrait) and (max-height:600px){#ctl{--g:54px;--k:70px;gap:9px}.ki,.has .ki{gap:9px}.has #ctl{--g:44px;--k:62px;gap:8px}.has #resume{min-height:42px}}
 @media(max-width:350px){#fb span{display:none}#fb{padding:0 9px}}
@@ -164,7 +166,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="menu">
   <section id="pMain">
     <div id="held" aria-hidden="true"></div>
-    <header id="hd"><h1>6×6 Mini-Schach</h1></header>
+    <header id="hd"><h1 aria-label="6×6 Mini-Schach"><b><i>6</i><i>×</i><i>6</i></b>Mini-Schach</h1></header>
     <div id="ctl">
       <button class="go" id="resume" hidden>Weiterspielen</button>
       <div class="ki"><button class="go" id="go" data-f="w"><img class="kw" src="start/fig_koenig_w.webp?v=1" alt=""><img class="kb" src="start/fig_koenig_b.webp?v=1" alt="">Gegen den Computer</button>
@@ -236,10 +238,10 @@ zeige();return{farbe(f){if(f!==soll){soll=f;zeige();}},fertig(){new Image().src=
 (()=>{const $=i=>document.getElementById(i);try{const g=JSON.parse(localStorage.getItem('ms3d-game')),l=JSON.parse(localStorage.getItem('ms3d-level'))||'mid';if(g||localStorage.getItem('ms3d-net')){$('resume').hidden=false;$('pMain').classList.add('has');}$('lv-'+l)?.setAttribute('aria-pressed',true);}catch(e){}
 window.wartend=null;$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(window.wartend===false||!b)return;window.wartend=b.id;if(['go','resume','mTwo','mNet','mPuz'].includes(b.id))$('load').hidden=false;},true);})();
 </script>
-<script type="module" src="main.js?v=41"></script>
+<script type="module" src="main.js?v=42"></script>
 <script>
 /* Offline: Alles, was die Seite geladen hat, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
-if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['../','start/brett_w.webp?v=1','start/brett_b.webp?v=1','../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/outfit-latin-600-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['../','start/brett_w.webp?v=1','start/brett_b.webp?v=1','../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/outfit-latin-700-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
 </script>
 <script>
 /* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */
