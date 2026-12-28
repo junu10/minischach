@@ -223,7 +223,7 @@ function init(){
   world.setBoard(S,false);show('pMain');
   // Brett: Antippen der hinteren Figuren holt diese Farbe nach vorne
   Held.fertig();
-  $('held').addEventListener('click',e=>{const i=document.querySelector('#held .halt img').getBoundingClientRect(),hinten=e.clientY<i.top+i.width*(innerWidth>innerHeight?.342:.491),f=hinten===(farbe==='w')?'b':'w';if(f===farbe)return;unlock();sfx('select',{r:f==='w'?1.2:.85});waehle(f);});
+  $('held').addEventListener('click',e=>{const i=document.querySelector('#held .halt img').getBoundingClientRect(),hinten=e.clientY<i.top+i.width*.481,f=hinten===(farbe==='w')?'b':'w';if(f===farbe)return;unlock();sfx('select',{r:f==='w'?1.2:.85});waehle(f);});
   $('load').hidden=true;const w=window.wartend;window.wartend=false;if(w&&$(w))setTimeout(()=>$(w).click(),30);
   const h=cleanCode(location.hash.slice(1));
   if(h.length===5){history.replaceState(null,'',location.pathname+location.search);const n=store.get('net');join(h,!!(n&&n.code===h&&n.host));}

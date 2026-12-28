@@ -17,10 +17,10 @@
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Inter Tight";font-weight:700;font-display:swap;src:url(../fonts/inter-tight-latin-700-normal.woff2) format("woff2")}
-@font-face{font-family:"Big Shoulders";font-weight:900;font-display:swap;src:url(../fonts/big-shoulders-latin-900-normal.woff2) format("woff2")}
+@font-face{font-family:"Outfit";font-weight:600;font-display:swap;src:url(../fonts/outfit-latin-600-normal.woff2) format("woff2")}
 /* Farben wie im 2D-Spiel */
-:root{color-scheme:light dark;--bg:#00463c;--card:#0a5a4e;--ink:#fff;--soft:#e6f5c8;--acc:#ff6f59;--on:#00463c;--rand:rgba(230,245,200,.18);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root{--bg:#0b2420;--card:#123530}}
+:root{color-scheme:light dark;--bg:#00463c;--card:#0a5a4e;--ink:#fff;--soft:#e6f5c8;--acc:#ff6f59;--on:#00463c;--rand:rgba(230,245,200,.18);--licht:#0f7462;--tief:#00312a;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#0b2420;--card:#123530;--licht:#17493f;--tief:#071714}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overscroll-behavior:none;touch-action:pan-x pan-y}
@@ -54,21 +54,22 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #pMain{position:relative;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;background:var(--bg)}
 #hd,#ctl{position:relative;z-index:4}
 #hd{padding:calc(20px + var(--st)) 16px 0;text-align:center;pointer-events:none}
-/* 6.68em = Breite des Titels, damit schließt er links und rechts mit den Knöpfen ab */
-#hd h1{white-space:nowrap;font:900 min(calc((100vw - 32px)/6.68),84px)/1 "Big Shoulders","Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.004em;text-shadow:0 2px 20px rgba(0,40,34,.6)}
-/* Das Bild mit dem ganzen Brett füllt die ganze Seite. --t: Höhe des Titels, --u: Höhe der Knöpfe, --l: Breite der Knöpfe im Querformat (setzt das Skript).
-   --bw: Breite des Bilds, --mx --my: wo die Mitte des Bretts liegt */
-#held{--t:80px;--u:250px;--l:0px;--bw:max(100cqw,min(157cqw,calc((100cqh - var(--t) - var(--u) - 14px)*1.58)));--mx:50cqw;--my:calc(var(--t) + (100cqh - var(--t) - var(--u))*.5);position:absolute;inset:0;overflow:hidden;cursor:pointer;container-type:size}
-#held::before,#held::after{content:"";position:absolute;left:0;right:0;z-index:3;pointer-events:none}
-#held::before{top:0;height:calc(var(--t) + 16px);background:linear-gradient(var(--bg) 20%,transparent)}
-#held::after{bottom:0;height:calc(var(--u) + 14px);background:linear-gradient(transparent,var(--bg) 60px)}
-.halt{position:absolute;left:0;top:0;width:100cqw;height:100cqh}
-.halt img{position:absolute;max-width:none;width:var(--bw);height:var(--bw);left:calc(var(--mx) - var(--bw)*.5);top:calc(var(--my) - var(--bw)*.491)}
-.halt img.q{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%);mask-image:linear-gradient(90deg,transparent,#000 14%);height:calc(var(--bw)*.62);left:calc(var(--mx) - var(--bw)*.655);top:calc(var(--my) - var(--bw)*.342)} /* breites Bild fürs Querformat und den PC, das Brett steht rechts */
-#ctl{width:100%;max-width:480px;margin:0 auto;padding:0 16px calc(6px + var(--sb));display:flex;flex-direction:column;gap:12px}
-#ctl .go{min-height:60px;font-size:19px;border-radius:14px;box-shadow:0 10px 26px rgba(0,25,21,.38)}
+/* 7.55em = Breite des Titels, damit schließt er links und rechts mit den Knöpfen ab */
+#hd h1{white-space:nowrap;font:600 min(calc((100vw - 34px)/7.55),78px)/1.12 Outfit,"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:0}
+/* Das ganze Brett steht freigestellt im Licht. --t: Höhe des Titels, --u: Höhe der Knöpfe, --l: Breite der Knöpfe im Querformat (setzt das Skript).
+   --bw: Breite des Bilds (das Brett darin ist .803 breit und .81 hoch), --mx --my: Mitte des Bretts */
+#held{--t:80px;--u:290px;--l:0px;--bw:min(115cqw,calc((100cqh - var(--t) - var(--u) - 22px)*1.235));--mx:50cqw;--my:calc(var(--t) + (100cqh - var(--t) - var(--u))*.5);position:absolute;inset:0;overflow:hidden;cursor:pointer;container-type:size}
+.halt{position:absolute;inset:0;background:radial-gradient(circle calc(var(--bw)*1.15) at var(--mx) var(--my),var(--licht),var(--bg) 62%,var(--tief))}
+.halt img{position:absolute;max-width:none;width:var(--bw);height:auto;aspect-ratio:1440/1410;left:calc(var(--mx) - var(--bw)*.5);top:calc(var(--my) - var(--bw)*.481)}
+/* --g --k: Höhe der Holzknöpfe */
+#ctl{--g:80px;--k:102px;--holz:0 0 0 3px #6b4a2b,0 0 0 4px #c89c6c,0 10px 24px rgba(0,20,16,.42);width:100%;max-width:480px;margin:0 auto;padding:0 18px calc(6px + var(--sb));display:flex;flex-direction:column;gap:14px}
+#ctl .go{min-height:62px;font-size:20px;border-radius:11px;background:#f0d9b5 url(start/holz_hell.webp?v=1) center/cover;color:#2b180b;box-shadow:var(--holz)}
+/* Figuren aus dem Spiel stehen auf den Knöpfen */
+#ctl button img{position:absolute;pointer-events:none;max-width:none}
+#ctl #go{position:relative;min-height:var(--g);justify-content:flex-start;padding:0 12px 0 calc(var(--g)*1.32)}
+#go img{height:calc(var(--g)*1.5);left:calc(var(--g)*.1);bottom:calc(var(--g)*-.06)}#go[data-f=w] .kw,#go[data-f=b] .kb{visibility:hidden}
 /* Gegen den Computer: Start, darunter Stufe und eigene Farbe */
-.ki{display:grid;gap:8px}
+.ki{display:grid;gap:14px}
 .wahl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .stufen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:3px;border-radius:13px;background:color-mix(in srgb,var(--card) 90%,transparent);box-shadow:inset 0 0 0 1px var(--rand)}
 .stufen button{min-height:42px;padding:0;border-radius:10px;font-size:clamp(13px,3.75vw,15px);background:none;box-shadow:none;color:#d7e6dc}
@@ -77,10 +78,15 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 /* König als Zeichen für die eigene Farbe */
 [data-f] svg{stroke-width:1.5;fill:#fff}[data-f=b] svg{fill:#12211e}#fb svg{stroke:#eef5ec}#fb[data-f=b] svg{stroke:#cfe3da}
 /* Ist noch eine Partie offen, steht „Weiterspielen“ zuoberst */
-.has #go{min-height:52px;font-size:17px;background:color-mix(in srgb,var(--card) 84%,#fff);color:var(--ink);box-shadow:inset 0 0 0 1px var(--rand)}
+#ctl.has,.has #ctl{--g:64px;--k:94px;gap:13px}.has #resume{min-height:56px;margin-bottom:3px}.has .ki{gap:12px}
+.has #go{font-size:18px;background:#b58863 url(start/holz_dunkel.webp?v=1) center/cover}.has #go img{height:calc(var(--g)*1.28)}
 .r{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
-#ctl .r button{gap:7px;min-height:52px;padding:0 4px;font-size:clamp(14px,3.9vw,15.5px);border-radius:14px}#ctl .r svg{width:22px;height:22px;color:var(--soft)}#ctl .r{gap:8px}
-.ic{display:flex;justify-content:space-between;margin-top:-5px}
+/* Drei Felder in einem Holzrahmen */
+#ctl .r{gap:0;border-radius:11px;box-shadow:var(--holz)}
+#ctl .r button{position:relative;min-height:var(--k);align-items:flex-end;padding:0 2px calc(var(--k)*.075);font-size:clamp(14px,3.9vw,15.5px);line-height:1.25;color:#2b180b;border-radius:0;box-shadow:none;background:#b58863 url(start/holz_dunkel.webp?v=1) center/cover}
+#ctl .r button:nth-child(2){background:#f0d9b5 url(start/holz_hell.webp?v=1) center/cover}#ctl .r button:first-child{border-radius:9px 0 0 9px}#ctl .r button:last-child{border-radius:0 9px 9px 0;background-position:right}
+#ctl .r{--f:calc(var(--k)*1.15 - 18px)}#ctl .r img{height:var(--f);bottom:calc(var(--k)*.075 + 13px);left:50%;transform:translateX(-46%)}#ctl .r .bauer{height:calc(var(--f)*.66);bottom:calc(var(--k)*.075 + 17px);left:33%}#ctl .r .bauer+.bauer{left:68%}
+.ic{display:flex;justify-content:space-between;margin-top:-4px}
 .ic button,.ic .btn{flex:1;flex-direction:column;gap:2px;min-height:50px;padding:0;background:none;box-shadow:none;color:#c5d8ce;font-size:12px;line-height:1.2;white-space:nowrap}
 .ic [aria-pressed=true]{color:var(--soft)}
 .ic b{display:grid;place-items:center;width:27px;height:21px;margin:1.5px 0;border:1.7px solid;border-radius:5px;font:600 12px/1 Inter,system-ui,sans-serif}
@@ -110,16 +116,16 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 #load div{width:min(240px,60vw);height:6px;border-radius:3px;background:var(--card);overflow:hidden}
 #bal{display:block;height:100%;background:var(--soft);transform:scaleX(0);transform-origin:left;transition:transform .3s}
 /* Breite Bildschirme: Menü links, Brett rechts */
-@media(orientation:landscape) and (min-width:540px){#pMain{justify-content:center;gap:18px;padding-left:max(20px,6vw)}#hd,#ctl{width:min(440px,42vw);margin:0}#hd{text-align:left;padding:0 16px}#hd h1{font-size:min(61px,calc((42vw - 32px)/6.68))}
-#held{--bw:max(175cqh,min(205cqh,calc((100cqw - var(--l))*2.1)));--mx:max(calc(var(--l) + (100cqw - var(--l))*.5),calc(100cqw - var(--bw)*.345));--my:52cqh}
-#held::before{height:auto;bottom:0;right:auto;width:var(--l);background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 88%,transparent) 30%,transparent)}#held::after{display:none}}
+@media(orientation:landscape) and (min-width:540px){#pMain{justify-content:center;gap:34px;padding-left:max(20px,6vw)}#hd,#ctl{width:min(440px,42vw);margin:0}#hd{text-align:left;padding:0 16px}#hd h1{font-size:min(53px,calc((42vw - 34px)/7.55))}
+#held{--bw:min(calc((100cqw - var(--l))*1.13),113cqh);--mx:calc(var(--l) + (100cqw - var(--l))*.49);--my:51cqh}}
+@media(orientation:landscape) and (min-width:540px){#pMain.has{gap:22px}#go img{height:calc(var(--g)*1.4)}}
 /* Großer Bildschirm: Titel und Knöpfe etwas größer */
-@media(orientation:landscape) and (min-width:1500px) and (min-height:760px){#hd,#ctl{width:520px}#ctl{max-width:none;gap:14px}#hd h1{font-size:73px}#ctl .go{min-height:68px;font-size:21px}.has #go{min-height:60px;font-size:19px}.stufen button{min-height:48px;font-size:17px}#fb{min-height:54px;font-size:17px;padding:0 13px 0 10px}#fb svg{width:28px;height:28px}#ctl .r button{min-height:60px;font-size:17px}#ctl .r svg{width:24px;height:24px}.ic button,.ic .btn{font-size:13.5px;min-height:56px}}
-@media(orientation:landscape) and (min-width:540px) and (max-height:620px){#pMain{gap:10px;padding-left:max(4px,env(safe-area-inset-left,0px))}#hd,#ctl{width:min(350px,56vw)}#hd{padding:0 12px}#hd h1{font-size:min(48.8px,calc((56vw - 24px)/6.68))}#ctl{gap:8px;padding:0 12px 2px}#ctl .go,.has #go{min-height:46px;font-size:16px}.ki{gap:6px}.stufen button{min-height:36px;font-size:13px;letter-spacing:-.01em}#fb{min-height:42px;font-size:13px}#ctl .r button{min-height:42px;gap:5px;font-size:14px}#ctl .r svg{width:18px;height:18px}.ic button,.ic .btn{min-height:42px;font-size:11px}.sheet{padding:10px 16px}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}.sheet button,.sheet .btn{min-height:46px}}
-@media(orientation:landscape) and (min-width:540px) and (max-height:350px){#pMain{gap:6px}#hd h1{font-size:34px}#ctl{gap:6px}.ic{margin-top:-2px}.ic span{display:none}.ic button,.ic .btn{min-height:34px}.ic #zeitB span{display:block}.ic #zeitB{flex-direction:row}}
-@media(orientation:portrait) and (max-height:700px){#hd{padding-top:calc(12px + var(--st))}#ctl{gap:9px}#ctl .go{min-height:52px}.has #go{min-height:46px}.stufen button{min-height:38px}#fb{min-height:44px}#ctl .r button{min-height:46px}.ic button,.ic .btn{min-height:46px}.sheet h2{font-size:34px}#held::before{height:calc(var(--t) + 10px);background:linear-gradient(var(--bg) 40%,transparent)}#held::after{height:calc(var(--u) + 10px);background:linear-gradient(transparent,var(--bg) 40px)}}
-@media(orientation:portrait) and (max-height:600px){#held::before{height:var(--t);background:linear-gradient(var(--bg) 55%,transparent)}#held::after{height:var(--u);background:var(--bg)}}
-@media(max-width:350px){#fb span{display:none}#fb{padding:0 9px}#ctl .r button{gap:4px}#ctl .r svg{width:18px;height:18px}}
+@media(orientation:landscape) and (min-width:1500px) and (min-height:760px){#hd,#ctl{width:520px}#ctl{--g:92px;--k:118px;max-width:none;gap:17px}.has #ctl{--g:76px;--k:110px}#hd h1{font-size:64px}#ctl .go{font-size:23px}.has #resume{min-height:64px}.has #go{font-size:20px}.stufen button{min-height:48px;font-size:17px}#fb{min-height:54px;font-size:17px;padding:0 13px 0 10px}#fb svg{width:28px;height:28px}#ctl .r button{font-size:17px}.ic button,.ic .btn{font-size:13.5px;min-height:56px}}
+@media(orientation:landscape) and (min-width:540px) and (max-height:620px){#pMain{gap:20px;padding-left:max(4px,env(safe-area-inset-left,0px))}#hd,#ctl{width:min(350px,56vw)}#hd{padding:0 14px}#hd h1{font-size:min(42px,calc((56vw - 28px)/7.55))}#ctl,.has #ctl{--g:54px;--k:72px;gap:11px;padding:0 14px 2px}#ctl .go,.has #go{font-size:17px}.has #resume{min-height:42px}.ki,.has .ki{gap:10px}.has #ctl{--g:46px;--k:66px;gap:10px}#pMain.has{gap:13px}#go img,.has #go img{height:calc(var(--g)*1.3)}.stufen button{min-height:34px;font-size:13px;letter-spacing:-.01em}#fb{min-height:40px;font-size:13px}#ctl .r button{font-size:13.5px}.ic button,.ic .btn{min-height:40px;font-size:11px}.sheet{padding:10px 16px}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}.sheet button,.sheet .btn{min-height:46px}}
+@media(orientation:landscape) and (min-width:540px) and (max-height:350px){#pMain{gap:16px}#pMain.has{gap:9px}#hd h1{font-size:30px}#ctl,.has #ctl{--g:44px;--k:58px;gap:9px}.ki,.has .ki{gap:8px}.has #ctl{--g:40px;--k:54px}.has #resume{min-height:36px}.ic{margin-top:-2px}.ic span{display:none}.ic button,.ic .btn{min-height:34px}.ic #zeitB span{display:block}.ic #zeitB{flex-direction:row}}
+@media(orientation:portrait) and (max-height:700px){#hd{padding-top:calc(12px + var(--st))}#ctl{--g:62px;--k:80px;gap:11px}#ctl .go{font-size:18.5px}.ki,.has .ki{gap:11px}.has #ctl{--g:52px;--k:74px;gap:10px}.has #resume{min-height:46px}.has #go{font-size:17px}.stufen button{min-height:38px}#fb{min-height:44px}.ic button,.ic .btn{min-height:44px}.sheet h2{font-size:34px}}
+@media(orientation:portrait) and (max-height:600px){#ctl{--g:54px;--k:70px;gap:9px}.ki,.has .ki{gap:9px}.has #ctl{--g:44px;--k:62px;gap:8px}.has #resume{min-height:42px}}
+@media(max-width:350px){#fb span{display:none}#fb{padding:0 9px}}
 /* Handy quer: Text, Ton und Musik links, Knöpfe rechts, damit das Brett die ganze Höhe bekommt */
 @media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#ask{bottom:14px;padding:16px 16px 14px}#end h2{font-size:28px}}
 /* PC: Ton und Musik an der Seite, links neben dem Brett */
@@ -162,10 +168,10 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
     <header id="hd"><h1>6×6 Mini-Schach</h1></header>
     <div id="ctl">
       <button class="go" id="resume" hidden>Weiterspielen</button>
-      <div class="ki"><button class="go" id="go">Gegen den Computer</button>
+      <div class="ki"><button class="go" id="go" data-f="w"><img class="kw" src="start/fig_koenig_w.webp?v=1" alt=""><img class="kb" src="start/fig_koenig_b.webp?v=1" alt="">Gegen den Computer</button>
         <div class="wahl"><div class="stufen" role="group" aria-label="Stufe"><button id="lv-easy">Leicht</button><button id="lv-mid">Mittel</button><button id="lv-hard">Schwer</button><button id="lv-pro">Profi</button></div>
         <button id="fb" data-f="w" title="Farbe wechseln"><svg aria-hidden="true"><use href="#iKoenig"/></svg><span>Weiß</span></button></div></div>
-      <div class="r"><button id="mTwo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.500" cy="8" r="3"/><path d="M3 19c.300-3.600 2.400-5.500 5.500-5.500S13.700 15.400 14 19M15.500 5.300a3 3 0 0 1 0 5.400M17 14c2.300.500 3.700 2.200 4 5"/></svg>Zu zweit</button><button id="mNet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.500 2.400 3.700 5.200 3.700 8.500s-1.200 6.100-3.700 8.500c-2.500-2.400-3.700-5.200-3.700-8.500S9.500 5.900 12 3.500z"/></svg>Online</button><button id="mPuz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 5.500a2.200 2.200 0 0 1 4.400 0V7H18v4.200h-1.300a2.200 2.200 0 0 0 0 4.400H18V20H5v-4.400h1.200a2.200 2.200 0 0 0 0-4.400H5V7h4.500z"/></svg>Rätsel</button></div>
+      <div class="r"><button id="mTwo"><img class="bauer" src="start/fig_bauer_w.webp?v=1" alt=""><img class="bauer" src="start/fig_bauer_b.webp?v=1" alt="">Zu zweit</button><button id="mNet"><img src="start/fig_springer.webp?v=1" alt="">Online</button><button id="mPuz"><img src="start/fig_dame.webp?v=1" alt="">Rätsel</button></div>
       <nav class="ic">
         <button id="sfxB" title="Geräusche"><svg aria-hidden="true"><use href="#iTon"/></svg><span>Ton an</span></button>
         <button id="musB" title="Musik"><svg aria-hidden="true"><use href="#iMusikAus"/></svg><span>Musik aus</span></button>
@@ -217,15 +223,14 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
 <div id="load" hidden><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
 <script>
-/* Bild der Startseite: das Brett, direkt aus dem Spiel aufgenommen (tools/brett/aufnahme.mjs), wahlweise Weiß oder Schwarz vorne */
-window.Held=(()=>{const $=i=>document.getElementById(i),H=$('held'),ruhig=matchMedia('(prefers-reduced-motion: reduce)').matches,Q=matchMedia('(orientation:landscape) and (min-width:540px)'),N=matchMedia('(prefers-color-scheme: dark)'),datei=n=>'start/'+n+(Q.matches?'_q':'')+(N.matches?'_d':'')+'.webp?v=4';let soll='w',nr=0;
+/* Bild der Startseite: das Brett, freigestellt aus dem Spiel aufgenommen (tools/brett), wahlweise Weiß oder Schwarz vorne. Auf dem Knopf steht der König des Gegners */
+window.Held=(()=>{const $=i=>document.getElementById(i),H=$('held'),ruhig=matchMedia('(prefers-reduced-motion: reduce)').matches,Q=matchMedia('(orientation:landscape) and (min-width:540px)'),datei=n=>'start/brett_'+n+'.webp?v=1';let soll='w',nr=0;
 try{if(JSON.parse(localStorage.getItem('ms3d-farbe'))==='b')soll='b';}catch(e){}
 /* Neues Bild erst zeigen, wenn es ganz geladen ist, dann weich über das alte blenden */
-async function zeige(weg){const id=++nr,h=document.createElement('div'),i=new Image();h.className='halt';i.alt='';i.fetchPriority='high';if(Q.matches)i.className='q';i.src=datei(soll);h.append(i);if(weg)H.replaceChildren();
+async function zeige(){$('go').dataset.f=soll;const id=++nr,h=document.createElement('div'),i=new Image();h.className='halt';i.alt='';i.fetchPriority='high';i.src=datei(soll);h.append(i);
   await i.decode().catch(()=>{});if(id!==nr)return;const alt=[...H.children];H.append(h);if(!ruhig)await h.animate([{opacity:0},{opacity:1}],350).finished.catch(()=>{});for(const a of alt)a.remove();}
 const masse=()=>{const c=$('ctl').getBoundingClientRect(),q=Q.matches;if(!c.width)return;for(const[k,v]of[['--t',$('hd').offsetHeight],['--u',c.height],['--l',q?c.right:0]])H.style.setProperty(k,Math.round(v)+'px');};
-new ResizeObserver(masse).observe($('ctl'));addEventListener('resize',masse);setTimeout(masse,0);
-for(const m of[Q,N])m.addEventListener('change',()=>zeige(true)); // Handy gedreht oder Dunkelmodus umgeschaltet
+new ResizeObserver(masse).observe($('ctl'));addEventListener('resize',masse);setTimeout(masse,0);document.fonts?.ready.then(masse);
 zeige();return{farbe(f){if(f!==soll){soll=f;zeige();}},fertig(){new Image().src=datei(soll==='w'?'b':'w');}};})();
 </script>
 <script>
@@ -233,10 +238,10 @@ zeige();return{farbe(f){if(f!==soll){soll=f;zeige();}},fertig(){new Image().src=
 (()=>{const $=i=>document.getElementById(i);try{const g=JSON.parse(localStorage.getItem('ms3d-game')),l=JSON.parse(localStorage.getItem('ms3d-level'))||'mid';if(g||localStorage.getItem('ms3d-net')){$('resume').hidden=false;$('pMain').classList.add('has');}$('lv-'+l)?.setAttribute('aria-pressed',true);}catch(e){}
 window.wartend=null;$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(window.wartend===false||!b)return;window.wartend=b.id;if(['go','resume','mTwo','mNet','mPuz'].includes(b.id))$('load').hidden=false;},true);})();
 </script>
-<script type="module" src="main.js?v=37"></script>
+<script type="module" src="main.js?v=38"></script>
 <script>
 /* Offline: Alles, was die Seite geladen hat, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
-if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...[...['w','b'].flatMap(n=>['','_q'].map(x=>'start/'+n+x+(matchMedia('(prefers-color-scheme: dark)').matches?'_d':'')+'.webp?v=4')),'../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/big-shoulders-latin-900-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['start/brett_w.webp?v=1','start/brett_b.webp?v=1','../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/outfit-latin-600-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
 </script>
 <script>
 /* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */
