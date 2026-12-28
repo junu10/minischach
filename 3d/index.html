@@ -89,7 +89,6 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 .ic{display:flex;justify-content:space-between;margin-top:-4px}
 .ic button,.ic .btn{flex:1;flex-direction:column;gap:2px;min-height:50px;padding:0;background:none;box-shadow:none;color:#c5d8ce;font-size:12px;line-height:1.2;white-space:nowrap}
 .ic [aria-pressed=true]{color:var(--soft)}
-.ic b{display:grid;place-items:center;width:27px;height:21px;margin:1.5px 0;border:1.7px solid;border-radius:5px;font:600 12px/1 Inter,system-ui,sans-serif}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #sub.eilt{color:var(--acc);font-weight:600}#sub{font-variant-numeric:tabular-nums}
 #grP{position:fixed;left:10px;right:10px;bottom:calc(78px + var(--sb));max-width:360px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding:8px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--rand),0 10px 28px rgba(0,25,21,.45)}
@@ -177,7 +176,6 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
         <button id="musB" title="Musik"><svg aria-hidden="true"><use href="#iMusikAus"/></svg><span>Musik aus</span></button>
         <button id="zeitB" title="Bedenkzeit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 1.800M9.500 3h5M12 3v3"/></svg><span>Zeit aus</span></button>
         <button id="rulesB" title="Regeln"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.600a2.600 2.600 0 1 1 3.900 2.250c-.9.520-1.400 1-1.400 1.950M12 16.700v.050"/></svg><span>Regeln</span></button>
-        <a class="btn" href="../" title="2D-Spiel"><b aria-hidden="true">2D</b><span>2D-Spiel</span></a>
       </nav>
     </div>
   </section>
@@ -220,7 +218,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
   <button class="go" id="askJ"></button>
   <button id="askN"></button>
 </div>
-<div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht.</p><a class="btn" href="../">Zur 2D-Version</a></div>
+<div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht. Öffne den Link am besten in Chrome, Safari oder Edge.</p></div>
 <div id="load" hidden><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
 <script>
 /* Bild der Startseite: das Brett, freigestellt aus dem Spiel aufgenommen (tools/brett), wahlweise Weiß oder Schwarz vorne. Auf dem Knopf steht der König des Gegners */
@@ -238,10 +236,10 @@ zeige();return{farbe(f){if(f!==soll){soll=f;zeige();}},fertig(){new Image().src=
 (()=>{const $=i=>document.getElementById(i);try{const g=JSON.parse(localStorage.getItem('ms3d-game')),l=JSON.parse(localStorage.getItem('ms3d-level'))||'mid';if(g||localStorage.getItem('ms3d-net')){$('resume').hidden=false;$('pMain').classList.add('has');}$('lv-'+l)?.setAttribute('aria-pressed',true);}catch(e){}
 window.wartend=null;$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(window.wartend===false||!b)return;window.wartend=b.id;if(['go','resume','mTwo','mNet','mPuz'].includes(b.id))$('load').hidden=false;},true);})();
 </script>
-<script type="module" src="main.js?v=38"></script>
+<script type="module" src="main.js?v=39"></script>
 <script>
 /* Offline: Alles, was die Seite geladen hat, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
-if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['start/brett_w.webp?v=1','start/brett_b.webp?v=1','../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/outfit-latin-600-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['../','start/brett_w.webp?v=1','start/brett_b.webp?v=1','../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/outfit-latin-600-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
 </script>
 <script>
 /* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */

@@ -2,7 +2,8 @@
 // Dateien mit ?v=…: aus dem Speicher, die Nummer ändert sich mit dem Inhalt. Alles andere: aus dem Speicher und nebenbei auffrischen.
 const C='mini-schach-1',seite=u=>/\/$|\.html$/.test(u.pathname),ohne=u=>u.origin+u.pathname;
 self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith('mini-schach-')&&n!==C)await caches.delete(n);await self.clients.claim();})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith('mini-schach-')&&n!==C)await caches.delete(n);const c=await caches.open(C);for(const k of await c.keys())if(/^(audio\/|app\.webmanifest)/.test(k.url.slice(self.registration.scope.length)))await c.delete(k); // Reste des früheren 2D-Spiels
+  await self.clients.claim();})()));
 async function merke(url,antwort){
   if(!antwort||antwort.status!==200||antwort.type!=='basic')return;const u=new URL(url),c=await caches.open(C);
   if(seite(u)){await c.put(ohne(u),antwort);return;}
