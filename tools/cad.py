@@ -105,6 +105,9 @@ def turm():
     s=Profil().L(.340,0).L(.340,.090).L(.300,.090).A(.240,.202,.30).L(.219,.202).A(.202,.455,-.16).L(.247,.455).L(.247,.492).L(.325,.572).L(.325,.900).L(.232,.900).L(.232,.748).L(0,.748).koerper()
     for i in range(6): a=60*i+30;s=s-platte(m3.Manifold.cube((.3,.5,.112)).translate((.17,.764,-.056)).rotate((0,a,0)))
     return s
+def laeufer():                                          # Mitra mit schraegem Einschnitt, von vorne und von hinten zu sehen
+    s=Profil().L(.350,0).L(.350,.093).L(.308,.093).A(.250,.208,.30).L(.228,.208).A(.146,.452,-.24).L(.238,.452).L(.238,.492).L(.166,.492).L(.166,.518).L(.208,.518).L(.208,.551).L(.150,.551).L(.150,.590).A(.262,.728,.28,8).A(.178,.940,.13,8).A(.046,1.086,.02,6).L(0,1.086).koerper()
+    k=m3.Manifold.cube((.7,.072,.9)).translate((0,-.036,-.45)).rotate((0,0,55)).translate((-.010,.715,0));return s-platte(k)+kugel(0,1.124,0,.064,32)
 def dame(n=8):
     s=Profil().L(.360,0).L(.360,.095).L(.318,.095).A(.256,.215,.30).L(.234,.215).A(.152,.470,-.24).L(.238,.470).L(.238,.510).L(.172,.510).L(.172,.538).L(.214,.538).L(.214,.571).L(.152,.571).L(.152,.640).A(.276,.922,-.22).L(.304,.922).L(.304,.966).L(.284,.966).A(.336,1.170,-.10).L(.310,1.170).A(.258,.985,.10).L(0,.985).koerper()
     for i in range(n): c=m3.Manifold.cylinder(.30,1.,1.,40,True).scale((.101,.168,1.)).rotate((0,90,0)).translate((.34,1.178,0)).rotate((0,360*(i+.5)/n,0));s=s-weich(c)
@@ -165,7 +168,7 @@ def boden(P,I,m=32,dmax=1.6):                             # wie stark die Figur 
     v=P[I];w=np.random.default_rng(1).dirichlet([1,1,1],60);q=np.concatenate([np.einsum('k,tkc->tc',x,v) for x in w]+[P]);n=72;h=P[:,1].max();b=np.clip((q[:,1]/h*n).astype(int),0,n-1);r=np.zeros(n);np.maximum.at(r,b,np.hypot(q[:,0],q[:,2]));ys=(np.arange(n)+.5)*h/n;u,v=np.random.default_rng(2).random((2,6000));s=np.sqrt(u);ph=2*np.pi*v;dx,dz,dy=s*np.cos(ph),s*np.sin(ph),np.sqrt(1-u);out=[]
     for d in np.linspace(0,dmax,m): t=ys[None]/np.maximum(dy[:,None],1e-4);hit=(np.hypot(d+dx[:,None]*t,dz[:,None]*t)<r[None]).any(1);out.append(1-hit.mean() if d>r[0] else 0.)
     return out
-SCHNITT={'P':[.084,.300,.400],'R':[.094,.206,.473,.730],'N':[.096,.218,.560,.840],'Q':[.099,.219,.485,.590,.944],'K':[.104,.230,.530,.660,1.004,1.132]}   # hier trennt sich die Figur beim Schlagen (nie genau auf einer ebenen Flaeche)
+SCHNITT={'P':[.084,.300,.400],'R':[.094,.206,.473,.730],'N':[.096,.218,.560,.840],'B':[.097,.216,.470,.570,1.068],'Q':[.099,.219,.485,.590,.944],'K':[.104,.230,.530,.660,1.004,1.132]}   # hier trennt sich die Figur beim Schlagen (nie genau auf einer ebenen Flaeche)
 def teile_lang(P,N,I,m=.07):                             # lange Dreiecke unterteilen, damit die Abdunklung stimmt
     while True:
         E=np.sort(np.concatenate([I[:,[0,1]],I[:,[1,2]],I[:,[2,0]]]),1);e,ei=np.unique(E,axis=0,return_inverse=True);ei=ei.reshape(3,-1).T;lang=np.linalg.norm(P[e[:,0]]-P[e[:,1]],axis=1)>m
@@ -180,13 +183,13 @@ def teile_lang(P,N,I,m=.07):                             # lange Dreiecke untert
         I=np.array(J)
 def bau():
     head=[];blob=b'';ao=[]
-    for t,f in (('P',bauer),('R',turm),('N',springer),('Q',dame),('K',koenig)):
+    for t,f in (('P',bauer),('R',turm),('N',springer),('B',laeufer),('Q',dame),('K',koenig)):
         k=f();pf=t=='N';kk=lambda L:ketten(L,.002 if pf else .0008,.05 if pf else .012);L=kk(fertig(k,34 if pf else 20)[3]);G=[-1]+SCHNITT[t]+[9];VP=[];VN=[];VA=[];S=[];C=[];T=[];LS=[L];o=0;ln=len(L);ganz=fertig(k)
         for i in range(len(G)-1):                         # in Einzelteile schneiden, Schnittflaechen getrennt ablegen
             q=k if G[i]<0 else k.trim_by_plane((0,1,0),G[i]);q=q if G[i+1]>8 else q.trim_by_plane((0,-1,0),-G[i+1]);P,N,I,l=fertig(q,34 if pf else 20);y=P[I][...,1];c=np.zeros(len(I),bool)
             for h in (G[i],G[i+1]): c|=(np.abs(y-h)<4e-5).all(1)
             A,B,J=teile_lang(P,N,I[~c],.16 if pf else .078);VP.append(A);VN.append(B);S.append(J+o);C.append(I[c]+o);o+=len(A);VA.append(c);l=kk(l);LS.append(l);T.append([len(J)*3,int(c.sum())*3,len(l)]);ln+=len(l)
-        P,N=np.concatenate(VP),np.concatenate(VN);I=np.concatenate(S+C);cap=np.unique(np.concatenate(C));h=float(P[:,1].max());D=draht(k,h,{'P':9,'R':10,'N':16,'Q':14,'K':17}[t]);W=ganz[0][ganz[2]].reshape(-1,9)
+        P,N=np.concatenate(VP),np.concatenate(VN);I=np.concatenate(S+C);cap=np.unique(np.concatenate(C));h=float(P[:,1].max());D=draht(k,h,{'P':9,'R':10,'N':16,'B':13,'Q':14,'K':17}[t]);W=ganz[0][ganz[2]].reshape(-1,9)
         A=np.frombuffer(subprocess.run(['/tmp/ao',str(len(W)),str(len(P))],input=W.astype('<f4').tobytes()+np.concatenate([P,N],1).astype('<f4').tobytes(),stdout=subprocess.PIPE,check=True).stdout,'<f4').copy();r=np.hypot(P[:,0],P[:,2]);assert len(P)<65536 and not np.isnan(A).any()
         fl=np.zeros(len(P),bool);fl[cap]=True;J=np.concatenate(S);e=np.unique(np.sort(np.concatenate([J[:,[0,1]],J[:,[1,2]],J[:,[2,0]]]),1),axis=0)
         for _ in range(3): z=np.bincount(e.ravel(),np.concatenate([A[e[:,1]][:,None],A[e[:,0]][:,None]],1).ravel(),len(P));c=np.maximum(np.bincount(e.ravel(),minlength=len(P)),1);A=.45*A+.55*np.where(fl,A,z/c)   # Rauschen glaetten

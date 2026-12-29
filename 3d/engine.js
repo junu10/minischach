@@ -1,13 +1,22 @@
-// Spielregeln und Computergegner (gleich wie im 2D-Mini-Schach)
-export const V={P:100,N:300,R:500,Q:900,K:20000};
-export const N=6, START=['rnqknr','pppppp','......','......','PPPPPP','RNQKNR'];
+// Spielregeln aller Bretter und die Computergegner bis „Schwer“ für das 6×6-Brett
+export const V={P:100,N:300,B:310,R:500,Q:900,K:20000};
+/* v im Spielstand: welches Brett. Fehlt es, ist es das 6×6-Brett. echt: normales Schach mit allen Regeln, sonst gewinnt, wer den König schlägt */
+export const ARTEN={
+  5:{n:5,start:['rnbqk','ppppp','.....','PPPPP','RNBQK']},
+  6:{n:6,start:['rnqknr','pppppp','......','......','PPPPPP','RNQKNR']},
+  '6l':{n:6,start:['rbqkbr','pppppp','......','......','PPPPPP','RBQKBR']},
+  8:{n:8,echt:true,start:['rnbqkbnr','pppppppp','........','........','........','........','PPPPPPPP','RNBQKBNR']}};
+export const art=S=>S&&['5','6l','8'].includes(S.v)?S.v:'6',echt=S=>!!ARTEN[art(S)].echt;
+const N=6;
 export const isW=p=>!!p&&p===p.toUpperCase();
-/* Fingerabdruck einer Stellung samt Zugrecht, damit „dreimal dieselbe Stellung“ auffällt */
-export function abdruck(b,turn){let h=turn==='w'?2166136261:84696351,g=turn==='w'?7:11;for(const r of b)for(const p of r){const c=p?p.charCodeAt(0):46;h=Math.imul(h^c,16777619);g=Math.imul(g^c,2654435761)+c|0;}return(h>>>0).toString(36)+(g>>>0).toString(36);}
-/* z: Zahl der Züge. seen: Stellungen seit dem letzten Schlagen oder Bauernzug, davor kann sich nichts wiederholen */
-export const fresh=mode=>{const b=START.map(r=>r.split('').map(c=>c==='.'?null:c));return{b,turn:'w',mode,win:null,last:null,capW:[],capB:[],z:0,seen:[abdruck(b,'w')]};};
+/* Fingerabdruck einer Stellung samt Zugrecht (im normalen Schach auch Rochade- und En-passant-Recht: r), damit „dreimal dieselbe Stellung“ auffällt */
+export function abdruck(b,turn,r=''){let h=turn==='w'?2166136261:84696351,g=turn==='w'?7:11;const w=c=>{h=Math.imul(h^c,16777619);g=Math.imul(g^c,2654435761)+c|0;};for(const r of b)for(const p of r)w(p?p.charCodeAt(0):46);for(const c of r)w(c.charCodeAt(0));return(h>>>0).toString(36)+(g>>>0).toString(36);}
+const recht=S=>S.cr===undefined?'':S.cr+(S.ep?S.ep.join(''):'');
+/* z: Zahl der Züge. seen: Stellungen seit dem letzten Schlagen oder Bauernzug, davor kann sich nichts wiederholen. cr: Rochaderechte, ep: Feld, auf dem man en passant schlagen darf */
+export const fresh=(mode,v='6')=>{const A=ARTEN[v]||ARTEN[6],b=A.start.map(r=>r.split('').map(c=>c==='.'?null:c)),S={b,turn:'w',mode,win:null,last:null,capW:[],capB:[],z:0};if(v!=='6'&&A!==ARTEN[6])S.v=v;if(A.echt){S.cr='KQkq';S.ep=null;}S.seen=[abdruck(b,'w',recht(S))];return S;};
+/* Züge nach den einfachen Regeln: Bauern gehen ein Feld, der König darf geschlagen werden */
 export function gen(b,side){
-  const out=[];
+  const out=[],N=b.length;
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
     const p=b[r][c]; if(!p||(side==='w')!==isW(p))continue;
     const t=p.toUpperCase(), add=(r2,c2)=>{
@@ -29,10 +38,38 @@ export function gen(b,side){
   }
   return out;
 }
-export function apply(b,[r,c,r2,c2]){
-  const n=b.map(x=>x.slice()); let p=n[r][c]; const cap=n[r2][c2];
-  if(p==='P'&&r2===0)p='Q'; if(p==='p'&&r2===N-1)p='q';
-  n[r2][c2]=p; n[r][c]=null; return {n,cap};
+/* Greift die Seite von („w“ oder „b“) das Feld r,c an? Liefert das Feld einer angreifenden Figur */
+export function angriff(b,r,c,von){
+  const N=b.length,f=(y,x)=>y>=0&&y<N&&x>=0&&x<N?b[y][x]:undefined,ist=(p,T)=>p&&(von==='w')===isW(p)&&T.includes(p.toUpperCase());
+  for(const[a,e]of[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]])if(ist(f(r+a,c+e),'N'))return[r+a,c+e];
+  const d=von==='w'?1:-1;for(const e of[-1,1])if(ist(f(r+d,c+e),'P'))return[r+d,c+e];
+  for(const a of[-1,0,1])for(const e of[-1,0,1]){if(!a&&!e)continue;if(ist(f(r+a,c+e),'K'))return[r+a,c+e];let y=r+a,x=c+e;while(f(y,x)===null){y+=a;x+=e;}if(ist(f(y,x),a&&e?'BQ':'RQ'))return[y,x];}
+  return null;
+}
+const gegen=s=>s==='w'?'b':'w',koenigsfeld=(b,s)=>{const k=s==='w'?'K':'k';for(let r=0;r<b.length;r++){const c=b[r].indexOf(k);if(c>=0)return[r,c];}return null;};
+export{koenigsfeld as koenig};
+/* Normales Schach: Steht die Seite s im Schach? Liefert das Feld der Figur, die es gibt */
+export const schach=(b,s)=>{const k=koenigsfeld(b,s);return k&&angriff(b,k[0],k[1],gegen(s));};
+/* Alle erlaubten Züge [von Reihe, von Spalte, nach Reihe, nach Spalte, neue Figur]. Die fünfte Angabe gibt es nur bei der Umwandlung im normalen Schach */
+export function zuege(S){
+  if(!echt(S))return gen(S.b,S.turn);
+  const b=S.b,w=S.turn==='w',d=w?-1:1,x=gegen(S.turn),out=[];
+  for(const m of gen(b,S.turn)){const[r,c,r2,c2]=m;
+    if(b[r][c]!==(w?'P':'p')){out.push(m);continue;}
+    if(r2===0||r2===7)for(const t of'QRBN')out.push([r,c,r2,c2,t]);else out.push(m);
+    if(c===c2&&r===(w?6:1)&&!b[r2+d][c])out.push([r,c,r2+d,c]);}
+  if(S.ep){const[r,c]=S.ep;for(const e of[-1,1])if(b[r-d][c+e]===(w?'P':'p'))out.push([r-d,c+e,r,c]);}
+  const z=w?7:0,frei=(...L)=>L.every(c=>!b[z][c]),ruhig=(...L)=>L.every(c=>!angriff(b,z,c,x));
+  if(S.cr.includes(w?'K':'k')&&frei(5,6)&&ruhig(4,5,6))out.push([z,4,z,6]);
+  if(S.cr.includes(w?'Q':'q')&&frei(1,2,3)&&ruhig(4,3,2))out.push([z,4,z,2]);
+  return out.filter(m=>!schach(apply(b,m).n,S.turn));
+}
+/* Zug ausführen. turm: So zieht der Turm bei der Rochade mit. feld: Dort stand der Bauer, der en passant geschlagen wurde */
+export function apply(b,[r,c,r2,c2,t]){
+  const n=b.map(x=>x.slice()),X={n,cap:n[r2][c2]};let p=n[r][c];const w=isW(p),P=p.toUpperCase();
+  if(P==='P'){if(r2===(w?0:b.length-1))p=w?t||'Q':(t||'Q').toLowerCase();else if(c!==c2&&!X.cap){X.feld=[r,c2];X.cap=n[r][c2];n[r][c2]=null;}}
+  else if(P==='K'&&Math.abs(c2-c)===2){X.turm=c2>c?[r,7,r,5]:[r,0,r,3];n[r][X.turm[3]]=n[r][X.turm[1]];n[r][X.turm[1]]=null;}
+  n[r2][c2]=p; n[r][c]=null; return X;
 }
 function evalB(b){
   let s=0;
@@ -44,16 +81,22 @@ function evalB(b){
   return s;
 }
 
+/* Reichen die Figuren im normalen Schach noch zum Mattsetzen? Nicht bei König gegen König, auch nicht mit nur einem Springer oder nur Läufern auf einer Feldfarbe */
+function wenig(b){const L=[];b.forEach((z,r)=>z.forEach((p,c)=>{if(p&&!'Kk'.includes(p))L.push([p.toUpperCase(),(r+c)%2]);}));return !L.length||L.length===1&&L[0][0]==='N'||L.every(([t,f])=>t==='B'&&f===L[0][1]);}
 /* Neuer Spielstand nach einem Zug. win: 'w' | 'b' | 'draw' | null. why bei Unentschieden: kings = nur noch Könige, none = kein Zug möglich,
-   rep = dreimal dieselbe Stellung, long = 50 Züge pro Seite ohne Schlagen und Bauernzug */
+   rep = dreimal dieselbe Stellung, long = 50 Züge pro Seite ohne Schlagen und Bauernzug. Im normalen Schach auch matt, patt und wenig = zu wenig Figuren */
 export function next(S,m){
-  const{n,cap}=apply(S.b,m), side=S.turn, other=side==='w'?'b':'w';
-  const k=abdruck(n,other),X={...S,b:n,last:m,turn:other,z:(S.z||0)+1,capW:S.capW.slice(),capB:S.capB.slice(),seen:[...(cap||S.b[m[0]][m[1]].toUpperCase()==='P'?[]:S.seen||[]),k]};
+  const{n,cap}=apply(S.b,m),side=S.turn,other=gegen(side),bauer=S.b[m[0]][m[1]].toUpperCase()==='P',E=echt(S);
+  const X={...S,b:n,last:m,turn:other,z:(S.z||0)+1,capW:S.capW.slice(),capB:S.capB.slice()};
+  if(E){const weg={'7,4':'KQ','7,0':'Q','7,7':'K','0,4':'kq','0,0':'q','0,7':'k'},w=(weg[m[0]+','+m[1]]||'')+(weg[m[2]+','+m[3]]||'');X.cr=[...S.cr].filter(c=>!w.includes(c)).join('');
+    const r=m[2],f=side==='w'?'p':'P';X.ep=bauer&&Math.abs(r-m[0])===2&&(n[r][m[3]-1]===f||n[r][m[3]+1]===f)?[(r+m[0])/2,m[3]]:null;}
+  const k=abdruck(n,other,recht(X));X.seen=[...(cap||bauer?[]:S.seen||[]),k];
   if(cap){(isW(cap)?X.capB:X.capW).push(cap); if(cap.toUpperCase()==='K')X.win=side;}
-  if(!X.win){const why=n.flat().filter(Boolean).length===2?'kings':!gen(n,other).length?'none':X.seen.filter(x=>x===k).length>2?'rep':X.seen.length>100?'long':null;if(why){X.win='draw';X.why=why;}}
+  if(E&&!zuege(X).length){const s=!!schach(n,other);X.win=s?side:'draw';X.why=s?'matt':'patt';}
+  if(!X.win){const why=E?wenig(n)?'wenig':null:n.flat().filter(Boolean).length===2?'kings':!gen(n,other).length?'none':null,w=why||(X.seen.filter(x=>x===k).length>2?'rep':X.seen.length>100?'long':null);if(w){X.win='draw';X.why=w;}}
   return X;
 }
-export const legal=(S,m)=>gen(S.b,S.turn).some(x=>x.every((v,i)=>v===m[i]));
+export const legal=(S,m)=>zuege(S).some(x=>x.length===m.length&&x.every((v,i)=>v===m[i]));
 const LEVELS={easy:{depth:1,noise:120,rand:0.22,q:false},mid:{depth:2,noise:33,rand:0.03,q:false},hard:{depth:3,noise:6,rand:0,q:true}};
 let useQ=false;
 const capVal=(b,m)=>b[m[2]][m[3]]?V[b[m[2]][m[3]].toUpperCase()]:0;

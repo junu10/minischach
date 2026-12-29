@@ -6,7 +6,7 @@ export const HEIGHT={},FOOT={};
 export const OHNEGLANZ=THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\([^;]*\)/,'vec3(0.)');
 /* Bei steiler Kamera lehnen sich die Figuren zurück, damit man sie von vorne sieht. Licht, Schatten und Spiegelungen werden so gerechnet, wie es aussieht:
    als stünden sie aufrecht. uAuf dreht dafür zurück, uSchub setzt den Fuß wieder aufs Brett. uSchM: Welt nach Schattenbild der Sonne */
-export const uAuf={value:new THREE.Matrix3()},uSchub={value:new THREE.Vector3()},uSchM={value:new THREE.Matrix4()},uGrund={value:new THREE.Color('#00463c')},EINS={value:1},FIGN=7;
+export const uAuf={value:new THREE.Matrix3()},uSchub={value:new THREE.Vector3()},uSchM={value:new THREE.Matrix4()},uGrund={value:new THREE.Color('#00463c')},EINS={value:1},FIGN=7,uHb={value:3}; // uHb: halbe Breite der Spielfläche in Feldern
 // w: Ort in der Welt, M: Lage der Figur. Mit uKipp = 0 (umgefallen, fliegt) bleibt alles, wie es ist
 const AUFRECHT='uniform mat3 uAuf;uniform vec3 uSchub;uniform float uKipp;vec3 aufrecht(vec3 w,mat4 M){if(uKipp<.5)return w;vec3 b=M[3].xyz;return b+uSchub*length(M[1].xyz)+uAuf*(w-b);}\n';
 export const FARBE={w:{koerper:'#e8e5dd',kante:'#2f403b',rauh:.34,f0:.065,lack:2.3,sonne:1.44,um:.64},b:{koerper:'#262c30',kante:'#a9bcb6',rauh:.34,f0:.07,lack:1.5,sonne:1.1,um:.9},schnitt:'#ff6f59',schnittF:'#ffe6da',achse:'#e6f5c8',
@@ -22,8 +22,8 @@ export function buildPieces(A){
     let s=0,c=S,l=f.l;teile[f.t]=f.p.map(([a,b,k],i)=>{const g=geo(I.subarray(s,s+a),I.subarray(c,c+b)),y0=i?f.s[i-1]:0,y1=i<f.s.length?f.s[i]:f.h;s+=a;c+=b;g.boundingBox=box(y0,y1,R);g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,(y0+y1)/2,0),1);const q={g,k:linien(K.slice(l*6,(l+k)*6)),y0,y1};l+=k;return q;});
   }
   /* Boden-Abdunklung ringsum, vorab je Figur berechnet */
-  const n=A.info.boden[0].length,d=new Uint8Array(n*5*4);A.info.boden.forEach((r,y)=>r.forEach((v,x)=>{const i=(y*n+x)*4;d[i]=d[i+1]=d[i+2]=v*255;d[i+3]=255;}));
-  const ao=new THREE.DataTexture(d,n,5);ao.minFilter=ao.magFilter=THREE.LinearFilter;ao.needsUpdate=true;
+  const n=A.info.boden[0].length,d=new Uint8Array(n*A.info.boden.length*4);A.info.boden.forEach((r,y)=>r.forEach((v,x)=>{const i=(y*n+x)*4;d[i]=d[i+1]=d[i+2]=v*255;d[i+3]=255;}));
+  const ao=new THREE.DataTexture(d,n,A.info.boden.length);ao.minFilter=ao.magFilter=THREE.LinearFilter;ao.needsUpdate=true;
   return{voll,kante,draht,teile,ao,row:t=>A.info.fig.findIndex(f=>f.t===t)};
 }
 
@@ -32,7 +32,7 @@ export function buildPieces(A){
 const WARN=new THREE.Color(FARBE.schnitt),FL=new THREE.Color(FARBE.schnittF),LAGE=T=>`attribute float aT;uniform vec4 uT[${T.value.length/4}];${DREH}`;
 /* Lack: Unterhalb des Horizonts spiegeln sich Felder, Rahmen und Tisch samt Schatten, dicht am Fuß wird es dunkel. Darüber spiegelt sich das Studio */
 const LACK=`
-varying vec3 vW;varying float vT;uniform mat4 uSchM;uniform vec4 uFig[${FIGN}];uniform int uFigN;uniform vec3 uGrund;
+varying vec3 vW;varying float vT;uniform mat4 uSchM;uniform vec4 uFig[${FIGN}];uniform int uFigN;uniform vec3 uGrund;uniform float uHb;
 /* Die nächsten Nachbarn (uFig: Ort x und z, Höhe, 1 = weiß), vereinfacht als gedrehte Körper. Spiegelstrahl von P in Richtung R: rgb = Farbe, a = Deckung. ao: wie viel Licht sie wegnehmen, bis t = Weg bis zum Treffer */
 vec4 nachbar(vec3 P,vec3 R,vec3 N,vec3 L,out float ao,inout float t){vec4 f=vec4(0.);ao=0.;float a=max(dot(R.xz,R.xz),1e-4);
 for(int i=0;i<${FIGN};i++){if(i>=uFigN)break;vec4 q=uFig[i];vec2 d=q.xy-P.xz;float D=max(length(d),.2);ao+=clamp((q.z-P.y)*1.6+.25,0.,1.)*max(0.,dot(N.xz,d)/D+.25)*min(.5,.085/(D*D));
@@ -40,16 +40,16 @@ float b=dot(d,R.xz)/a;if(b<=0.||b>t)continue;float u=(P.y+R.y*b)/q.z,w=.012+.03*
 float g=smoothstep(r+w,r-w,e);if(g>.02){t=b;float h=sqrt(max(r*r-e*e,0.));vec2 n=normalize(-k-normalize(R.xz)*h+1e-4);float l=.34+.66*max(0.,dot(normalize(vec3(n.x,.35,n.y)),L));f=vec4(q.w>.5?vec3(.80,.78,.73)*l:vec3(.022,.026,.029)*(1.+2.*l),g);}}
 return f;}
 vec3 grund(vec3 P,vec3 R,float auf){float t=max(P.y+(1.-auf)*.62,0.)/max(-R.y,.04);vec2 h=P.xz+R.xz*t;float w=.02+t*.10;vec3 gr=uGrund*(.55+.65*smoothstep(6.,1.5,length(h)));if(auf<.5)return gr*smoothstep(-.05,.5,t);
-vec2 q=smoothstep(.5-w,.5+w,abs(fract(h*.5+.25)-.5)*2.);float a=max(abs(h.x),abs(h.y)),sch=1.;vec3 c=mix(vec3(.87,.69,.46),vec3(.46,.245,.125),mix(q.x,1.-q.x,q.y));c=mix(c,vec3(.147,.07,.024),smoothstep(3.-w,3.+w,a));
+vec2 q=smoothstep(.5-w,.5+w,abs(fract((h+uHb-3.)*.5+.25)-.5)*2.);float a=max(abs(h.x),abs(h.y)),sch=1.;vec3 c=mix(vec3(.87,.69,.46),vec3(.46,.245,.125),mix(q.x,1.-q.x,q.y));c=mix(c,vec3(.147,.07,.024),smoothstep(uHb-w,uHb+w,a));
 #ifdef USE_SHADOWMAP
 #if NUM_DIR_LIGHT_SHADOWS > 0
-vec4 s=uSchM*vec4(h.x,0.,h.y,1.);if(a<3.2&&s.x>0.&&s.y>0.&&s.x<1.&&s.y<1.)sch=mix(.42,1.,step(s.z-.004,unpackRGBAToDepth(texture2D(directionalShadowMap[0],s.xy))));
+vec4 s=uSchM*vec4(h.x,0.,h.y,1.);if(a<uHb+.2&&s.x>0.&&s.y>0.&&s.x<1.&&s.y<1.)sch=mix(.42,1.,step(s.z-.004,unpackRGBAToDepth(texture2D(directionalShadowMap[0],s.xy))));
 #endif
 #endif
-c=mix(vec3(dot(c,vec3(.25,.65,.10))),c,SATT);return mix(c*.92*sch,gr,smoothstep(3.23-w,3.23+w,a))*smoothstep(-.05,.45,t);}
+c=mix(vec3(dot(c,vec3(.25,.65,.10))),c,SATT);return mix(c*.92*sch,gr,smoothstep(uHb+.23-w,uHb+.23+w,a))*smoothstep(-.05,.45,t);}
 `;
 export function flaeche(weiss,schnitt,T){
-  const F=weiss?FARBE.w:FARBE.b,u={uSel:{value:0},uEb:{value:new THREE.Vector2(-9,9)},uRo:{value:1},uPl,uLa:{value:99},uHu:{value:1},uMaske,uPx,uSpieg,uAuf,uSchub,uKipp:{value:T?0:1},uSchM,uGrund,uFig:{value:new Float32Array(FIGN*4)},uFigN:{value:0},uWarn:{value:WARN},uFl:{value:FL},uGl:{value:0}},m=new THREE.MeshStandardMaterial({color:F.koerper,roughness:F.rauh,metalness:0,envMapIntensity:weiss?1:1.5,side:schnitt?THREE.DoubleSide:THREE.FrontSide});if(T)u.uT=T;m.userData.u=u;
+  const F=weiss?FARBE.w:FARBE.b,u={uSel:{value:0},uEb:{value:new THREE.Vector2(-9,9)},uRo:{value:1},uPl,uLa:{value:99},uHu:{value:1},uMaske,uPx,uSpieg,uAuf,uSchub,uKipp:{value:T?0:1},uSchM,uGrund,uHb,uFig:{value:new Float32Array(FIGN*4)},uFigN:{value:0},uWarn:{value:WARN},uFl:{value:FL},uGl:{value:0}},m=new THREE.MeshStandardMaterial({color:F.koerper,roughness:F.rauh,metalness:0,envMapIntensity:weiss?1:1.5,side:schnitt?THREE.DoubleSide:THREE.FrontSide});if(T)u.uT=T;m.userData.u=u;
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aDk;varying float vDk;varying vec3 vP,vW;varying float vT;'+AUFRECHT+(schnitt?'varying vec3 vAu;':'')+(T?'varying vec3 vF;'+LAGE(T):'')).replace('#include <begin_vertex>',(T?'vec3 transformed=dreh(tB,position)*tA.w+tA.xyz;vF=normal;':'#include <begin_vertex>')+'\nvDk=aDk;vP=position;'+(schnitt?'vAu=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;':''));
     sh.vertexShader=sh.vertexShader.replace('#include <defaultnormal_vertex>','#include <defaultnormal_vertex>\nmat3 AUF=uKipp>.5?uAuf:mat3(1.);transformedNormal=mat3(viewMatrix)*(AUF*inverseTransformDirection(transformedNormal,viewMatrix));')

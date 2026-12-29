@@ -1,12 +1,13 @@
 // 3D-Welt im CAD-Stil: Zeichenfläche, Brett, Figuren, Kamera, Ablauf der Züge
 import * as THREE from 'three';
 import {uPl,PLAN,linien,linienMat,strich,kanten,gitter,drahtkugel,uBild,uMaske,uPx,uSpieg,uStrich,uSL} from './linien.js';
-import {planMat,buildPieces,flaeche,schattenMat,kantenMat,drahtMat,netzMat,FARBE,HEIGHT,FOOT,uAuf,uSchub,uSchM,uGrund,OHNEGLANZ,FIGN} from './pieces.js';
+import {planMat,buildPieces,flaeche,schattenMat,kantenMat,drahtMat,netzMat,FARBE,HEIGHT,FOOT,uAuf,uSchub,uSchM,uGrund,OHNEGLANZ,FIGN,uHb} from './pieces.js';
 import {Post} from './post.js';
 import {masse,physik} from './physik.js';
 import {bruchstuecke} from './bruch.js';
-import {N,isW} from './engine.js';
+import {isW} from './engine.js';
 const TABLE=-.62,TAU=Math.PI*2;
+let N=6,HB=3; // Felder pro Seite, halbe Breite der Spielfläche. umstellen(n) wechselt die Größe
 const X=c=>c-(N-1)/2,Z=r=>r-(N-1)/2,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const E={io:t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,out:t=>1-Math.pow(1-t,3),in:t=>t*t*t,back:t=>1+2.2*Math.pow(t-1,3)+1.2*Math.pow(t-1,2),weich:t=>t*t*t*(t*(6*t-15)+10)};
 // Stufen für Bilder in Bewegung (s = Punkte je Bildpunkt). Im Stand wird immer in voller Auflösung fertig gezeichnet.
@@ -53,13 +54,13 @@ export function createWorld(canvas,sfx,A,opt={}){
   const sky=new THREE.Mesh(new THREE.SphereGeometry(120,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uBg},vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform vec3 uBg;varying vec3 vD;void main(){float y=normalize(vD).y;gl_FragColor=vec4(uBg*mix(.62,1.35,smoothstep(0.,.42,y)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-4;scene.add(sky);
   const deskM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.94,metalness:0,envMapIntensity:.7});
-  deskM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uBg,uPx});
+  deskM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uBg,uPx,uHb});
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=(modelMatrix*vec4(position,1.)).xz;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-uniform vec3 uBg;uniform float uPx;varying vec2 vQ;
+uniform vec3 uBg;uniform float uPx,uHb;varying vec2 vQ;
 float raster(vec2 q,float b){vec2 d=max(fwidth(q),1e-5),a=abs(fract(q-.5)-.5)/d;b*=uPx*.5;vec2 l=1.-smoothstep(vec2(b-.5),vec2(b+.5),a);return max(l.x,l.y)*(1.-smoothstep(.12,.42,max(d.x,d.y)*uPx));}`)
       .replace('#include <color_fragment>',`#include <color_fragment>
-float rd=length(vQ*vec2(1.,.86)),bk=length(max(abs(vQ)-vec2(3.2),0.));vec3 gr=uBg*mix(1.46,.52,smoothstep(1.5,11.,length(vQ*vec2(1.,.86)+vec2(1.1,-.5)))),li=uBg*1.15+vec3(.10,.125,.10);
+float rd=length(vQ*vec2(1.,.86)),bk=length(max(abs(vQ)-vec2(uHb+.2),0.));vec3 gr=uBg*mix(1.46,.52,smoothstep(1.5,11.,length(vQ*vec2(1.,.86)+vec2(1.1,-.5)))),li=uBg*1.15+vec3(.10,.125,.10);
 float ra=max(raster(vQ*5.,.36)*.36,raster(vQ,.5)*.9)*(1.-smoothstep(6.,15.,rd));diffuseColor.rgb=mix(gr,li,ra)*mix(.44,1.,smoothstep(0.,.75,bk));`)
       .replace('#include <aomap_fragment>','reflectedLight.directSpecular=reflectedLight.indirectSpecular=vec3(0.);')
       .replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,uBg*.62,smoothstep(9.,22.,rd));\n#include <opaque_fragment>');};
@@ -88,29 +89,33 @@ float k=uSp*(.52+.46*pow(1.-clamp(dot(geometryNormal,geometryViewDir),0.,1.),2.)
   /* Zeichnungsansicht: flache Farbe statt Holz. wo: Ort am Boden, c: Farbe, mehr: Schraffur und Linien */
   const zeichnung=(sh,wo,c,mehr='')=>{Object.assign(sh.uniforms,{uPl,uBg});sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uBg;'+PLAN).replace('#include <opaque_fragment>',`if(plan(${wo})){outgoingLight=${c};${mehr}}outgoingLight=planK(outgoingLight,${wo},uPx);\n#include <opaque_fragment>`);};
   const rahmenM=new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.42,metalness:0,envMapIntensity:.9});
-  rahmenM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{tMa,uPx});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uPx;varying vec3 vP;'+HOLZ).replace('#include <color_fragment>',`#include <color_fragment>
+  rahmenM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{tMa,uPx,uHb});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uPx,uHb;varying vec3 vP;'+HOLZ).replace('#include <color_fragment>',`#include <color_fragment>
 vec2 a=abs(vP.xz);float laengs=step(a.y,a.x);vec2 u=mix(vP.xz+vec2(0.,vP.y),vP.zx+vec2(0.,vP.y),1.-laengs)*vec2(.55,.13)+vec2(sign(vP.x)*.31*laengs+sign(vP.z)*.17*(1.-laengs),laengs*.4);
 diffuseColor.rgb=holz(diffuseColor.rgb,maser(u,dFdx(vP.xz)*vec2(.55,.13),dFdy(vP.xz)*vec2(.55,.13)),.85);
-float px=max(fwidth(vP.x)+fwidth(vP.z),1e-5)*uPx*.6;diffuseColor.rgb*=1.-.55*(1.-smoothstep(.25,.9,abs(a.x-a.y)/px))*step(3.,max(a.x,a.y));
-float ad=abs(max(a.x,a.y)-3.075)-.017;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.50,.30),(1.-smoothstep(-.4,.6,ad/px))*step(.19,vP.y));`);lackiert(sh,.20,1.5);spiegelnd(sh,'&&vP.y>.19');zeichnung(sh,'vP.xz','uBg*mix(.62,1.15,step(.19,vP.y))');};
+float px=max(fwidth(vP.x)+fwidth(vP.z),1e-5)*uPx*.6;diffuseColor.rgb*=1.-.55*(1.-smoothstep(.25,.9,abs(a.x-a.y)/px))*step(uHb,max(a.x,a.y));
+float ad=abs(max(a.x,a.y)-uHb-.075)-.017;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.50,.30),(1.-smoothstep(-.4,.6,ad/px))*step(.19,vP.y));`);lackiert(sh,.20,1.5);spiegelnd(sh,'&&vP.y>.19');zeichnung(sh,'vP.xz','uBg*mix(.62,1.15,step(.19,vP.y))');};
   /* Holz mit Klarlack für kleinere Teile, uv: Ort im Holz (vP: Punkt am Körper) */
   const holzM=(farbe,uv)=>{const m=new THREE.MeshStandardMaterial({color:farbe,roughness:.42});m.onBeforeCompile=sh=>{sh.uniforms.tMa=tMa;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;'+HOLZ).replace('#include <color_fragment>',`#include <color_fragment>\nvec2 u=${uv};diffuseColor.rgb=holz(diffuseColor.rgb,maser(u,dFdx(u),dFdy(u)),.85);`);lackiert(sh,.20,1.5);};m.customProgramCacheKey=()=>'holz'+uv;return m;};
   const lackM=(farbe,rau,k,o={})=>{const m=new THREE.MeshStandardMaterial({color:farbe,roughness:.45,...o});m.onBeforeCompile=sh=>lackiert(sh,rau,k);m.customProgramCacheKey=()=>'lack'+rau+k;return m;};
-  koerper(quader(6.46,.40,6.46,.055),rahmenM,0,-.206,0);
-  koerper(quader(5.9,.24,5.9,.03),new THREE.MeshStandardMaterial({color:0x17231f,roughness:.5,envMapIntensity:.8}),0,-.51,0,['#6d8f83','#2c433b']);
+  const sockelM=new THREE.MeshStandardMaterial({color:0x17231f,roughness:.5,envMapIntensity:.8});
   /* Felder: jedes ein eigenes Stück Furnier in den Farben des 2D-Spiels, dazwischen eine feine Fuge mit Lichtkante */
   const cL=new THREE.Color('#f0d9b5'),cD=new THREE.Color('#b58863');
   const feldM=new THREE.MeshStandardMaterial({roughness:.38,metalness:0,envMapIntensity:.55});
-  feldM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uL:{value:cL},uD:{value:cD},uPx,tMa});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position.xz+3.;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uL,uD;uniform float uPx;varying vec2 vQ;'+HOLZ).replace('#include <color_fragment>',`#include <color_fragment>
-vec2 zf=clamp(floor(vQ),0.,5.),fw=max(fwidth(vQ),1e-5)*uPx,q=abs(fract(vQ-.5)-.5)/fw;float dk=step(.5,mod(zf.x+zf.y,2.)),los=fract(zf.x*.618+zf.y*.367);
+  feldM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uL:{value:cL},uD:{value:cD},uPx,uHb,tMa});sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;uniform float uHb;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position.xz+uHb;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uL,uD;uniform float uPx,uHb;varying vec2 vQ;'+HOLZ).replace('#include <color_fragment>',`#include <color_fragment>
+vec2 zf=clamp(floor(vQ),0.,2.*uHb-1.),fw=max(fwidth(vQ),1e-5)*uPx,q=abs(fract(vQ-.5)-.5)/fw;float dk=step(.5,mod(zf.x+zf.y,2.)),los=fract(zf.x*.618+zf.y*.367);
 vec2 mk=vec2(.205,.15);float ma=maser(vQ*mk+fract(zf.xx*vec2(.618,.367)+zf.yy*vec2(.253,.741)),dFdx(vQ)*mk,dFdy(vQ)*mk);
 diffuseColor.rgb=mix(holz(uL,ma,.34),holz(uD,ma,.62),dk)*(.975+.05*los);
 vec2 li=vec2(fract(vQ.x),1.-fract(vQ.y))/fw;diffuseColor.rgb*=1.+.16*max(smoothstep(.3,.9,li.x)*(1.-smoothstep(1.2,2.,li.x)),smoothstep(.3,.9,li.y)*(1.-smoothstep(1.2,2.,li.y)));
-diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y)));`).replace('#include <aomap_fragment>','reflectedLight.directDiffuse*=.99;reflectedLight.indirectDiffuse*=vec3(1.10,1.07,1.04);\n#include <aomap_fragment>');lackiert(sh,.16,2.0);spiegelnd(sh,'');zeichnung(sh,'vQ-3.',`mix(mix(uBg,vec3(.75,.95,.70),.17),uBg*.92,dk)`,`{float s=(vQ.x-vQ.y)*8.,w=max(fwidth(s),1e-4)*uPx;outgoingLight=mix(outgoingLight,vec3(.42,.62,.50),dk*.50*(1.-smoothstep(.2,1.,abs(fract(s)-.5)/w)));outgoingLight=mix(outgoingLight,vec3(.72,.88,.70),1.-smoothstep(.2,1.,min(q.x,q.y)));}`);};
-  const felder=new THREE.Mesh(new THREE.PlaneGeometry(6,6).rotateX(-Math.PI/2),feldM);felder.position.y=.0005;felder.receiveShadow=true;scene.add(felder);
+diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y)));`).replace('#include <aomap_fragment>','reflectedLight.directDiffuse*=.99;reflectedLight.indirectDiffuse*=vec3(1.10,1.07,1.04);\n#include <aomap_fragment>');lackiert(sh,.16,2.0);spiegelnd(sh,'');zeichnung(sh,'vQ-uHb',`mix(mix(uBg,vec3(.75,.95,.70),.17),uBg*.92,dk)`,`{float s=(vQ.x-vQ.y)*8.,w=max(fwidth(s),1e-4)*uPx;outgoingLight=mix(outgoingLight,vec3(.42,.62,.50),dk*.50*(1.-smoothstep(.2,1.,abs(fract(s)-.5)/w)));outgoingLight=mix(outgoingLight,vec3(.72,.88,.70),1.-smoothstep(.2,1.,min(q.x,q.y)));}`);};
+  const felder=new THREE.Mesh(new THREE.BufferGeometry(),feldM);felder.position.y=.0005;felder.receiveShadow=true;scene.add(felder);let holzteile=[];
+  /* Brett in der Größe 2*HB bauen, das alte vorher wegräumen */
+  function brettBauen(){for(const m of holzteile){scene.remove(m);m.geometry.dispose();m.children[0].geometry.dispose();m.children[0].material.dispose();}felder.geometry.dispose();const b=2*HB;uHb.value=HB;
+    holzteile=[koerper(quader(b+.46,.40,b+.46,.055),rahmenM,0,-.206,0),koerper(quader(b-.1,.24,b-.1,.03),sockelM,0,-.51,0,['#6d8f83','#2c433b'])];felder.geometry=new THREE.PlaneGeometry(b,b).rotateX(-Math.PI/2);
+    Object.assign(sun.shadow.camera,{left:-HB-2.6,right:HB+2.6,top:HB+2.6,bottom:-HB-2.6});sun.shadow.camera.updateProjectionMatrix();}
+  brettBauen();
 
   /* Online läuft die Uhr nach der echten Uhrzeit (seit), auch im Menü und wenn die Seite im Hintergrund ist */
   /* ---------- Schachuhr: dunkler Körper zwischen zwei Holzwangen, Ziffernanzeige hinter Glas, zwei Tasten in den Farben der Figuren ---------- */
@@ -142,7 +147,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     for(const q of steher.sort((a,b)=>a.sd-b.sd)){if(q===p)continue;if(n>=FIGN||q.sd>9)break;w(n*4,q.b.position.x);w(n*4+1,q.b.position.z);w(n*4+2,q.sh);w(n*4+3,q.ice?1:0);n++;}if(n!==u.uFigN.value){u.uFigN.value=n;neu=true;}return neu;}
   function alleNachbarn(){spNeu=false;stehende();for(const p of pieces)nachbarn(p);}
   const blobG=new THREE.PlaneGeometry(2.2,2.2).rotateX(-Math.PI/2),blobM={},KM=[kantenMat(false),kantenMat(true)],SM=schattenMat();
-  for(const t of'PRNQK'){blobM[t]=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uA:{value:set.ao},uR:{value:(set.row(t)+.5)/5},uS:{value:1.1/1.6},uPl},vertexShader:'varying vec2 vU,vW;void main(){vU=uv*2.-1.;vW=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  for(const t of'PRNBQK'){blobM[t]=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uA:{value:set.ao},uR:{value:(set.row(t)+.5)/6},uS:{value:1.1/1.6},uPl},vertexShader:'varying vec2 vU,vW;void main(){vU=uv*2.-1.;vW=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:PLAN+'uniform sampler2D uA;uniform float uR,uS;varying vec2 vU,vW;void main(){float d=length(vU),a=1.-texture2D(uA,vec2(d*uS*.97+.0156,uR)).r;gl_FragColor=vec4(.02,.014,.008,min(a,.72)*1.15*smoothstep(1.,.55,d)*(plan(vW)?.45:1.));}'});}
   const PN=[planMat(false),planMat(true)];let planAn=false,wisch=0; // Zeichnungsansicht: Netze je Farbe, an oder aus, läuft gerade die Abtastlinie?
   const planNetz=p=>{const an=uPl.value.z<uPl.value.w;if(an&&!p.pn){p.pn=new THREE.Mesh(set.draht[p.type],PN[+p.ice]);p.pn.matrixAutoUpdate=false;p.pn.frustumCulled=false;p.m.add(p.pn);}else if(!an&&p.pn){p.m.remove(p.pn);p.pn=null;}};
@@ -167,12 +172,13 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   const at=(r,c)=>pieces.find(p=>p.r===r&&p.c===c);
   function put(p,r,c){p.r=r;p.c=c;p.x=X(c);p.z=Z(r);p.y=0;}
   const TR_S=.66;
-  function addTrophy(ch,sicht=true){const ice=isW(ch),i=trophies.filter(t=>t.ice===ice).length,p=makePiece(ch);p.x=-2.9+i*.62;p.z=ice?-4.0:3.98;p.y=TABLE;p.s=TR_S;p.trophy=true;p.m.visible=p.b.visible=sicht;trophies.push(p);return p;}
+  function addTrophy(ch,sicht=true){const ice=isW(ch),i=trophies.filter(t=>t.ice===ice).length,p=makePiece(ch);p.x=.1-HB+i*(N>7?.55:.62);p.z=ice?-HB-1:HB+.98;p.y=TABLE;p.s=TR_S;p.trophy=true;p.m.visible=p.b.visible=sicht;trophies.push(p);return p;}
   /* intro: Alle Figuren entstehen aus Draht, sanft: nur die geänderten (beim Zurücknehmen) */
   function setBoard(S,intro,sanft){
+    if(S.b.length!==N)umstellen(S.b.length);
     const alt={};if(sanft)for(const p of pieces)alt[p.r+','+p.c]=p.ch;tweens.length=0;planFest();dimT=0;raeumen();mark(null);pieces.forEach(kill);trophies.forEach(kill);pieces=[];trophies=[];bild=0;rest=null;bew=[];
     for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(S.b[r][c]){const p=makePiece(S.b[r][c]);put(p,r,c);if(S.dreh&&S.dreh[r+','+c]!==undefined)p.ry=S.dreh[r+','+c];pieces.push(p);if(calm)continue;
-      if(intro){const d=.12+(c+Math.abs(r-2.5)*1.2)*.07;schneide(p,0,0);wait(d).then(()=>{if(c%2===0)sfx('klick',{v:.4,x:p.x,r:.8+c*.05});return rotieren(p,1.05);});}
+      if(intro){const d=.12+(c+Math.abs(r-(N-1)/2)*1.2)*.07;schneide(p,0,0);wait(d).then(()=>{if(c%2===0)sfx('klick',{v:.4,x:p.x,r:.8+c*.05});return rotieren(p,1.05);});}
       else if(sanft&&alt[r+','+c]!==p.ch){schneide(p,0,1);aufbauen(p,.5);}}
     for(const ch of[...S.capW,...S.capB])addTrophy(ch);if(sanft)sfx('zug');wake();
   }
@@ -194,7 +200,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     hit:markMat('#f2412c','float g=smoothstep(.95+p,.95-p,d)*smoothstep(.80-p,.80+p,d);a=max(.95*g,.34*smoothstep(.40,.85,d)*step(d,.9));'),
     sel:markMat('#e6ee3c','float g=smoothstep(.90,.93,q);a=max(.34+.34*smoothstep(.35,.95,q),.95*g);c=mix(c,vec3(.93,.97,.52),g);'),
     last:markMat('#ffd21e','a=.20+.22*smoothstep(.45,1.,q);')};
-  const mg=new THREE.PlaneGeometry(.985,.985).rotateX(-Math.PI/2),marks=[];for(let i=0;i<N*N;i++){const m=new THREE.Mesh(mg,MM.move);m.visible=false;m.position.set(X(i%N),.003,Z(i/N|0));scene.add(m);marks.push(m);}
+  const mg=new THREE.PlaneGeometry(.985,.985).rotateX(-Math.PI/2),marks=[];
+  function felderMarken(){for(const m of marks.splice(0))scene.remove(m);for(let i=0;i<N*N;i++){const m=new THREE.Mesh(mg,MM.move);m.visible=false;m.position.set(X(i%N),.003,Z(i/N|0));scene.add(m);marks.push(m);}}
+  felderMarken();
   let selP=null,selA=0,zeigt=null; // selA: Mittelachse der gewählten Figur
   function mark(sel,moves=[],last=null,board=null){
     if(zeigt){zeigt.frei();zeigt=null;}marks.forEach(m=>m.visible=false);const on=(r,c,k)=>{const m=marks[r*N+c];m.material=MM[k];m.visible=true;m.renderOrder=k==='hit'||k==='move'?2:0;};
@@ -215,9 +223,11 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function nachbild(p,a,d,steigt=false){if(calm)return;const mat=drahtMat(p.ice?'w':'b',{misch:true}),g=drahtbild(set.draht[p.type],mat,set.voll[p.type].boundingBox,p.m.matrix),u=mat.uniforms,h=HEIGHT[p.type];
     if(p.d){u.uForm.value.copy(p.d.material.uniforms.uForm.value);u.uBieg.value.copy(p.d.material.uniforms.uBieg.value);}tween(d,t=>{g.a=a*(1-t);u.uA.value=g.a;if(steigt)u.uE.value.x=h*E.in(t);}).then(()=>g.frei());}
   /* Eine Welle läuft durch ein Drahtgitter über dem Brett. von: Anfangsradius, weit: Weg, hoch: Höhe */
-  const GN=gitter(3,24,40);
-  function welle(x,z,{von=.2,weit=4.4,hoch=.17,breit=.42,d=.8,a=1,dick=1.45,hebt=true}={}){if(calm)return;const mat=linienMat({farbe:FARBE.draht.w[0],rand:FARBE.draht.w[1],breite:dick,misch:true,form:'welle',vor:.0009}),box=new THREE.Box3(new THREE.Vector3(-3,0,-3),new THREE.Vector3(3,hoch,3)),g=drahtbild(GN,mat,box,_m.makeTranslation(0,.012,0)),u=mat.uniforms,b=breit*2,w={x,z,r:von,b:breit,h:0};if(hebt)wogen.push(w);
-    return tween(d,t=>{const r=von+weit*(1-Math.pow(1-t,1.7));g.a=a*(1-t*t);u.uA.value=g.a;u.uW.value.set(x,z,r,breit);w.r=r;w.h=u.uH.value=hoch*(1-t*.7);box.min.set(Math.max(-3,x-r-b),0,Math.max(-3,z-r-b));box.max.set(Math.min(3,x+r+b),hoch,Math.min(3,z+r+b));}).then(()=>{g.frei();if(hebt)wogen.splice(wogen.indexOf(w),1);});}
+  let GN=gitter(HB,24,40);
+  /* Auf ein Brett mit n×n Feldern umstellen */
+  function umstellen(n){N=n;HB=n/2;brettBauen();felderMarken();GN.dispose();GN=gitter(HB,n*4,40);fitCam();spg.neu=true;bild=0;rest=null;bew=[];wake();}
+  function welle(x,z,{von=.2,weit=4.4,hoch=.17,breit=.42,d=.8,a=1,dick=1.45,hebt=true}={}){if(calm)return;const mat=linienMat({farbe:FARBE.draht.w[0],rand:FARBE.draht.w[1],breite:dick,misch:true,form:'welle',vor:.0009}),box=new THREE.Box3(new THREE.Vector3(-HB,0,-HB),new THREE.Vector3(HB,hoch,HB)),g=drahtbild(GN,mat,box,_m.makeTranslation(0,.012,0)),u=mat.uniforms,b=breit*2,w={x,z,r:von,b:breit,h:0};if(hebt)wogen.push(w);
+    return tween(d,t=>{const r=von+weit*(1-Math.pow(1-t,1.7));g.a=a*(1-t*t);u.uA.value=g.a;u.uW.value.set(x,z,r,breit);w.r=r;w.h=u.uH.value=hoch*(1-t*.7);box.min.set(Math.max(-HB,x-r-b),0,Math.max(-HB,z-r-b));box.max.set(Math.min(HB,x+r+b),hoch,Math.min(HB,z+r+b));}).then(()=>{g.frei();if(hebt)wogen.splice(wogen.indexOf(w),1);});}
   const hub=(x,z)=>{let y=0;for(const w of wogen){const d=Math.hypot(x-w.x,z-w.z),u=(d-w.r)/w.b;y=Math.max(y,w.h*Math.exp(-u*u)*Math.min(1,d/.9));}return y;}; // so hoch hebt die Welle eine Figur
   function netz(p,an){const id=p.nid=(p.nid||0)+1,h=HEIGHT[p.type];if(an&&!p.n){p.n=new THREE.Mesh(set.draht[p.type],netzMat(p.ice));p.n.matrixAutoUpdate=false;p.m.add(p.n);p.nt=0;}if(!p.n)return;const a=p.nt,b=an?1:0;
     tween(calm?.01:an?.42:.18,t=>{if(p.nid!==id||!p.n)return;p.nt=lerp(a,b,E.io(t));p.n.material.uniforms.uE.value.y=p.nt*h;}).then(()=>{if(p.nid===id&&!an&&p.n){p.m.remove(p.n);p.n.material.dispose();p.n=null;}});}
@@ -259,20 +269,20 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   }
 
   /* ---------- Zug-Ablauf: Was sich bewegt, ist Draht. Was steht, ist fest. ---------- */
-  async function animateMove(m,cap,promo){
-    const p=at(m[0],m[1]),v=at(m[2],m[3]);if(!p)return;mark(null,[],m);
+  async function animateMove(m,cap,promo,{turm,feld}={}){ // turm: So zieht der Turm bei der Rochade mit. feld: Hier steht der Bauer, der en passant geschlagen wird
+    const p=at(m[0],m[1]),v=feld?at(feld[0],feld[1]):at(m[2],m[3]);if(!p)return;mark(null,[],m);
     const x0=p.x,z0=p.z,x1=X(m[3]),z1=Z(m[2]),d=Math.hypot(x1-x0,z1-z0),big=!!v&&v.type==='K';p.r=p.c=-1;const go=t=>{p.x=lerp(x0,x1,t);p.z=lerp(z0,z1,t);};
-    if(big)await koenig(p,v,x0,z0,x1,z1,d,go,m);else if(v)await schlagen(p,v,cap,x0,z0,x1,z1,d,go);else await ziehen(p,x0,z0,x1,z1,d,go);
+    if(big)await koenig(p,v,x0,z0,x1,z1,d,go,m);else if(v)await schlagen(p,v,cap,x0,z0,x1,z1,d,go);else{const T=turm&&at(turm[0],turm[1]);await Promise.all([ziehen(p,x0,z0,x1,z1,d,go),T?wait(calm?.05:.26).then(async()=>{const a=T.x,b=X(turm[3]);T.r=T.c=-1;await ziehen(T,a,T.z,b,T.z,Math.abs(b-a),t=>{T.x=lerp(a,b,t);},true);put(T,turm[2],turm[3]);}):0]);}
     put(p,m[2],m[3]);if(promo)await umbauen(p,promo);if(big)await ende(p.ice);
   }
   const HAUCH=.05; // so wenig neigt sich der Draht in Fahrtrichtung: Die Figur behält ihre Form
-  async function ziehen(p,x0,z0,x1,z1,d,go){
-    const N=p.type==='N',h=N?.20:.15+.03*d,fahrt=N?.42:.19+.05*d,hoch=N?.85:0,K=N?3:Math.min(3,1+Math.round(d*.7)),da=()=>{p.x=x1;p.z=z1;p.y=0;sfx('zug');};
+  async function ziehen(p,x0,z0,x1,z1,d,go,neben){ // neben: Zweite Figur bei der Rochade, ohne eigene Zuglinie
+    const linie=a=>neben||hi.weg.set(x0,z0,x1,z1,a),N=p.type==='N',h=N?.20:.15+.03*d,fahrt=N?.42:.19+.05*d,hoch=N?.85:0,K=N?3:Math.min(3,1+Math.round(d*.7)),da=()=>{p.x=x1;p.z=z1;p.y=0;sfx('zug');};
     if(calm){await tween(.12,t=>{p.y=h*E.out(t);});await tween(fahrt,t=>go(E.io(t)));await tween(.09,t=>{p.y=h*(1-E.in(t));});da();return;}
     // Figur löst sich in Draht auf, gleitet mit Nachbildern zum Ziel und füllt sich dort wieder
     abbauen(p,.15);await tween(.15,t=>{p.y=h*E.out(t);});const id=neu(p),b=richtung(p,x1-x0,z1-z0,HAUCH);schneide(p,0,1);nachbild(p,.7,.5,true);let n=0;
-    await tween(fahrt,t=>{hi.weg.set(x0,z0,x1,z1,Math.min(1,t*5));go(N?E.weich(t):E.io(t));p.y=h+4*t*(1-t)*hoch;const f=-Math.sin(t*TAU);if(p.akt===id)schneide(p,0,1,0,b.x*f,b.z*f);if(t>(n+1)/(K+1)&&n<K){n++;nachbild(p,.5,.38);}});
-    await tween(.07,t=>{p.y=h*(1-E.in(t));});da();tween(.32,t=>hi.weg.set(x0,z0,x1,z1,1-t));welle(x1,z1,{von:.25,weit:1.05,hoch:.09,breit:.20,d:.46,a:.8,dick:1.2,hebt:false});aufbauen(p,.40,{bg:b});
+    await tween(fahrt,t=>{linie(Math.min(1,t*5));go(N?E.weich(t):E.io(t));p.y=h+4*t*(1-t)*hoch;const f=-Math.sin(t*TAU);if(p.akt===id)schneide(p,0,1,0,b.x*f,b.z*f);if(t>(n+1)/(K+1)&&n<K){n++;nachbild(p,.5,.38);}});
+    await tween(.07,t=>{p.y=h*(1-E.in(t));});da();tween(.32,t=>linie(1-t));welle(x1,z1,{von:.25,weit:1.05,hoch:.09,breit:.20,d:.46,a:.8,dick:1.2,hebt:false});aufbauen(p,.40,{bg:b});
   }
   let dim=0,dimT=0;
   /* Angreifer wird zu Draht und fährt bis vor das Feld */
@@ -292,7 +302,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   /* ---------- Königsschlag: Das Licht geht aus. Der Angreifer steigt als Draht über den König und füllt sich dort mit Material.
      Stille – dann stürzt er herab. Risse schießen durch den König, er zerplatzt, und die Zeit bleibt stehen: Die Kamera kreist um die
      schwebenden Trümmer. Dann läuft die Zeit weiter, alles prasselt aufs Brett, und die Druckwelle fegt die Gegner davon ---------- */
-  const KUG={P:[[.17,.24],[.62,.21]],R:[[.18,.27],[.45,.20],[.68,.27]],N:[[.18,.28],[.50,.28],[.85,.30]],Q:[[.18,.28],[.50,.20],[.98,.27]],K:[[.18,.28],[.55,.20],[1.0,.27],[1.33,.14]]},DATEN={},daten=t=>DATEN[t]||(DATEN[t]=masse(set.voll[t]));
+  const KUG={B:[[.18,.28],[.50,.20],[.78,.26],[1.08,.10]],P:[[.17,.24],[.62,.21]],R:[[.18,.27],[.45,.20],[.68,.27]],N:[[.18,.28],[.50,.28],[.85,.30]],Q:[[.18,.28],[.50,.20],[.98,.27]],K:[[.18,.28],[.55,.20],[1.0,.27],[1.33,.14]]},DATEN={},daten=t=>DATEN[t]||(DATEN[t]=masse(set.voll[t]));
   const wrack=[],spot={a:0,aT:0,x:0,z:0,r:1.5},knall={x:0,y:.7,z:0,v:0,ziel:0},ring={x:0,y:.7,z:0,r:0,a:0,v:13},blitz={v:0},beben={a:0,t:0,k:7},neg={v:0,t:0},laute=[],bru=bruchstuecke(A.bruch),KUGEL=drahtkugel(3);
   for(const m of[bru.m,bru.spur,bru.ks])scene.add(m);bru.zeigen(false);let ph=null,st=null,vorne=null,klangT=0,klangN=0;
   const zz1=(a,b)=>a+(b-a)*Math.random(),nah=(x,z)=>(a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z),ton=(...a)=>{const s=sfx(...a);if(s)laute.push(s);};
@@ -320,7 +330,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function truemmer(g){ // Lage der Stücke, Leuchtspuren und Krümel nachführen
     if(!st||!st.teile)return false;const B=bru.box;B.min.set(9,9,9);B.max.set(-9,-9,-9);st.licht=Math.max(0,st.licht-g*.75);bru.glut(.85*st.licht*st.licht);
     st.teile.forEach((b,i)=>{const l=ph.lage(b),r=b.D.r,[x,y,z]=b.x;bru.lage(i,l.x,l.q);v3.set(x-r,y-r,z-r);B.min.min(v3);v3.set(x+r,y+r,z+r);B.max.max(v3);const k=.075;bru.schweif(i,[x-b.v[0]*k,y-b.v[1]*k,z-b.v[2]*k],b.x);});
-    bru.schweifZeigen(Math.pow(st.licht,3)*.85);return bru.kruemeln(g,TABLE,3.23);
+    bru.schweifZeigen(Math.pow(st.licht,3)*.85);return bru.kruemeln(g,TABLE,HB+.23);
   }
   /* Drahtgeflecht, das gerade zwischen Kamera und König steht, löst sich auf und kommt danach wieder */
   function freieSicht(){const c=camera.position,{x,z,L}=vorne,a=c.x-x,b=c.z-z,n=Math.hypot(a,b);for(const q of L)if(q.schnitt&&q.schnitt.voll===0){const e=q.m.matrix.elements,u=e[12]-x,w=e[14]-z;const h=1-E.io(clamp(((u*a+w*b)/(n*(Math.hypot(u,w)||1))-.50)/.34,0,1));schneide(q,0,h);q.d.visible=h>.02;}}
@@ -338,7 +348,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     const L=pieces.filter(q=>q.ice===v.ice&&q!==v),a=[(x1-x0)/d,(z1-z0)/d];if(opt.leise)opt.leise(true);mark(null);
     if(calm){sfx('schlag');await Promise.all([anfahrt(p,x0,z0,x1,z1,d,go,.4,clamp(1-.92/d,.04,1)),abbauen(v,.4)]);weg(v);pieces=pieces.filter(q=>q!==v);kill(v);const xa=p.x,za=p.z;await tween(.2,t=>{p.x=lerp(xa,x1,t);p.z=lerp(za,z1,t);p.y=.4*(1-t);hi.weg.set(x0,z0,x1,z1,1-t);});hi.weg.set(x0,z0,x1,z1,0);for(const q of L)abbauen(q,.4);mark(null,[],zug);return;}
     const S=schauplatz(x1,z1,p,v),T=pads.t,B=pads.b,oy=H/2-(T+H-B)/2,sicht=(b,h)=>Math.log(Math.max(b*H/W,h*H/(H-T-B))),K=(az,el,fov,y,b,h)=>({az,el,fov,x:x1,y,z:z1,s:sicht(b,h),ox:0,oy}),ck=clock.g.getWorldPosition(new THREE.Vector3()),HO=2.62,OB=1.46;
-    ph=physik({klang,hart:clock.g.visible?[[ck.x-1.66,TABLE,ck.z-.74,ck.x+1.66,.5,ck.z+.74]]:[]});klangT=klangN=0;for(const q of pieces)if(q.ice!==v.ice)ph.dazu(q===p?x1:q.x,q===p?z1:q.z,0,1,KUG[q.type]);for(const q of trophies)ph.dazu(q.x,q.z,TABLE,TR_S,KUG[q.type]);
+    ph=physik({klang,rand:HB+.23,hart:clock.g.visible?[[ck.x-1.66,TABLE,ck.z-.74,ck.x+1.66,.5,ck.z+.74]]:[]});klangT=klangN=0;for(const q of pieces)if(q.ice!==v.ice)ph.dazu(q===p?x1:q.x,q===p?z1:q.z,0,1,KUG[q.type]);for(const q of trophies)ph.dazu(q.x,q.z,TABLE,TR_S,KUG[q.type]);
     [...new Set(L.map(q=>q.type))].forEach((t,i)=>wait(.12+.08*i).then(()=>daten(t))); // Massen in Ruhe vorab rechnen
     // Licht aus, ein Scheinwerfer bleibt auf dem König. Alles andere wird zu Draht
     ton('dunkel');spot.x=knall.x=ring.x=x1;spot.z=knall.z=ring.z=z1;spot.r=1.25;spot.aT=.93;if(!post)dimT=.35;schwenk(H>W?K(S.az,.17,46,1.62,2.7,4.7):K(S.az,.17,46,1.98,2.7,5.0),1.05);for(const q of S.rest)wait(.06*Math.hypot(q.x-x1,q.z-z1)).then(()=>{abbauen(q,.35);q.d.material.uniforms.uB.value=.85;});wait(.62).then(()=>{vorne={x:x1,z:z1,L:S.rest};});
@@ -366,7 +376,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   /* Nachbilder entlang der Bahn, am Anfang vergehen sie zuerst */
   function spur(p,bahn){const alt=[p.x,p.y,p.z];for(let i=0;i<6;i++){const t=i/6;pose(p,...bahn(t));nachbild(p,.25+.5*t,.16+.26*t);}pose(p,...alt);}
   /* Überblick nach dem Einschlag: flach genug, dass umgefallene Figuren echt wirken, mit Platz für die Tafel am Ende */
-  function totale(az0){const heim=cam.azT,az=heim+.20*Math.sign(Math.sin(az0-heim)||1),q=pads.links,pts=[];for(const x of[-3.3,3.3])for(const[y,z]of[[-.4,3.3],[-.4,-3.3],[1.3,-2.6]])pts.push([x,y,z]);
+  function totale(az0){const heim=cam.azT,az=heim+.20*Math.sign(Math.sin(az0-heim)||1),q=pads.links,pts=[];for(const x of[-HB-.3,HB+.3])for(const[y,z]of[[-.4,HB+.3],[-.4,-HB-.3],[1.3,.4-HB]])pts.push([x,y,z]);
     return passt({az,el:.60,fov:24,x:0,y:0,z:0},pts,q?W*.24:8,q?10:pads.t+4,q?W-150:W-8,q?H-10:H-Math.max(pads.b+168,H*.27));}
   /* Partie vorbei: Die Sieger hüpfen der Reihe nach vor Freude */
   async function ende(sieger){
@@ -406,12 +416,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   }
   function fitCam(){
     const port=H>W;cam.fov=port?17:22;cam.home=VIEWS[view][port?0:1];camera.fov=cam.fov;camera.aspect=W/H;camera.clearViewOffset();camera.updateProjectionMatrix();
-    const T=pads.t,B=pads.b,av=Math.max(.3,1-(T+B)/H);let lo=7,hi=90,y0,y1;
-    for(let i=0;i<22;i++){const d=(lo+hi)/2;place(camera,0,cam.home,d);camera.updateMatrixWorld();let mx=0;y0=9;y1=-9;
-      for(const x of[-3.23,3.23])for(const[y,z]of[[0,3.23],[0,-3.23],[1.4,-3.0],[-.6,4.3],[.1,-4.2]]){v3.set(x,y,z).project(camera);mx=Math.max(mx,Math.abs(v3.x));y0=Math.min(y0,v3.y);y1=Math.max(y1,v3.y);}
+    const T=pads.t,B=pads.b,av=Math.max(.3,1-(T+B)/H);let lo=7,hi=140,y0,y1;
+    for(let i=0;i<23;i++){const d=(lo+hi)/2;place(camera,0,cam.home,d);camera.updateMatrixWorld();let mx=0;y0=9;y1=-9;
+      for(const x of[-HB-.23,HB+.23])for(const[y,z]of[[0,HB+.23],[0,-HB-.23],[1.4,-HB],[-.6,HB+1.3],[.1,-HB-1.2]]){v3.set(x,y,z).project(camera);mx=Math.max(mx,Math.abs(v3.x));y0=Math.min(y0,v3.y);y1=Math.max(y1,v3.y);}
       if(mx>.99||(y1-y0)/2>av)lo=d;else hi=d;}
     cam.fit=hi;const cy=(y0+y1)/2,want=(B-T)/H-(port?Math.max(0,av-(y1-y0)/2)*.5:0);cam.offY=(want-cy)*H/2;
-    cam.uhr=!port;cam.uz=-5.6;if(port)for(const z of[-5.6,-5.45,-5.3,-5.15]){v3.set(0,TABLE+1.16,z-.5).project(camera);if((1-v3.y)/2*H-cam.offY>T-13){cam.uhr=true;cam.uz=z;break;}}wake(); // Uhr so weit zum Brett rücken, dass sie frei unter der Schrift steht, sonst weglassen
+    cam.uhr=!port;cam.uz=-HB-2.6;if(port)for(const z of[-HB-2.6,-HB-2.45,-HB-2.3,-HB-2.15]){v3.set(0,TABLE+1.16,z-.5).project(camera);if((1-v3.y)/2*H-cam.offY>T-13){cam.uhr=true;cam.uz=z;break;}}wake(); // Uhr so weit zum Brett rücken, dass sie frei unter der Schrift steht, sonst weglassen
   }
   /* Regie beim Königsschlag: eigene Kamerafahrt, danach geht es sanft zurück in die Spielansicht */
   const R={w:0,wT:0,p:null,t:0,laeuft:false};
@@ -425,7 +435,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     R.w=R.wT?1:Math.max(0,R.w-dt/.95);if(R.w>0){if(!R.laeuft&&R.wT){R.t+=dt;const q=R.p;P={...q,az:q.az+.17*Math.sin(R.t*.55)*Math.exp(-R.t*.16)*(1-sanft(clamp((R.t-9)/6,0,1)))};}else P=misch(P,R.p,sanft(R.w));}pose0=P;
     const wb=beben.a>0?beben.a*Math.max(7,H*.017):0,bt=beben.t;if(wb)P={...P,s:P.s+beben.a*.055}; // der Knall stößt auch die Kamera zurück
     stellen(P,wb*(.7*Math.sin(bt*61)+.4*Math.sin(bt*103+1)),wb*(.7*Math.cos(bt*53)+.4*Math.sin(bt*89)),wb?beben.a*.016*Math.sin(bt*47):0);
-    clock.g.visible=cam.uhr&&!(R.wT&&spot.aT>0);const pt=H>W;clock.g.position.set(pt?0:pads.links?-5.2:5.7,TABLE,pt?cam.uz:pads.links?2.1:0);
+    clock.g.visible=cam.uhr&&!(R.wT&&spot.aT>0);const pt=H>W;clock.g.position.set(pt?0:pads.links?-HB-2.2:HB+2.7,TABLE,pt?cam.uz:pads.links?HB-.9:0);
     const nv=[camera.position.x,camera.position.y,camera.position.z,camera.rotation.x,camera.rotation.y,camera.rotation.z,camera.fov,vo.x*.01,vo.y*.01];still=pv.length?Math.max(...nv.map((v,i)=>Math.abs(v-pv[i]))):1;pv=nv;
   }
   function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;rigA=base;}wake();}
@@ -435,7 +445,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
 
   /* ---------- Bedienung: Tippen, Drehen, Zoomen ---------- */
   const ptr=new Map();let moved=0,pinch=0,multi=false,zuletzt=0;const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-  const BREIT={P:.22,R:.32,N:.36,Q:.33,K:.27}; // halbe Breite des Oberteils
+  const BREIT={B:.27,P:.22,R:.32,N:.36,Q:.33,K:.27}; // halbe Breite des Oberteils
   /* Liefert das Feld unter dem Finger und die Figur, der er am nächsten ist (gemessen an ihrer sichtbaren Mitte) */
   function pick(px,py){
     camera.updateMatrixWorld();ray.setFromCamera(new THREE.Vector2(px/W*2-1,1-py/H*2),camera);
@@ -477,7 +487,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   const _u=new THREE.Vector3(),_z=new THREE.Vector3(),_d=new THREE.Matrix4();
   function spiegeln(){
     spg.neu=false;const el=pose0?pose0.el:1;spg.uSp.value=post&&R.w===0?1-sanft(clamp((el-.62)/.22,0,1)):0;if(spg.uSp.value<.01){spg.uSp.value=0;return;}
-    const r=[1e9,1e9,-1e9,-1e9];camera.updateMatrixWorld();for(const x of[-3.25,3.25])for(const z of[-3.25,3.25])punkt(r,x,0,z);const x=Math.max(0,r[0])-8,y=Math.max(0,r[1])-8,w=Math.min(W,r[2])+8-x,h=Math.min(H,r[3])+8-y;if(w<24||h<24){spg.uSp.value=0;return;}
+    const r=[1e9,1e9,-1e9,-1e9];camera.updateMatrixWorld();for(const x of[-HB-.25,HB+.25])for(const z of[-HB-.25,HB+.25])punkt(r,x,0,z);const x=Math.max(0,r[0])-8,y=Math.max(0,r[1])-8,w=Math.min(W,r[2])+8-x,h=Math.min(H,r[3])+8-y;if(w<24||h<24){spg.uSp.value=0;return;}
     const b=Math.max(64,Math.ceil(Math.min(post.w,post.h*1.3,1500)*.42)),t=Math.max(64,Math.ceil(b*.62)),a=spg.auge,c=spg.cam;
     if(!spg.rt||spg.rt.width!==b||spg.rt.height!==t){if(spg.rt){spg.rt.dispose();spg.kl.dispose();}spg.rt=new THREE.WebGLRenderTarget(b,t,{type:THREE.HalfFloatType});spg.kl=new THREE.WebGLRenderTarget(b,t,{type:THREE.HalfFloatType,depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});}
     a.fov=camera.fov;a.aspect=camera.aspect;a.near=camera.near;a.far=camera.far;a.setViewOffset(W,H,vo.x+x,vo.y+y,w,h);
@@ -573,5 +583,5 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   return{zeigen,kamera:()=>pose0,uhrSeite(b){clock.seite(!!b);wake();},setTurn(s,reset,seit){if(reset)clock.t={w:0,b:0};clock.on=s;clock.seit=s&&seit||0;clock.basis=s?clock.t[s]:0;clock.sec=-1;wake();},setZeit(l,t){clock.lim=l||0;clock.t=t?{...t}:{w:0,b:0};clock.sec=-1;wake();},zeiten(){clock.lauf();return{...clock.t};},setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,dim,dimT,regie:R.w,slow:slow.v,rest:!!rest,restN}),
     setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){pads=p;fitCam();},
     setMenu(on){menu=on;if(on)regieAus();else resetView();fitCam();if(!on){cam.az=cam.azT;cam.el=cam.elT=cam.home;cam.zoom=1;}},
-    screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
+    screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},was:(r,c)=>{const p=at(r,c);return p?p.ch:null;},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
 }

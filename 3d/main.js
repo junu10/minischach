@@ -1,8 +1,9 @@
 // Spielablauf und Oberfläche
 import {createWorld} from './world.js';
 import {loadAssets} from './assets.js';
-import {fresh,gen,next,legal,isW,aiMove} from './engine.js';
-import {profi,taugt,loesungen,abwehr,kuerzeste} from './profi.js';
+import {fresh,zuege,gen,next,apply,legal,isW,art,echt,schach,koenig} from './engine.js';
+import {denke as rechnen} from './denker.js';
+import {taugt,loesungen,abwehr,kuerzeste} from './profi.js';
 import {RAETSEL} from './raetsel.js';
 import {audio,sfx,unlock,setSfx,setMusic,setFlip,ducken} from './sound.js';
 import {createNet,cleanCode} from './net.js';
@@ -10,33 +11,30 @@ let vt=0;
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),dbg=q.has('debug');
 const store={get(k){try{return JSON.parse(localStorage.getItem('ms3d-'+k));}catch(e){return null;}},set(k,v){try{v===null?localStorage.removeItem('ms3d-'+k):localStorage.setItem('ms3d-'+k,JSON.stringify(v));}catch(e){}}};
 
-let S=fresh('ai'),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',farbe=store.get('farbe')==='b'?'b':'w',me='w',dreh=store.get('dreh')!==false,blick=false,inMenu=true,playing=false,net=null,netInfo={},queue=[];
+let brett=art({v:store.get('brett')}),S=fresh('ai',brett),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',farbe=store.get('farbe')==='b'?'b':'w',me='w',dreh=store.get('dreh')!==false,blick=false,inMenu=true,playing=false,net=null,netInfo={},queue=[];
 let world,zeit=[1,3,5].includes(store.get('zeit'))?store.get('zeit'):0,hinweis=0,faehrt=false; // zeit: Minuten pro Spieler, 0 = ohne; hinweis: bis dahin steht ein kurzer Hinweis unter der Überschrift; faehrt: gerade läuft eine Zuganimation
 
 /* ---------- Computergegner im Hintergrund, damit nichts ruckelt ---------- */
 let worker=null,wid=0;const waitW=new Map();
-try{worker=new Worker(new URL('ai-worker.js?v=4',import.meta.url),{type:'module'});
+try{worker=new Worker(new URL('ai-worker.js?v=5',import.meta.url),{type:'module'});
   worker.onmessage=e=>{const f=waitW.get(e.data.id);waitW.delete(e.data.id);f&&f(e.data.m);};
   worker.onerror=()=>{worker=null;for(const f of waitW.values())f(null);waitW.clear();};}catch(e){worker=null;}
-const hier=(b,l,remis)=>l==='pro'?profi(b,remis,250):aiMove(b,l,remis); // ohne Hintergrundrechner
-const think=(b,l,remis)=>new Promise(ok=>{if(!worker)return ok(hier(b,l,remis));const id=++wid;waitW.set(id,m=>ok(m||hier(b,l,remis)));worker.postMessage({id,b,level:l,remis});});
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-/* Der Rechner denkt immer als Schwarz. Zieht Weiß, wird das Brett dafür umgedreht und der Zug wieder zurück */
-const drehen=b=>b.map(r=>r.map(p=>p&&(isW(p)?p.toLowerCase():p.toUpperCase())).reverse()).reverse();
-async function denke(S,l){const um=S.turn==='w',f=m=>um?m.map(x=>5-x):m,m=await think(um?drehen(S.b):S.b,l,gen(S.b,S.turn).filter(m=>next(S,m).win==='draw').map(f));return m&&f(m);}
+const denke=(S,level)=>new Promise(ok=>{const hier=()=>ok(rechnen(S,level,.28));if(!worker)return hier();const id=++wid;waitW.set(id,m=>m?ok(m):hier());worker.postMessage({id,S,level});}); // ohne Hintergrundrechner denkt er kürzer
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),pan=c=>c-(S.b.length-1)/2; // pan: Ort im Klangbild
 async function tipp(){
   if(lock||S.win||(S.mode!=='ai'&&S.mode!=='puz')||S.turn!==me)return;const g=gid,s=S;$('tip').disabled=true;
   const z=S.mode==='puz'?loesungen(S.b,S.rest)[0]:await denke(S,'pro');$('tip').disabled=false;if(g!==gid||s!==S||lock||!z)return;
-  sel=[z[0],z[1]];moves=[z];sfx('select',{x:z[1]-2.5});marks();world.zeigen(z);melde('Tipp: Tippe auf das markierte Feld',2600);
+  sel=[z[0],z[1]];moves=[z];sfx('select',{x:pan(z[1])});marks();world.zeigen(z);melde('Tipp: Tippe auf das markierte Feld',2600);
 }
 
 /* ---------- Anzeige ---------- */
-const NAME={w:'Weiß',b:'Schwarz'},GRUND={rep:'Dreimal dieselbe Stellung',long:'50 Züge ohne Schlagen',kings:'Nur noch die Könige übrig',none:'Kein Zug mehr möglich',zeit:'Zeit abgelaufen'},STUFE={easy:'Leicht',mid:'Mittel',hard:'Schwer',pro:'Profi'};
+const NAME={w:'Weiß',b:'Schwarz'},BRETT={5:'5×5',6:'6×6','6l':'6×6 Läufer',8:'8×8'},GRUND={rep:'Dreimal dieselbe Stellung',long:'50 Züge ohne Schlagen',kings:'Nur noch die Könige übrig',none:'Kein Zug mehr möglich',zeit:'Zeit abgelaufen',matt:'Schachmatt',patt:'Patt: kein Zug möglich, aber kein Schach',wenig:'Zu wenige Figuren zum Mattsetzen'},STUFE={easy:'Leicht',mid:'Mittel',hard:'Schwer',pro:'Profi'};
 const melde=(t,ms=2400)=>{hinweis=Date.now()+ms-20;$('sub').textContent=t;$('sub').className='';clearTimeout(vt);vt=setTimeout(draw,ms);}; // kurzer Hinweis unter der Überschrift
 const mmss=s=>{s=Math.max(0,Math.ceil(s));return(s/60|0)+':'+String(s%60).padStart(2,'0');};
 /* Zeile unter der Überschrift, wenn mit Zeit gespielt wird */
 function uhrzeit(){const on=S.mode==='net';if(!S.zeit||S.win||Date.now()<hinweis||on&&!netzUhr())return;const t=world.zeiten(),r=c=>S.zeit-t[c];$('sub').innerHTML='<span class="zeiten">'+(S.mode!=='two'&&me==='b'?['b','w']:['w','b']).map(c=>'<span class="'+c+(c===S.turn?' an':'')+(c===S.turn&&r(c)<=10.5&&(S.mode==='two'||c===me)?' eilt':'')+'">'+(S.mode==='two'?NAME[c]:c===me?'Du':!on?'Computer':!netInfo.up?'Verbinde …':!netInfo.peer?'Gegner weg':'Gegner')+' <b>'+mmss(r(c))+'</b></span>').join('')+'</span>';$('sub').className='';}
-function schluss(c,t){gid++;lock=false;zu(null);S={...S,t,win:c==='w'?'b':'w',why:'zeit'};sel=null;moves=[];marks();world.setTurn(null);save();end(!inMenu);} // c hat keine Zeit mehr
+/* c hat keine Zeit mehr. Im normalen Schach reicht dem Gegner ein König allein nicht zum Gewinnen */
+function schluss(c,t){const g=c==='w'?'b':'w',allein=echt(S)&&S.b.flat().filter(p=>p&&isW(p)===(g==='w')).length===1;gid++;lock=false;zu(null);keineWahl();S={...S,t,win:allein?'draw':g,why:'zeit'};sel=null;moves=[];marks();world.setTurn(null);save();end(!inMenu);}
 function ablauf(c){if(S.mode==='net'||S.win||!S.zeit||S.turn!==c||faehrt||inMenu)return;schluss(c,world.zeiten());}
 /* Online mit Zeit: Die Uhr läuft nach der echten Uhrzeit weiter, auch im Menü oder wenn die Seite im Hintergrund ist. Los geht es, wenn beide einmal gezogen haben.
    Die eigene Zeit überwacht jeder selbst. Meldet sich der Gegner nicht mehr, gilt sein Ablauf nach einer kurzen Zugabe, wenn die Verbindung sicher steht */
@@ -58,13 +56,14 @@ function draw(){
   else if(S.mode==='net'){t=S.turn===me?'Du bist am Zug':'Gegner ist am Zug';s=!netInfo.up?'Verbindung wird wiederhergestellt …':!netInfo.peer?'Warte auf deinen Gegner · Code '+(netInfo.code||''):'Du spielst '+NAME[me]+(S.zeit&&S.z<2?' · je '+S.zeit/60+' min':'')+(stand.ich+stand.er?' · Stand '+stand.ich+':'+stand.er:'');}
   else if(S.mode==='puz'){t='Rätsel '+(S.puz+1);s='Schlage den König in '+(S.rest>1?S.rest+' Zügen':'1 Zug');}
   else t=NAME[S.turn]+' ist am Zug';
+  if(!S.win&&echt(S)&&(S.mode==='two'||S.turn===me)&&schach(S.b,S.turn))t=S.mode==='two'?NAME[S.turn]+' steht im Schach':'Du stehst im Schach';
   st.textContent=t;st.className=cls;if(Date.now()>=hinweis){sub.textContent=s;sub.className='';uhrzeit();}
   $('undo').disabled=!zurueck();$('tip').hidden=S.mode!=='ai'&&S.mode!=='puz';$('grB').hidden=S.mode!=='net';if(S.mode!=='net')$('grP').hidden=true;$('again').lastChild.textContent=S.mode==='puz'?'Nächstes':'Neu';
   $('zeitB').lastElementChild.textContent=zeit?zeit+' min':'Zeit aus';$('zeitB').setAttribute('aria-pressed',!!zeit);$('zeitB').setAttribute('aria-label',zeit?'Zeit: '+zeit+' Minuten für jeden':'Ohne Zeit');
   {const b=$('drehB');b.hidden=S.mode!=='two';b.setAttribute('aria-pressed',dreh);b.querySelector('use').setAttribute('href','#iDreh'+(dreh?'':'Aus'));}
   $('again').disabled=S.mode==='net'&&!(net&&net.ready()&&S.last);
   for(const[ids,an,n,i]of[[['sfxB','sfxH'],audio.on,'Ton','#iTon'],[['musB','musH'],audio.music,'Musik','#iMusik']])for(const id of ids){const b=$(id);b.lastElementChild.textContent=n+(an?' an':' aus');b.setAttribute('aria-pressed',an);b.querySelector('use').setAttribute('href',i+(an?'':'Aus'));}
-  for(const l in STUFE)$('lv-'+l).setAttribute('aria-pressed',l===level);Held.farbe(farbe);
+  for(const l in STUFE)$('lv-'+l).setAttribute('aria-pressed',l===level);Held.zeig(farbe,brett);$('brettB').firstElementChild.textContent=BRETT[brett];$('titel').textContent=brett==='8'?'Schach':'Mini-Schach';
   {const b=$('fb');b.dataset.f=farbe;b.lastElementChild.textContent=NAME[farbe];b.setAttribute('aria-label','Du spielst '+NAME[farbe]+'. Antippen zum Ändern');}
   $('pMain').classList.toggle('has',!($('resume').hidden=!(playing||store.get('game')||store.get('net'))));
 }
@@ -77,9 +76,9 @@ const unten=()=>S.mode==='two'?dreh&&S.turn==='b':me==='b';
 function side(snap){blick=unten();world.setSide(blick,snap);setFlip(blick);}
 
 /* ---------- Ablauf ---------- */
-const mitZeit=S=>zeit?{...S,zeit:zeit*60}:S,neuAi=()=>mitZeit({...fresh('ai'),me:farbe}),neuZwei=()=>mitZeit(fresh('two')),rolle=n=>net.isHost===(n.hc!=='b')?'w':'b'; // hc: Farbe dessen, der das Online-Spiel erstellt hat
+const mitZeit=S=>zeit?{...S,zeit:zeit*60}:S,neuAi=()=>mitZeit({...fresh('ai',brett),me:farbe}),neuZwei=()=>mitZeit(fresh('two',brett)),rolle=n=>net.isHost===(n.hc!=='b')?'w':'b'; // hc: Farbe dessen, der das Online-Spiel erstellt hat
 function begin(state,intro=true,sanft=false){
-  gid++;faehrt=false;ducken(false);zu(null);S=state;me=S.mode==='net'?rolle(S):S.me==='b'?'b':'w';sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
+  gid++;faehrt=false;ducken(false);zu(null);keineWahl();S=state;me=S.mode==='net'?rolle(S):S.me==='b'?'b':'w';sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
   world.setBoard(S,intro,sanft);world.uhrSeite(S.mode!=='two'&&me==='b');world.setTurn(S.win?null:S.turn,true);world.setZeit(S.zeit,S.t);if(S.mode==='net')stelleUhr();show(null);side(true);marks();draw();save();
   if(S.win)end(false);else ai(intro);
 }
@@ -87,21 +86,23 @@ const offen=S=>!S.win&&(S.z===undefined||S.mode==='net'?!!S.last:S.z>(S.me==='b'
 let blendT=0;
 function blende(an){const m=$('menu');clearTimeout(blendT);if(an){if(m.hidden){m.hidden=false;m.offsetWidth;}m.classList.remove('weg');}else{m.classList.add('weg');blendT=setTimeout(()=>{m.hidden=true;},420);}} // Die Startseite blendet über dem Brett ein und aus
 function show(p){ // p: null = Brett, sonst Menüseite
-  const aus=p==='pMain'&&playing&&(S.win||S.mode==='puz')&&S.mode!=='net';if(aus){gid++;ducken(false);playing=lock=false;S=fresh(S.mode==='puz'?'ai':S.mode);hist=[];sel=null;moves=[];} // zu Ende gespielt: Die Startseite zeigt wieder die Grundstellung
-  zu(null);inMenu=!!p;$('hud').hidden=!!p;blende(!!p);for(const i of['pMain','pNet','pRules'])$(i).hidden=i!==p;
+  const aus=p==='pMain'&&playing&&(S.win||S.mode==='puz')&&S.mode!=='net';if(aus){gid++;ducken(false);playing=lock=false;S=fresh(S.mode==='puz'?'ai':S.mode,brett);hist=[];sel=null;moves=[];} // zu Ende gespielt: Die Startseite zeigt wieder die Grundstellung
+  zu(null);keineWahl();inMenu=!!p;$('hud').hidden=!!p;blende(!!p);for(const i of['pMain','pNet','pBrett','pRules'])$(i).hidden=i!==p;
   if(p)$('end').hidden=true;else if(S.win&&playing)$('end').hidden=false;
   draw();pads();world.setMenu(!!p);if(aus){world.setBoard(S,false);marks();}if(!p)side(true);
 }
 async function play(m,remote){ // remote: der Stand, den der Gegner geschickt hat
   if(!remote&&netzUhr()&&world.zeiten()[me]>=S.zeit){netzAblauf();return;}
-  const g=gid,p=S.b[m[0]][m[1]],cap=S.b[m[2]][m[3]],n=next(S,m),ch=n.b[m[2]][m[3]];
+  const g=gid,p=S.b[m[0]][m[1]],{cap,turm,feld}=apply(S.b,m),n=next(S,m),ch=n.b[m[2]][m[3]];
   if(S.mode==='puz'&&S.turn==='b')n.rest=kuerzeste(n.b,S.rest-1);
   const alt=S;if(S.mode!=='net')hist.push(S);if(S.zeit){n.t=world.zeiten();if(S.mode==='net'){const e=me==='w'?'b':'w';if(remote){n.t={...S.t||{w:0,b:0},[e]:remote.t?remote.t[e]:n.t[e]};n.ts=remote.ts;}else n.ts=Date.now();for(const c in n.t)n.t[c]=Math.round(n.t[c]*100)/100;world.setZeit(S.zeit,n.t);world.setTurn(null);}}S=n;sel=null;moves=[];lock=true;
   if(S.mode==='net'&&!remote)net.send(S);
   save();draw();
   const brain=S.mode==='ai'&&S.turn!==me&&!S.win?denke(S,level):null;
-  faehrt=true;await world.animateMove(m,cap,ch!==p?ch:null);
-  if(g!==gid)return;faehrt=false;
+  faehrt=true;await world.animateMove(m,cap,ch!==p?ch:null,{turm,feld});
+  if(g!==gid)return;
+  if(S.why==='matt'){world.setTurn(null);await sleep(380);if(g!==gid)return;await world.animateMove([...schach(S.b,S.turn),...koenig(S.b,S.turn)],null,null);if(g!==gid)return;} // Schachmatt: Das Finale zeigt, wie der König fällt
+  faehrt=false;
   lock=false;marks();stelleUhr();
   if(S.win){end(true);return;}
   if(S.mode==='puz'&&S.turn==='b'){puzzle(alt,m);return;}
@@ -121,18 +122,24 @@ async function ai(intro){if(S.mode!=='ai'||S.turn===me||S.win)return;const g=gid
 function end(sound){
   const mine=S.mode==='two'?S.win:me,w=S.win;if(S.mode==='net')zaehle();if(S.mode==='puz'&&w==='w')store.set('raetsel',(S.puz+1)%RAETSEL.length);
   if(sound){sfx(w==='draw'?'join':w===mine?'win':'lose');const g=gid;setTimeout(()=>{if(g===gid)ducken(false);},4200);} // erst wenn der Schlussklang ausläuft, kommt die Musik zurück
-  $('endT').textContent=w==='draw'?'Unentschieden':NAME[w]+' gewinnt';$('endP').textContent=S.mode==='puz'?'Rätsel '+(S.puz+1)+' von '+RAETSEL.length:(w==='draw'||S.why==='zeit')&&GRUND[S.why]+(S.mode==='net'?' · Stand '+stand.ich+':'+stand.er:'')||(S.mode==='net'?'Stand '+stand.ich+':'+stand.er:'');if(S.mode==='puz')$('endT').textContent='Gelöst!';$('endB').textContent=S.mode==='puz'?'Nächstes Rätsel':S.mode==='net'?'Revanche, Farben tauschen':'Neues Spiel';if(S.mode==='net'&&!netInfo.v2)$('endB').textContent='Neues Spiel';$('end').className=w;$('end').hidden=inMenu;draw();
+  $('endT').textContent=w==='draw'?'Unentschieden':NAME[w]+' gewinnt';$('endP').textContent=S.mode==='puz'?'Rätsel '+(S.puz+1)+' von '+RAETSEL.length:GRUND[S.why]&&GRUND[S.why]+(S.mode==='net'?' · Stand '+stand.ich+':'+stand.er:'')||(S.mode==='net'?'Stand '+stand.ich+':'+stand.er:'');if(S.mode==='puz')$('endT').textContent='Gelöst!';$('endB').textContent=S.mode==='puz'?'Nächstes Rätsel':S.mode==='net'?'Revanche, Farben tauschen':'Neues Spiel';if(S.mode==='net'&&!netInfo.v2)$('endB').textContent='Neues Spiel';$('end').className=w;$('end').hidden=inMenu;draw();
 }
-function tap({sq,pc,sd=1,pd=1}){
-  unlock();if(!$('ask').hidden){if(!eingang)zu(false);return;}if(lock||S.win||inMenu)return;
+/* Bauer am Ziel im normalen Schach: Welche Figur soll er werden? Antwort null = doch nicht */
+let gewaehlt=null;
+function keineWahl(t=null){$('wandel').hidden=true;const f=gewaehlt;gewaehlt=null;if(f)f(t);}
+const figurWahl=()=>new Promise(ok=>{keineWahl();$('wandel').dataset.f=S.turn;$('wandel').hidden=false;gewaehlt=ok;});
+async function tap({sq,pc,sd=1,pd=1}){
+  unlock();if(!$('ask').hidden){if(!eingang)zu(false);return;}if(gewaehlt){keineWahl();return;}if(lock||S.win||inMenu)return;
   if((S.mode==='ai'||S.mode==='puz')&&S.turn!==me)return;
   if(S.mode==='net'&&(!net||!net.ready()||S.turn!==me))return;
   const mv=a=>a&&moves.find(m=>m[2]===a[0]&&m[3]===a[1]),own=a=>a&&S.b[a[0]][a[1]]&&(S.turn==='w')===isW(S.b[a[0]][a[1]]);
   // Tippt man eine andere eigene Figur an, wird sie gewählt – kein versehentlicher Zug aufs Feld dahinter
   const same=pc&&sel&&pc[0]===sel[0]&&pc[1]===sel[1],m=sel&&(mv(pc)||((!own(pc)||same||sd<pd)&&mv(sq)));
+  if(m&&m.length>4){const g=gid,s=S,t=await figurWahl();if(!t||g!==gid||s!==S||lock)return;play([...m.slice(0,4),t]);return;}
   if(m){play(m);return;}
   const s=own(pc)?pc:own(sq)?sq:null;
-  if(s&&!(sel&&s[0]===sel[0]&&s[1]===sel[1])){sel=s;moves=gen(S.b,S.turn).filter(x=>x[0]===s[0]&&x[1]===s[1]);sfx('select',{r:isW(S.b[s[0]][s[1]])?1.2:.85,x:s[1]-2.5});}
+  if(s&&!(sel&&s[0]===sel[0]&&s[1]===sel[1])){sel=s;const eig=x=>x[0]===s[0]&&x[1]===s[1];moves=zuege(S).filter(eig);sfx('select',{r:isW(S.b[s[0]][s[1]])?1.2:.85,x:pan(s[1])});
+    if(!moves.length&&echt(S)&&gen(S.b,S.turn).some(eig))melde(schach(S.b,S.turn)?'Schütze zuerst deinen König':'Dann stünde dein König im Schach');}
   else{sel=null;moves=[];}
   marks();
 }
@@ -160,7 +167,7 @@ async function neu(){
   hist=[];begin(S.mode==='ai'?neuAi():neuZwei());
 }
 /* Online: nächste Partie mit getauschten Farben. Hat der Gegner noch die alte Fassung, bleiben sie gleich */
-function revanche(){if(!net||!net.ready())return;gefragt=0;const hc=S.hc==='b'?'b':'w',n={...fresh('net'),...(S.zeit?{zeit:S.zeit}:{}),hc:netInfo.v2?(hc==='w'?'b':'w'):hc};net.send(n);hist=[];begin(n);}
+function revanche(){if(!net||!net.ready())return;gefragt=0;const hc=S.hc==='b'?'b':'w',n={...fresh('net',art(S)),...(S.zeit?{zeit:S.zeit}:{}),hc:netInfo.v2?(hc==='w'?'b':'w'):hc};net.send(n);hist=[];begin(n);}
 const waehle=f=>{farbe=f;store.set('farbe',f);draw();};
 /* Startseite: Was geht verloren, wenn man jetzt etwas Neues anfängt? */
 async function darf(){
@@ -178,7 +185,7 @@ function zeigGruss(i,ich){const e=document.createElement('div');e.className='gru
 function getNet(){
   return net||(net=createNet({
     onStatus(i){netInfo=i;if(i.started){$('nText').textContent=i.peer?'Dein Gegner ist da.':'Schick den Link an deinen Gegner. Du kannst ruhig zu WhatsApp wechseln.';}else if(i.text)$('nText').textContent=i.text;
-      $('code').textContent=i.code||'';$('inv').hidden=!(i.host&&i.started);if(i.code){const l=link(i.code);$('wa').href='https://wa.me/?text='+encodeURIComponent('Spiel Mini-Schach mit mir!'+(S.mode==='net'&&S.zeit?' '+(S.zeit===60?'1 Minute':S.zeit/60+' Minuten')+' für jeden.':'')+' Einfach öffnen: '+l);}
+      $('code').textContent=i.code||'';$('inv').hidden=!(i.host&&i.started);if(i.code){const l=link(i.code);$('wa').href='https://wa.me/?text='+encodeURIComponent('Spiel '+(echt(S)?'Schach':'Mini-Schach')+' mit mir!'+(S.mode==='net'?' Brett: '+BRETT[art(S)]+'.':'')+(S.mode==='net'&&S.zeit?' '+(S.zeit===60?'1 Minute':S.zeit/60+' Minuten')+' für jeden.':'')+' Einfach öffnen: '+l);}
       if(S.mode==='net')draw();},
     onFrage(a){
       if(S.mode!=='net')return;
@@ -201,7 +208,7 @@ function drain(){
   if(JSON.stringify(n)!==JSON.stringify(S)){const rest=queue;begin(n,!n.last,true);queue=rest;}
   if(queue.length)drain();
 }
-const zeitWahl=()=>document.querySelectorAll('#nZeit button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===zeit));
+const zeitWahl=()=>{document.querySelectorAll('#nZeit button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===zeit));document.querySelectorAll('[data-brett]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.brett===brett));};
 const link=c=>location.origin+location.pathname+'#'+c;
 function netPage(wait){show('pNet');zeitWahl();$('nStart').hidden=wait;$('nWait').hidden=!wait;$('inv').hidden=true;$('nText').textContent='';$('code').textContent='';pads();}
 function join(c,asHost){c=cleanCode(c);if(c.length!==5){$('codeIn').focus();return;}playing=false;netPage(true);getNet().join(c,asHost);}
@@ -219,8 +226,11 @@ function init(){
   on('zeitB',()=>{zeit=[1,3,5,0][[0,1,3,5].indexOf(zeit)];store.set('zeit',zeit);draw();});
   on('grB',()=>{$('grP').hidden=!$('grP').hidden;});document.querySelectorAll('#grP button').forEach((b,i)=>b.addEventListener('click',()=>{$('grP').hidden=true;if(!net||!net.ready()||Date.now()-grussT<1200)return;grussT=Date.now();net.gruss(i);zeigGruss(i,true);}));
   on('mNet',()=>netPage(!!(net&&net.code&&S.mode==='net')&&(getNet(),true)));
-  on('host',()=>{playing=false;netPage(true);getNet().host(mitZeit(fresh('net')));});
+  on('host',()=>{playing=false;netPage(true);getNet().host(mitZeit(fresh('net',brett)));});
   document.querySelectorAll('#nZeit button').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');zeit=+b.dataset.z;store.set('zeit',zeit);draw();zeitWahl();}));
+  on('brettB',()=>{show('pBrett');zeitWahl();});
+  document.querySelectorAll('[data-brett]').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');brett=b.dataset.brett;store.set('brett',brett);draw();zeitWahl();if(b.closest('#pBrett'))show('pMain');}));
+  document.querySelectorAll('#wandel button').forEach(b=>b.addEventListener('click',()=>{sfx('ui');keineWahl(b.dataset.t);}));
   setInterval(netzAblauf,400);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(uhrzeit,50);});
   on('join',()=>join($('codeIn').value));$('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')join($('codeIn').value);});
   on('enter',()=>begin(S,!S.last));
@@ -233,7 +243,7 @@ function init(){
   on('drehB',()=>{dreh=!dreh;store.set('dreh',dreh);draw();if(!S.win){melde(dreh?'Brett dreht sich mit':'Brett bleibt stehen');if(!lock&&unten()!==blick)side(false);}});
   on('undo',()=>{if(!zurueck())return;let s=hist.pop();while((s.mode==='ai'||s.mode==='puz')&&s.turn!==me)s=hist.pop();begin(s,false,true);});
   on('again',neu);on('endB',neu);on('askJ',()=>zu(true));on('askN',()=>zu(false));document.querySelectorAll('#askF button').forEach(b=>b.addEventListener('click',()=>{sfx('ui');zu(b.dataset.f);}));
-  addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ask').hidden)zu(false);});
+  addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ask').hidden)zu(false);keineWahl();}});
   addEventListener('resize',pads);if(document.fonts)document.fonts.ready.then(pads);
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});
   addEventListener('gesturestart',e=>e.preventDefault()); // iPhone: Seite nicht mit zwei Fingern vergrößern

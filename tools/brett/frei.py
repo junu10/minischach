@@ -7,6 +7,18 @@ def frei(n):
     c=np.clip(s/np.maximum(a,1e-3)[...,None],0,1);schatten=(s.max(2)<.012)|(a<.02);c[schatten]=0;a[~(a>.02)]=0;a=np.where(schatten,cv2.GaussianBlur(a,(0,0),1.5),a);a[a>.985]=1
     return Image.fromarray((np.dstack([c,a])*255+.5).astype(np.uint8))
 def sichern(i,n,q,aq=80):i.save(f'{Z}/{n}.webp',quality=q,method=6,alpha_quality=aq);print(n,i.size,os.path.getsize(f'{Z}/{n}.webp')//1024,'KB')
+def figuren(f,vor,wo,z=.84):
+    for n,(x,y,w,h) in wo.items():
+        a=np.array(f.crop((x,y,x+w,y+h))).astype(np.float32);H,W=a.shape[:2];X,Y=np.meshgrid(np.arange(W),np.arange(H));r=np.clip(np.minimum.reduce([X,W-1-X,Y,H-1-Y])/60.,0,1);r=r*r*(3-2*r);a[...,3]*=np.where(a[...,3]>230,1,r)   # Schatten läuft am Bildrand aus
+        i=Image.fromarray(a.astype(np.uint8));sichern(i.resize((round(W*z),round(H*z)),Image.LANCZOS),vor+n,82)
+def brett(n,klein):
+    i=frei('brett_'+n).crop((216,230,1656,1640));sichern(i,'brett_'+n,80)
+    if klein:k=i.crop((125,45,1315,1325));sichern(k.resize((390,420),Image.LANCZOS),'klein_'+klein,80)
+if len(sys.argv)>3:   # nur die neuen Bretter und die Figuren für die Umwandlung
+    for v in sys.argv[3].split(','):
+        for s in 'wb':brett(('' if v=='6' else v+'_')+s,v if s=='w' else None)
+    for s in 'wb':figuren(frei('wahl_'+s),f'wahl_{s}_',dict(q=(262,425,270,370),r=(905,425,270,370),b=(1308,425,270,370),n=(245,870,310,370)),.55)
+    sys.exit()
 f=frei('fig')
 for n,(x,y,w,h) in dict(koenig_b=(270,420,360,400),koenig_w=(913,420,360,400),springer=(1310,440,370,400),bauer_w=(265,985,250,250),bauer_b=(715,985,280,250),dame=(1370,880,370,390)).items():
     a=np.array(f.crop((x,y,x+w,y+h))).astype(np.float32);H,W=a.shape[:2];X,Y=np.meshgrid(np.arange(W),np.arange(H));r=np.clip(np.minimum.reduce([X,W-1-X,Y,H-1-Y])/60.,0,1);r=r*r*(3-2*r);a[...,3]*=np.where(a[...,3]>230,1,r)   # Schatten läuft am Bildrand aus

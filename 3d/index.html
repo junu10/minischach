@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="symbol/180.png?v=3">
 <link rel="icon" type="image/png" sizes="64x64" href="symbol/reiter.png?v=3">
-<title>6×6 Mini-Schach</title>
+<title>Mini-Schach</title>
 <style>
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format("woff2")}
@@ -54,9 +54,10 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #pMain{position:relative;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;background:var(--bg)}
 #hd,#ctl{position:relative;z-index:4}
 #hd{padding:calc(18px + var(--st)) 16px 0;text-align:center;pointer-events:none}
-/* 7.8em = Breite von „Mini-Schach“, damit schließt der Titel links und rechts mit den Knöpfen ab. „6×6“ steht klein darüber */
-#hd h1{display:flex;flex-direction:column;align-items:center;white-space:nowrap;font:700 min(calc((100vw - 40px)/7.8),78px)/1 Unbounded,"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:0}
-#hd h1 b{font-size:.405em;color:#bfe3a0;letter-spacing:.16em;margin:0 -.16em .5em 0}
+/* 7.8em = Breite von „Mini-Schach“, damit schließt der Titel links und rechts mit den Knöpfen ab. Darüber das gewählte Brett: antippen zum Wechseln */
+#hd h1{white-space:nowrap;font:700 min(calc((100vw - 40px)/7.8),78px)/1 Unbounded,"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:0}
+#brettB{pointer-events:auto;position:relative;width:max-content;min-height:38px;margin:0 auto 10px;padding:0 9px 0 17px;gap:5px;border-radius:19px;font:700 17px/1 Unbounded,"Inter Tight",Inter,system-ui,sans-serif;color:#cfeeb2;background:color-mix(in srgb,var(--card) 80%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#bfe3a0 55%,transparent)}
+#brettB svg{width:20px;height:20px;stroke-width:2.4}#brettB::after{content:'';position:absolute;inset:-6px}
 /* Das ganze Brett steht freigestellt im Licht. --t: Höhe des Titels, --u: Höhe der Knöpfe, --l: Breite der Knöpfe im Querformat (setzt das Skript).
    --bw: Breite des Bilds (das Brett darin ist .803 breit und .81 hoch), --mx --my: Mitte des Bretts */
 #held{--t:80px;--u:290px;--l:0px;--bw:min(115cqw,calc((100cqh - var(--t) - var(--u) - 22px)*1.235));--mx:50cqw;--my:calc(var(--t) + (100cqh - var(--t) - var(--u))*.5);position:absolute;inset:0;overflow:hidden;cursor:pointer;container-type:size}
@@ -100,18 +101,21 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 .gruss{position:fixed;left:50%;top:calc(92px + var(--st));margin-left:-46px;width:92px;font-size:64px;line-height:92px;text-align:center;border-radius:46px;background:color-mix(in srgb,var(--card) 92%,transparent);box-shadow:inset 0 0 0 1.5px var(--soft),0 10px 26px rgba(0,25,21,.4);pointer-events:none;animation:gruss 2.3s cubic-bezier(.2,1.3,.4,1) both}.gruss.ich{top:auto;bottom:calc(92px + var(--sb));box-shadow:inset 0 0 0 1px var(--rand)}
 @keyframes gruss{0%{transform:scale(.3);opacity:0}14%,82%{transform:none;opacity:1}100%{transform:scale(.8);opacity:0}}
 .sheet{width:100%;max-width:520px;max-height:100%;overflow-y:auto;margin:auto;padding:calc(28px + var(--st)) 18px calc(18px + var(--sb))}
-#nZeit{margin-bottom:14px}#nZeitL{margin-bottom:8px}.sheet h2{font-size:42px}.sheet p{margin:8px 0 12px}.sheet .r{margin-top:10px}
+#nZeit,#nBrett{margin-bottom:14px}.sheet .lbl{margin-bottom:8px}#nBrett button{font-size:clamp(12px,3.4vw,15px);white-space:nowrap}
+.karten{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.karten button{position:relative;flex-direction:column;justify-content:flex-start;gap:0;padding:10px 8px 12px;border-radius:14px;background:var(--card)}.karten img{width:100%;max-width:210px;height:auto;margin-bottom:8px}.karten b{font:700 17px/1.2 Unbounded,"Inter Tight",Inter,system-ui,sans-serif}.karten span{margin-top:4px;font-weight:400;font-size:13px;line-height:1.35;color:#d7e6dc;text-wrap:balance}.karten [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px var(--soft);background:color-mix(in srgb,var(--soft) 14%,var(--card))}
+.sheet h2{font-size:42px}.sheet p{margin:8px 0 12px}.sheet .r{margin-top:10px}
 .sheet ul{margin:10px 0;padding-left:20px}.sheet li{margin:6px 0}.sheet li b{color:var(--soft)}.sheet small{display:block;margin:12px 0 4px;font-size:14px;color:var(--soft)}
 #code{font-size:46px;letter-spacing:6px;color:var(--soft);margin:6px 0 10px;user-select:text;-webkit-user-select:text}
 input{width:100%;padding:0 14px;box-shadow:none;text-transform:uppercase;letter-spacing:4px;background:#fff;color:#14110f}
 input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 .wa{background:#25d366;color:#04331a}
 /* Ende, Laden, Fehler */
-#end,#ask{position:fixed;left:16px;right:16px;bottom:calc(88px + var(--sb));max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 18px 18px;text-align:center;background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rand),0 12px 34px rgba(0,25,21,.5);animation:up .45s cubic-bezier(.2,.9,.3,1) both}
+#end,#ask,#wandel{position:fixed;left:16px;right:16px;bottom:calc(88px + var(--sb));max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 18px 18px;text-align:center;background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rand),0 12px 34px rgba(0,25,21,.5);animation:up .45s cubic-bezier(.2,.9,.3,1) both}
 #end h2{font-size:clamp(34px,10vw,46px);color:var(--soft)}#ask h2{font-size:27px}
 #end p,#ask p{margin:-4px 0 2px;color:#d7e6dc}#endP:empty{display:none}
 #end button,#ask button{width:100%;min-height:54px}
 #ask{gap:10px;z-index:3;background:var(--card);box-shadow:inset 0 0 0 1px var(--rand),0 0 0 200vmax rgba(0,28,24,.5)}#ask .r{width:100%}#ask [data-f]{gap:8px;min-height:62px;font-size:18px}#ask [data-f] svg{width:30px;height:30px}
+#wandel{gap:12px;padding:16px 12px 12px;background:var(--card)}#wandel h2{font-size:21px}#wandel .r{width:100%;gap:8px}#wandel button{flex-direction:column;padding:4px 2px 9px;font-size:14px;background:color-mix(in srgb,var(--soft) 12%,var(--card))}#wandel img{height:92px;width:auto}#wandel[data-f=w] .b,#wandel[data-f=b] .w{display:none}
 @keyframes up{from{transform:translateY(24px);opacity:0}}
 #fail,#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:var(--bg)}
 #fail h2{font-size:40px}
@@ -121,21 +125,23 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 /* Breite Bildschirme: Menü links, Brett rechts */
 @media(orientation:landscape) and (min-width:540px){#pMain{justify-content:center;gap:34px;padding-left:max(20px,6vw)}#hd,#ctl{width:min(440px,42vw);margin:0}#hd{padding:0 18px}#hd h1{font-size:min(51px,calc((42vw - 40px)/7.8))}
 #held{--bw:min(calc((100cqw - var(--l))*1.13),113cqh);--mx:calc(var(--l) + (100cqw - var(--l))*.49);--my:51cqh}}
+@media(orientation:landscape) and (min-width:540px){#pBrett{max-width:940px}.karten{grid-template-columns:repeat(4,1fr)}}
+@media(orientation:landscape) and (max-height:620px){.karten{margin:10px 0;max-width:min(940px,calc((100vh - 170px)*4))}.karten button{padding:6px 6px 9px}.karten span{font-size:12px}}
 @media(orientation:landscape) and (min-width:540px){#pMain.has{gap:22px}#go img{height:calc(var(--g)*1.4)}}
 /* Großer Bildschirm: Titel und Knöpfe etwas größer */
 @media(orientation:landscape) and (min-width:1500px) and (min-height:760px){#hd,#ctl{width:520px}#ctl{--g:92px;--k:118px;max-width:none;gap:17px}.has #ctl{--g:76px;--k:110px}#hd h1{font-size:61px}#ctl .go{font-size:23px}.has #resume{min-height:64px}.has #go{font-size:20px}.stufen button{min-height:48px;font-size:17px}#fb{min-height:54px;font-size:17px;padding:0 13px 0 10px}#fb svg{width:28px;height:28px}#ctl .r button{font-size:17px}.ic button,.ic .btn{font-size:13.5px;min-height:56px}}
 @media(orientation:landscape) and (min-width:540px) and (max-height:620px){#pMain{gap:20px;padding-left:max(4px,env(safe-area-inset-left,0px))}#hd,#ctl{width:min(350px,56vw)}#hd{padding:0 14px}#hd h1{font-size:min(40px,calc((56vw - 32px)/7.8))}#ctl,.has #ctl{--g:54px;--k:72px;gap:11px;padding:0 14px 2px}#ctl .go,.has #go{font-size:17px}.has #resume{min-height:42px}.ki,.has .ki{gap:10px}.has #ctl{--g:46px;--k:66px;gap:10px}#pMain.has{gap:13px}#go img,.has #go img{height:calc(var(--g)*1.3)}.stufen button{min-height:34px;font-size:13px;letter-spacing:-.01em}#fb{min-height:40px;font-size:13px}#ctl .r button{font-size:13.5px}.ic button,.ic .btn{min-height:40px;font-size:11px}.sheet{padding:10px 16px}.sheet h2{font-size:32px}.sheet p{margin:2px 0}.sheet li{margin:3px 0}.sheet button,.sheet .btn{min-height:46px}}
-@media(orientation:landscape) and (min-width:540px) and (max-height:350px){#pMain{gap:16px}#pMain.has{gap:9px}#hd h1{font-size:26px}#hd h1 b{margin-bottom:.3em}#ctl,.has #ctl{--g:44px;--k:58px;gap:9px}.ki,.has .ki{gap:8px}.has #ctl{--g:40px;--k:54px}.has #resume{min-height:36px}.ic{margin-top:-2px}.ic span{display:none}.ic button,.ic .btn{min-height:34px}.ic #zeitB span{display:block}.ic #zeitB{flex-direction:row}}
+@media(orientation:landscape) and (min-width:540px) and (max-height:350px){#pMain{gap:16px}#pMain.has{gap:9px}#hd h1{font-size:26px}#brettB{margin-bottom:4px}#ctl,.has #ctl{--g:44px;--k:58px;gap:9px}.ki,.has .ki{gap:8px}.has #ctl{--g:40px;--k:54px}.has #resume{min-height:36px}.ic{margin-top:-2px}.ic span{display:none}.ic button,.ic .btn{min-height:34px}.ic #zeitB span{display:block}.ic #zeitB{flex-direction:row}}
 @media(orientation:portrait) and (max-height:700px){#hd{padding-top:calc(12px + var(--st))}#ctl{--g:62px;--k:80px;gap:11px}#ctl .go{font-size:18.5px}.ki,.has .ki{gap:11px}.has #ctl{--g:52px;--k:74px;gap:10px}.has #resume{min-height:46px}.has #go{font-size:17px}.stufen button{min-height:38px}#fb{min-height:44px}.ic button,.ic .btn{min-height:44px}.sheet h2{font-size:34px}}
 @media(orientation:portrait) and (max-height:600px){#ctl{--g:54px;--k:70px;gap:9px}.ki,.has .ki{gap:9px}.has #ctl{--g:44px;--k:62px;gap:8px}.has #resume{min-height:42px}}
 @media(max-width:350px){#fb span{display:none}#fb{padding:0 9px}}
 /* Handy quer: Text, Ton und Musik links, Knöpfe rechts, damit das Brett die ganze Höhe bekommt */
-@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#ask{bottom:14px;padding:16px 16px 14px}#end h2{font-size:28px}}
+@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#ask,#wandel{bottom:14px;padding:16px 16px 14px}#wandel img{height:64px}#end h2{font-size:28px}}
 /* PC: Ton und Musik an der Seite, links neben dem Brett */
 @media(orientation:landscape) and (min-width:900px) and (min-height:561px){#top{grid-template-columns:minmax(0,1fr)}#sfxH,#musH{position:fixed;left:clamp(24px,8vw,160px);width:96px;min-height:68px;font-size:14px;gap:4px;border-radius:10px}#sfxH{bottom:calc(50% + 6px)}#musH{top:calc(50% + 6px)}.tg:hover{background:var(--card)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=35","./engine.js":"./engine.js?v=2","./profi.js":"./profi.js?v=2","./raetsel.js":"./raetsel.js?v=1","./net.js":"./net.js?v=4","./pieces.js":"./pieces.js?v=30","./linien.js":"./linien.js?v=30","./post.js":"./post.js?v=30","./assets.js":"./assets.js?v=23","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=36","./engine.js":"./engine.js?v=3","./profi.js":"./profi.js?v=2","./rechner.js":"./rechner.js?v=1","./denker.js":"./denker.js?v=1","./raetsel.js":"./raetsel.js?v=1","./net.js":"./net.js?v=5","./pieces.js":"./pieces.js?v=31","./linien.js":"./linien.js?v=30","./post.js":"./post.js?v=30","./assets.js":"./assets.js?v=24","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -168,7 +174,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 <div id="menu">
   <section id="pMain">
     <div id="held" aria-hidden="true"></div>
-    <header id="hd"><h1 aria-label="6×6 Mini-Schach"><b>6×6</b>Mini-Schach</h1></header>
+    <header id="hd"><button id="brettB" aria-label="Brett wählen"><span>6×6</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></button><h1 id="titel">Mini-Schach</h1></header>
     <div id="ctl">
       <button class="go" id="resume" hidden>Weiterspielen</button>
       <div class="ki"><button class="go" id="go" data-f="w"><img class="kw" src="start/fig_koenig_w.webp?v=1" alt=""><img class="kb" src="start/fig_koenig_b.webp?v=1" alt="">Gegen den Computer</button>
@@ -183,10 +189,22 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       </nav>
     </div>
   </section>
+  <section class="sheet" id="pBrett" hidden>
+    <h2>Welches Brett?</h2>
+    <div class="karten">
+      <button data-brett="5"><img src="start/klein_5.webp?v=1" alt="" width="390" height="420"><b>5×5</b><span>Klein und schnell, mit allen Figuren</span></button>
+      <button data-brett="6"><img src="start/klein_6.webp?v=1" alt="" width="390" height="420"><b>6×6</b><span>Mit Springern, ohne Läufer</span></button>
+      <button data-brett="6l"><img src="start/klein_6l.webp?v=1" alt="" width="390" height="420"><b>6×6 Läufer</b><span>Mit Läufern, ohne Springer</span></button>
+      <button data-brett="8"><img src="start/klein_8.webp?v=1" alt="" width="390" height="420"><b>8×8</b><span>Normales Schach mit Schachmatt</span></button>
+    </div>
+    <div class="r"><button data-back>Zurück zum Menü</button></div>
+  </section>
   <section class="sheet" id="pNet" hidden>
     <h2>Online spielen</h2>
     <div id="nStart">
       <p>Erstelle ein Spiel und schick den Link weiter. Wer erstellt, beginnt mit Weiß. Bei der Revanche tauscht ihr die Farben.</p>
+      <p class="lbl" id="nBrettL">Brett</p>
+      <div class="stufen" id="nBrett" role="group" aria-labelledby="nBrettL"><button data-brett="5">5×5</button><button data-brett="6">6×6</button><button data-brett="6l">6×6 Läufer</button><button data-brett="8">8×8</button></div>
       <p class="lbl" id="nZeitL">Zeit für jeden</p>
       <div class="stufen" id="nZeit" role="group" aria-labelledby="nZeitL"><button data-z="0">Ohne</button><button data-z="1">1 min</button><button data-z="3">3 min</button><button data-z="5">5 min</button></div>
       <button class="go" id="host" style="width:100%">Spiel erstellen</button>
@@ -201,13 +219,12 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
   <section class="sheet" id="pRules" hidden>
     <h2>Regeln</h2>
     <ul>
-      <li>Brett mit 6×6 Feldern, ohne Läufer.</li>
-      <li>Die Figuren ziehen wie im normalen Schach. Bauern gehen immer nur ein Feld.</li>
-      <li>Es gibt kein Schachmatt: <b>Wer den König schlägt, gewinnt.</b></li>
-      <li>Keine Rochade, kein En-passant. Bauern werden am Ende zur Dame.</li>
-      <li><b>Unentschieden</b> ist es bei dreimal derselben Stellung, nach 50 Zügen ohne Schlagen und Bauernzug oder wenn nur noch die Könige da sind.</li>
-      <li><b>Mit Zeit spielen:</b> Tippe auf der Startseite auf „Zeit“ und wähle 1, 3 oder 5 Minuten für jeden. Wessen Zeit abläuft, der verliert. Steht dort „aus“, zeigt die Uhr nur die Bedenkzeit. Online wählt die Zeit, wer das Spiel erstellt. Dort startet die Uhr, wenn beide einmal gezogen haben, und läuft auch weiter, wenn jemand die Seite verlässt.</li>
-      <li><b>Rätsel:</b> Weiß zieht und muss den König in der angegebenen Zahl von Zügen schlagen. „Zurück“ setzt das Rätsel zurück, „Nächstes“ überspringt es.</li>
+      <li><b>Bretter:</b> Tippe auf der Startseite über dem Titel auf die Brettgröße. 5×5 hat alle Figuren, 6×6 gibt es mit Springern oder mit Läufern, 8×8 ist normales Schach.</li>
+      <li><b>Kleine Bretter:</b> Die Figuren ziehen wie im normalen Schach, Bauern gehen aber immer nur ein Feld und werden am Ende zur Dame. Rochade und En-passant gibt es nicht. Auch kein Schachmatt: <b>Wer den König schlägt, gewinnt.</b></li>
+      <li><b>8×8:</b> Hier gelten alle Regeln, gewonnen wird mit Schachmatt. Zum Rochieren ziehst du den König zwei Felder zur Seite. Erreicht ein Bauer die letzte Reihe, wählst du die neue Figur.</li>
+      <li><b>Unentschieden</b> ist es bei dreimal derselben Stellung, nach 50 Zügen ohne Schlagen und Bauernzug oder wenn nur noch die Könige da sind. Auf 8×8 auch bei Patt oder wenn die Figuren nicht mehr zum Mattsetzen reichen.</li>
+      <li><b>Mit Zeit spielen:</b> Tippe auf der Startseite auf „Zeit“ und wähle 1, 3 oder 5 Minuten für jeden. Wessen Zeit abläuft, der verliert. Steht dort „aus“, zeigt die Uhr nur die Bedenkzeit. Online wählt Brett und Zeit, wer das Spiel erstellt. Dort startet die Uhr, wenn beide einmal gezogen haben, und läuft auch weiter, wenn jemand die Seite verlässt.</li>
+      <li><b>Rätsel</b> spielst du auf dem 6×6-Brett. Weiß zieht und muss den König in der angegebenen Zahl von Zügen schlagen. „Zurück“ setzt das Rätsel zurück, „Nächstes“ überspringt es.</li>
       <li><b>Kamera:</b> im Spiel mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
       <li><b>Zu zweit an einem Gerät:</b> Mit „Drehen“ stellst du ein, ob sich das Brett nach jedem Zug zu dem dreht, der dran ist.</li>
       <li><b>Ton und Musik</b> schaltest du direkt im Spiel ein und aus: am Handy oben, am PC links neben dem Brett.</li>
@@ -224,28 +241,29 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
   <button class="go" id="askJ"></button>
   <button id="askN"></button>
 </div>
+<div id="wandel" hidden role="dialog" aria-labelledby="wandelT"><h2 id="wandelT">Was wird aus dem Bauern?</h2><div class="r"><button data-t="Q"><img class="w" src="start/wahl_w_q.webp?v=1" alt="" loading="lazy"><img class="b" src="start/wahl_b_q.webp?v=1" alt="" loading="lazy">Dame</button><button data-t="R"><img class="w" src="start/wahl_w_r.webp?v=1" alt="" loading="lazy"><img class="b" src="start/wahl_b_r.webp?v=1" alt="" loading="lazy">Turm</button><button data-t="B"><img class="w" src="start/wahl_w_b.webp?v=1" alt="" loading="lazy"><img class="b" src="start/wahl_b_b.webp?v=1" alt="" loading="lazy">Läufer</button><button data-t="N"><img class="w" src="start/wahl_w_n.webp?v=1" alt="" loading="lazy"><img class="b" src="start/wahl_b_n.webp?v=1" alt="" loading="lazy">Springer</button></div></div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht. Öffne den Link am besten in Chrome, Safari oder Edge.</p></div>
 <div id="load" hidden><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
 <script>
 /* Bild der Startseite: das Brett, freigestellt aus dem Spiel aufgenommen (tools/brett), wahlweise Weiß oder Schwarz vorne. Auf dem Knopf steht der König des Gegners */
-window.Held=(()=>{const $=i=>document.getElementById(i),H=$('held'),ruhig=matchMedia('(prefers-reduced-motion: reduce)').matches,Q=matchMedia('(orientation:landscape) and (min-width:540px)'),datei=n=>'start/brett_'+n+'.webp?v=1';let soll='w',nr=0;
-try{if(JSON.parse(localStorage.getItem('ms3d-farbe'))==='b')soll='b';}catch(e){}
+window.Held=(()=>{const $=i=>document.getElementById(i),H=$('held'),ruhig=matchMedia('(prefers-reduced-motion: reduce)').matches,Q=matchMedia('(orientation:landscape) and (min-width:540px)'),datei=n=>'start/brett_'+n+'.webp?v=1',NAMEN={5:'5×5',6:'6×6','6l':'6×6 Läufer',8:'8×8'},name=(f,v)=>(v==='6'?'':v+'_')+f;let soll='w',nr=0,farbe='w';
+try{const l=k=>JSON.parse(localStorage.getItem('ms3d-'+k)),v=l('brett');if(l('farbe')==='b')farbe='b';soll=name(farbe,NAMEN[v]?v:'6');if(NAMEN[v]){$('brettB').firstElementChild.textContent=NAMEN[v];if(v==='8')$('titel').textContent='Schach';}}catch(e){}
 /* Neues Bild erst zeigen, wenn es ganz geladen ist, dann weich über das alte blenden */
-async function zeige(){$('go').dataset.f=soll;const id=++nr,h=document.createElement('div'),i=new Image();h.className='halt';i.alt='';i.fetchPriority='high';i.src=datei(soll);h.append(i);
+async function zeige(){$('go').dataset.f=farbe;const id=++nr,h=document.createElement('div'),i=new Image();h.className='halt';i.alt='';i.fetchPriority='high';i.src=datei(soll);h.append(i);
   await i.decode().catch(()=>{});if(id!==nr)return;const alt=[...H.children];H.append(h);if(!ruhig)await h.animate([{opacity:0},{opacity:1}],350).finished.catch(()=>{});for(const a of alt)a.remove();}
 const masse=()=>{const c=$('ctl').getBoundingClientRect(),q=Q.matches;if(!c.width)return;for(const[k,v]of[['--t',$('hd').offsetHeight],['--u',c.height],['--l',q?c.right:0]])H.style.setProperty(k,Math.round(v)+'px');};
 new ResizeObserver(masse).observe($('ctl'));addEventListener('resize',masse);setTimeout(masse,0);document.fonts?.ready.then(masse);
-zeige();return{farbe(f){if(f!==soll){soll=f;zeige();}},fertig(){new Image().src=datei(soll==='w'?'b':'w');}};})();
+zeige();return{zeig(f,v){const n=name(f,v);farbe=f;if(n!==soll){soll=n;zeige();}},fertig(){new Image().src=datei(soll.slice(0,-1)+(farbe==='w'?'b':'w'));}};})();
 </script>
 <script>
 /* Die Startseite ist sofort da, das 3D-Brett lädt im Hintergrund. Wer vorher tippt, dessen Knopf wird danach ausgelöst */
 (()=>{const $=i=>document.getElementById(i);try{const g=JSON.parse(localStorage.getItem('ms3d-game')),l=JSON.parse(localStorage.getItem('ms3d-level'))||'mid';if(g||localStorage.getItem('ms3d-net')){$('resume').hidden=false;$('pMain').classList.add('has');}$('lv-'+l)?.setAttribute('aria-pressed',true);}catch(e){}
 window.wartend=null;$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(window.wartend===false||!b)return;window.wartend=b.id;if(['go','resume','mTwo','mNet','mPuz'].includes(b.id))$('load').hidden=false;},true);})();
 </script>
-<script type="module" src="main.js?v=45"></script>
+<script type="module" src="main.js?v=46"></script>
 <script>
 /* Offline: Alles, was die Seite geladen hat, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
-if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['../','start/brett_w.webp?v=1','start/brett_b.webp?v=1','../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/unbounded-latin-700-normal.woff2','profi.js?v=2','engine.js?v=2','ai-worker.js?v=4','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['../',...['','5_','6l_','8_'].flatMap(v=>['start/brett_'+v+'w.webp?v=1','start/brett_'+v+'b.webp?v=1']),...['5','6','6l','8'].map(v=>'start/klein_'+v+'.webp?v=1'),...'qrbn'.split('').flatMap(k=>['start/wahl_w_'+k+'.webp?v=1','start/wahl_b_'+k+'.webp?v=1']),'../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/unbounded-latin-700-normal.woff2','profi.js?v=2','engine.js?v=3','rechner.js?v=1','denker.js?v=1','ai-worker.js?v=5','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));
 </script>
 <script>
 /* Der Browser behält die Seite bis zu 10 Minuten im Speicher. Darum beim Öffnen und beim Zurückkommen nachsehen, ob es eine neuere Fassung gibt, und die gleich laden – nie, solange eine Partie läuft */

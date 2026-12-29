@@ -1,6 +1,6 @@
 // Lädt die CAD-Figuren, die Bruchstücke des Königs und das Studiolicht (Herkunft siehe satz/QUELLEN.txt)
 import * as THREE from 'three';
-const url=n=>new URL('./satz/'+n+'?v=10',import.meta.url).href;
+const url=n=>new URL('./satz/'+n+'?v=11',import.meta.url).href;
 const get=async n=>{const r=await fetch(url(n));if(!r.ok)throw Error('Datei fehlt: '+n);return r;};
 const image=n=>new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=()=>no(Error('Bild fehlt: '+n));i.src=url(n);});
 export async function loadAssets(progress=()=>{}){

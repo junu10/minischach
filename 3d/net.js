@@ -1,21 +1,23 @@
 // Online-Modus: Züge laufen über öffentliche MQTT-Vermittlungsserver
-import {N} from './engine.js';
+import {ARTEN} from './engine.js';
 const BROKERS=[['wss://public.cloud.shiftr.io',{username:'public',password:'public'}],['wss://broker.hivemq.com:8884/mqtt',{}]];
 const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode=()=>Array.from({length:5},()=>CH[Math.floor(Math.random()*CH.length)]).join('');
 export const cleanCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
 export function validState(x){
-  if(!x||typeof x!=='object'||!Array.isArray(x.b)||x.b.length!==N)return false;
-  const ok=p=>p===null||(typeof p==='string'&&/^[KQRNPkqrnp]$/.test(p));
+  if(!x||typeof x!=='object'||!Array.isArray(x.b)||![undefined,'5','6l','8'].includes(x.v))return false;const A=ARTEN[x.v||'6'],N=A.n;if(x.b.length!==N)return false;
+  const ok=p=>p===null||(typeof p==='string'&&/^[KQRBNPkqrbnp]$/.test(p));
   if(!x.b.every(r=>Array.isArray(r)&&r.length===N&&r.every(ok)))return false;
   if(x.turn!=='w'&&x.turn!=='b')return false;
   if(![null,'w','b','draw'].includes(x.win))return false;
-  if(!Array.isArray(x.capW)||!Array.isArray(x.capB)||x.capW.length>12||x.capB.length>12||![...x.capW,...x.capB].every(p=>p&&ok(p)))return false;
+  if(!Array.isArray(x.capW)||!Array.isArray(x.capB)||x.capW.length>16||x.capB.length>16||![...x.capW,...x.capB].every(p=>p&&ok(p)))return false;
   if(x.seen!==undefined&&!(Array.isArray(x.seen)&&x.seen.length<120&&x.seen.every(k=>typeof k==='string'&&k.length<16)))return false;
-  if(![undefined,'w','b'].includes(x.hc)||![undefined,'kings','none','rep','long','zeit'].includes(x.why)||(x.z!==undefined&&!Number.isInteger(x.z)))return false;
+  if(![undefined,'w','b'].includes(x.hc)||![undefined,'kings','none','rep','long','zeit','matt','patt','wenig'].includes(x.why)||(x.z!==undefined&&!Number.isInteger(x.z)))return false;
   if(![undefined,60,180,300].includes(x.zeit)||(x.ts!==undefined&&!Number.isFinite(x.ts)))return false;
   if(x.t!==undefined&&!(x.t&&['w','b'].every(c=>Number.isFinite(x.t[c])&&x.t[c]>=0&&x.t[c]<1e6)))return false;
-  return x.last===null||(Array.isArray(x.last)&&x.last.length===4&&x.last.every(n=>Number.isInteger(n)&&n>=0&&n<N));
+  const feld=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(n=>Number.isInteger(n)&&n>=0&&n<N);
+  if(A.echt?!/^K?Q?k?q?$/.test(typeof x.cr==='string'?x.cr:'?')||!(x.ep===null||feld(x.ep,2)):x.cr!==undefined||x.ep!==undefined)return false;
+  return x.last===null||feld(x.last,4)||(A.echt&&Array.isArray(x.last)&&x.last.length===5&&feld(x.last.slice(0,4),4)&&'QRBN'.includes(x.last[4])&&!!x.last[4]);
 }
 let lib=null;
 const loadLib=()=>lib||(lib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='../js/mqtt.min.js';s.onload=ok;s.onerror=()=>{lib=null;no();};document.head.append(s);}));

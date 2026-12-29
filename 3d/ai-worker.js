@@ -1,3 +1,2 @@
-import {aiMove} from './engine.js?v=2';
-import {profi} from './profi.js?v=2';
-onmessage=e=>{const{id,b,level,remis}=e.data;postMessage({id,m:level==='pro'?profi(b,remis,900):aiMove(b,level,remis)});};
+import {denke} from './denker.js?v=1';
+onmessage=e=>{const{id,S,level}=e.data;postMessage({id,m:denke(S,level)});};
