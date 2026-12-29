@@ -35,7 +35,7 @@ const NAME={w:'Weiß',b:'Schwarz'},GRUND={rep:'Dreimal dieselbe Stellung',long:'
 const melde=(t,ms=2400)=>{hinweis=Date.now()+ms-20;$('sub').textContent=t;$('sub').className='';clearTimeout(vt);vt=setTimeout(draw,ms);}; // kurzer Hinweis unter der Überschrift
 const mmss=s=>{s=Math.max(0,Math.ceil(s));return(s/60|0)+':'+String(s%60).padStart(2,'0');};
 /* Zeile unter der Überschrift, wenn mit Zeit gespielt wird */
-function uhrzeit(){const on=S.mode==='net';if(!S.zeit||S.win||Date.now()<hinweis||on&&!netzUhr())return;const t=world.zeiten(),r=c=>S.zeit-t[c];$('sub').textContent=(!on?'':!netInfo.up?'Verbinde neu … · ':!netInfo.peer?'Gegner weg · ':'')+(on&&me==='b'?['b','w']:['w','b']).map(c=>(S.mode==='two'?NAME[c]:c===me?'Du':on?'Gegner':'Computer')+' '+mmss(r(c))).join(' · ');$('sub').className=r(S.turn)<=10.5&&(S.mode==='two'||S.turn===me)?'eilt':'';}
+function uhrzeit(){const on=S.mode==='net';if(!S.zeit||S.win||Date.now()<hinweis||on&&!netzUhr())return;const t=world.zeiten(),r=c=>S.zeit-t[c];$('sub').innerHTML='<span class="zeiten">'+(S.mode!=='two'&&me==='b'?['b','w']:['w','b']).map(c=>'<span class="'+c+(c===S.turn?' an':'')+(c===S.turn&&r(c)<=10.5&&(S.mode==='two'||c===me)?' eilt':'')+'">'+(S.mode==='two'?NAME[c]:c===me?'Du':!on?'Computer':!netInfo.up?'Verbinde …':!netInfo.peer?'Gegner weg':'Gegner')+' <b>'+mmss(r(c))+'</b></span>').join('')+'</span>';$('sub').className='';}
 function schluss(c,t){gid++;lock=false;zu(null);S={...S,t,win:c==='w'?'b':'w',why:'zeit'};sel=null;moves=[];marks();world.setTurn(null);save();end(!inMenu);} // c hat keine Zeit mehr
 function ablauf(c){if(S.mode==='net'||S.win||!S.zeit||S.turn!==c||faehrt||inMenu)return;schluss(c,world.zeiten());}
 /* Online mit Zeit: Die Uhr läuft nach der echten Uhrzeit weiter, auch im Menü oder wenn die Seite im Hintergrund ist. Los geht es, wenn beide einmal gezogen haben.
@@ -80,7 +80,7 @@ function side(snap){blick=unten();world.setSide(blick,snap);setFlip(blick);}
 const mitZeit=S=>zeit?{...S,zeit:zeit*60}:S,neuAi=()=>mitZeit({...fresh('ai'),me:farbe}),neuZwei=()=>mitZeit(fresh('two')),rolle=n=>net.isHost===(n.hc!=='b')?'w':'b'; // hc: Farbe dessen, der das Online-Spiel erstellt hat
 function begin(state,intro=true,sanft=false){
   gid++;faehrt=false;ducken(false);zu(null);S=state;me=S.mode==='net'?rolle(S):S.me==='b'?'b':'w';sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
-  world.setBoard(S,intro,sanft);world.setTurn(S.win?null:S.turn,true);world.setZeit(S.zeit,S.t);if(S.mode==='net')stelleUhr();show(null);side(true);marks();draw();save();
+  world.setBoard(S,intro,sanft);world.uhrSeite(S.mode!=='two'&&me==='b');world.setTurn(S.win?null:S.turn,true);world.setZeit(S.zeit,S.t);if(S.mode==='net')stelleUhr();show(null);side(true);marks();draw();save();
   if(S.win)end(false);else ai(intro);
 }
 const offen=S=>!S.win&&(S.z===undefined||S.mode==='net'?!!S.last:S.z>(S.me==='b'?1:0)),laeuft=()=>playing&&offen(S); // offen: angefangen und noch nicht zu Ende. Der erste Zug des Computers allein zählt nicht
@@ -190,7 +190,7 @@ function getNet(){
     onGruss(i){if(S.mode==='net'&&!inMenu)zeigGruss(i);},
     onPeer(){sfx('join');if(inMenu&&!$('pNet').hidden&&S.mode==='net')show(null);},
     onState(n,first){n={...n,mode:'net'};
-      if(first){ladeStand();me=rolle(n);store.set('net',{code:net.code,host:net.isHost});const waitHere=net.isHost&&!n.last;gid++;hist=[];S=n;if(waitHere){sel=null;moves=[];lock=false;playing=true;world.setBoard(S,false);stelleUhr();draw();}else begin(n);return;}
+      if(first){ladeStand();me=rolle(n);store.set('net',{code:net.code,host:net.isHost});const waitHere=net.isHost&&!n.last;gid++;hist=[];S=n;if(waitHere){sel=null;moves=[];lock=false;playing=true;world.setBoard(S,false);world.uhrSeite(me==='b');stelleUhr();draw();}else begin(n);return;}
       queue.push(n);if(!lock)drain();}
   }));
 }
