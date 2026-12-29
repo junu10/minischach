@@ -129,7 +129,7 @@ let gewaehlt=null;
 function keineWahl(t=null){$('wandel').hidden=true;const f=gewaehlt;gewaehlt=null;if(f)f(t);}
 const figurWahl=()=>new Promise(ok=>{keineWahl();$('wandel').dataset.f=S.turn;$('wandel').hidden=false;gewaehlt=ok;});
 async function tap({sq,pc,sd=1,pd=1}){
-  unlock();if(!$('ask').hidden){if(!eingang)zu(false);return;}if(gewaehlt){keineWahl();return;}if(lock||S.win||inMenu)return;
+  unlock();if(!$('ask').hidden){if(!eingang)zu(false);return;}if(gewaehlt){keineWahl();return;}if(!$('grP').hidden){$('grP').hidden=true;return;}if(lock||S.win||inMenu)return;
   if((S.mode==='ai'||S.mode==='puz')&&S.turn!==me)return;
   if(S.mode==='net'&&(!net||!net.ready()||S.turn!==me))return;
   const mv=a=>a&&moves.find(m=>m[2]===a[0]&&m[3]===a[1]),own=a=>a&&S.b[a[0]][a[1]]&&(S.turn==='w')===isW(S.b[a[0]][a[1]]);
@@ -180,8 +180,9 @@ async function darf(){
 let stand={ich:0,er:0},grussT=0;
 function ladeStand(){const s=store.get('stand');stand=s&&net&&s.code===net.code?s:{code:net&&net.code,ich:0,er:0};}
 function zaehle(){ladeStand();const k=(S.hc||'w')+S.z+(S.seen||[]).slice(-1)+stand.n;if(stand.k===k||S.win==='draw')return;stand={...stand,k,[S.win===me?'ich':'er']:stand[S.win===me?'ich':'er']+1};store.set('stand',stand);}
-const GRUSS=['👍','😄','😮','🤔','👏'];
-function zeigGruss(i,ich){const e=document.createElement('div');e.className='gruss'+(ich?' ich':'');e.textContent=GRUSS[i];e.setAttribute('role','status');document.body.append(e);setTimeout(()=>e.remove(),2300);if(!ich)sfx('join');}
+// Neue Reaktionen immer hinten anfügen (und GRUESSE in net.js erhöhen): Verschickt wird nur die Nummer
+const GRUSS=[['👍','Daumen hoch'],['😄','Lachen'],['😮','Staunen'],['🤔','Nachdenken'],['👏','Klatschen'],['😂','Tränen lachen'],['😎','Cool'],['😍','Begeistert'],['😭','Weinen'],['😡','Wütend'],['😱','Schreck'],['🤯','Kopf explodiert'],['🙈','Augen zu'],['😴','Schlafen'],['😈','Teufel'],['🔥','Feuer'],['💪','Stark'],['🍀','Viel Glück'],['🤝','Gutes Spiel'],['👋','Winken']];
+function zeigGruss(i,ich){const e=document.createElement('div');e.className='gruss'+(ich?' ich':'');e.textContent=GRUSS[i][0];e.setAttribute('role','status');document.body.append(e);setTimeout(()=>e.remove(),2300);if(!ich)sfx('join');}
 function getNet(){
   return net||(net=createNet({
     onStatus(i){netInfo=i;if(i.started){$('nText').textContent=i.peer?'Dein Gegner ist da.':'Schick den Link an deinen Gegner. Du kannst ruhig zu WhatsApp wechseln.';}else if(i.text)$('nText').textContent=i.text;
@@ -224,7 +225,8 @@ function init(){
   on('mTwo',async()=>{if(!await darf())return;leaveNet();hist=[];begin(neuZwei());});
   on('mPuz',async()=>{if(S.mode==='net'&&laeuft()&&!await darf())return;leaveNet();raetsel(store.get('raetsel')||0);});
   on('zeitB',()=>{zeit=[1,3,5,0][[0,1,3,5].indexOf(zeit)];store.set('zeit',zeit);draw();});
-  on('grB',()=>{$('grP').hidden=!$('grP').hidden;});document.querySelectorAll('#grP button').forEach((b,i)=>b.addEventListener('click',()=>{$('grP').hidden=true;if(!net||!net.ready()||Date.now()-grussT<1200)return;grussT=Date.now();net.gruss(i);zeigGruss(i,true);}));
+  on('grB',()=>{$('grP').hidden=!$('grP').hidden;});for(const[e,n]of GRUSS){const b=document.createElement('button');b.textContent=e;b.setAttribute('aria-label',n);$('grP').append(b);}
+  document.querySelectorAll('#grP button').forEach((b,i)=>b.addEventListener('click',()=>{$('grP').hidden=true;if(!net||!net.ready()||Date.now()-grussT<1200)return;grussT=Date.now();net.gruss(i);zeigGruss(i,true);}));
   on('mNet',()=>netPage(!!(net&&net.code&&S.mode==='net')&&(getNet(),true)));
   on('host',()=>{playing=false;netPage(true);getNet().host(mitZeit(fresh('net',brett)));});
   document.querySelectorAll('#nZeit button').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');zeit=+b.dataset.z;store.set('zeit',zeit);draw();zeitWahl();}));

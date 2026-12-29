@@ -1,5 +1,6 @@
 // Online-Modus: Züge laufen über öffentliche MQTT-Vermittlungsserver
 import {ARTEN} from './engine.js';
+export const GRUESSE=20; // so viele Reaktionen gibt es
 const BROKERS=[['wss://public.cloud.shiftr.io',{username:'public',password:'public'}],['wss://broker.hivemq.com:8884/mqtt',{}]];
 const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode=()=>Array.from({length:5},()=>CH[Math.floor(Math.random()*CH.length)]).join('');
@@ -48,7 +49,7 @@ export function createNet({onState,onStatus,onPeer,onFrage,onGruss}){
     }
     if(d.from===id)return;seen=Date.now();if(d.v>1)v2=true;
     if(topic.endsWith('/neu')){if(started&&(d.a==='f'||d.a==='n'))onFrage(d.a);return;}
-    if(topic.endsWith('/gruss')){if(started&&Number.isInteger(d.i)&&d.i>=0&&d.i<5&&Date.now()-grT>900){grT=Date.now();onGruss(d.i);}return;} // kommt über beide Server an
+    if(topic.endsWith('/gruss')){if(started&&Number.isInteger(d.i)&&d.i>=0&&d.i<GRUESSE&&Date.now()-grT>900){grT=Date.now();onGruss(d.i);}return;} // kommt über beide Server an
     if(topic.endsWith('/hello'))pub('hi',{v:2});
     if(away)onPeer();status();
   }
