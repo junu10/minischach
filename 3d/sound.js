@@ -1,7 +1,7 @@
 // Klang: Effekte mit Stereo-Position, Hintergrundgrollen, Musik
 const FILES=['zug1','zug2','zug3','schlag','schnitt','klack','klick','select','ui','dunkel','riss','knall','regen','stein1','stein2','stein3','promote','join','win','lose','ambient'];
-/* Musik zur Auswahl. Beim Öffnen der Seite ist sie immer aus, gemerkt wird nur das gewählte Stück. Die Stücke entstehen in tools/musik, tools/music3d.py und tools/synthpop2.py */
-export const STUECKE={neonstadt:'musik/neonstadt.mp3?v=1',frost:'music.mp3?v=13',klassiker:'musik/klassiker.mp3?v=1'};
+/* Musik zur Auswahl. Beim Öffnen der Seite ist sie immer aus, gemerkt wird nur das gewählte Stück. Die Stücke entstehen in tools/music3d.py und tools/synthpop2.py */
+export const STUECKE={frost:'music.mp3?v=13',klassiker:'musik/klassiker.mp3?v=1'};
 const A={on:true,music:false,stueck:'frost',ctx:null,buf:{},el:null,amb:null,fehler:null};
 try{const p=JSON.parse(localStorage.getItem('ms3d-audio')||'{}');if(typeof p.on==='boolean')A.on=p.on;if(Object.keys(STUECKE).includes(p.stueck))A.stueck=p.stueck;}catch(e){}
 const merke=()=>{try{localStorage.setItem('ms3d-audio',JSON.stringify({on:A.on,stueck:A.stueck}));}catch(e){}};
