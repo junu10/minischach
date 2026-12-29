@@ -6,13 +6,13 @@ import {denke as rechnen} from './denker.js';
 import {taugt,loesungen,abwehr,kuerzeste} from './profi.js';
 import {RAETSEL} from './raetsel.js';
 import {audio,sfx,unlock,setSfx,setMusic,setFlip,ducken} from './sound.js';
-import {createNet,cleanCode} from './net.js';
+import {createNet,cleanCode,ZEITEN} from './net.js';
 let vt=0;
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),dbg=q.has('debug');
 const store={get(k){try{return JSON.parse(localStorage.getItem('ms3d-'+k));}catch(e){return null;}},set(k,v){try{v===null?localStorage.removeItem('ms3d-'+k):localStorage.setItem('ms3d-'+k,JSON.stringify(v));}catch(e){}}};
 
 let brett=art({v:store.get('brett')}),S=fresh('ai',brett),hist=[],sel=null,moves=[],lock=false,gid=0,level=store.get('level')||'mid',farbe=store.get('farbe')==='b'?'b':'w',me='w',dreh=store.get('dreh')!==false,blick=false,inMenu=true,playing=false,net=null,netInfo={},queue=[];
-let world,zeit=[1,3,5].includes(store.get('zeit'))?store.get('zeit'):0,hinweis=0,faehrt=false; // zeit: Minuten pro Spieler, 0 = ohne; hinweis: bis dahin steht ein kurzer Hinweis unter der Überschrift; faehrt: gerade läuft eine Zuganimation
+let world,zeit=ZEITEN.includes(store.get('zeit'))?store.get('zeit'):0,hinweis=0,faehrt=false; // zeit: Minuten pro Spieler, 0 = ohne; hinweis: bis dahin steht ein kurzer Hinweis unter der Überschrift; faehrt: gerade läuft eine Zuganimation
 
 /* ---------- Computergegner im Hintergrund, damit nichts ruckelt ---------- */
 let worker=null,wid=0;const waitW=new Map();
@@ -209,7 +209,7 @@ function drain(){
   if(JSON.stringify(n)!==JSON.stringify(S)){const rest=queue;begin(n,!n.last,true);queue=rest;}
   if(queue.length)drain();
 }
-const zeitWahl=()=>{document.querySelectorAll('#nZeit button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===zeit));document.querySelectorAll('[data-brett]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.brett===brett));};
+const zeitWahl=()=>{document.querySelectorAll('[data-z]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===zeit));document.querySelectorAll('[data-brett]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.brett===brett));};
 const link=c=>location.origin+location.pathname+'#'+c;
 function netPage(wait){show('pNet');zeitWahl();$('nStart').hidden=wait;$('nWait').hidden=!wait;$('inv').hidden=true;$('nText').textContent='';$('code').textContent='';pads();}
 function join(c,asHost){c=cleanCode(c);if(c.length!==5){$('codeIn').focus();return;}playing=false;netPage(true);getNet().join(c,asHost);}
@@ -224,12 +224,12 @@ function init(){
   document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');show('pMain');}));
   on('mTwo',async()=>{if(!await darf())return;leaveNet();hist=[];begin(neuZwei());});
   on('mPuz',async()=>{if(S.mode==='net'&&laeuft()&&!await darf())return;leaveNet();raetsel(store.get('raetsel')||0);});
-  on('zeitB',()=>{zeit=[1,3,5,0][[0,1,3,5].indexOf(zeit)];store.set('zeit',zeit);draw();});
+  on('zeitB',()=>{zeitWahl();$('zeitP').hidden=false;});addEventListener('click',e=>{const z=$('zeitP');if(!z.hidden&&!z.contains(e.target)){z.hidden=true;e.preventDefault();e.stopPropagation();}},true); // daneben tippen schließt nur
   on('grB',()=>{$('grP').hidden=!$('grP').hidden;});for(const[e,n]of GRUSS){const b=document.createElement('button');b.textContent=e;b.setAttribute('aria-label',n);$('grP').append(b);}
   document.querySelectorAll('#grP button').forEach((b,i)=>b.addEventListener('click',()=>{$('grP').hidden=true;if(!net||!net.ready()||Date.now()-grussT<1200)return;grussT=Date.now();net.gruss(i);zeigGruss(i,true);}));
   on('mNet',()=>netPage(!!(net&&net.code&&S.mode==='net')&&(getNet(),true)));
   on('host',()=>{playing=false;netPage(true);getNet().host(mitZeit(fresh('net',brett)));});
-  document.querySelectorAll('#nZeit button').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');zeit=+b.dataset.z;store.set('zeit',zeit);draw();zeitWahl();}));
+  document.querySelectorAll('[data-z]').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');zeit=+b.dataset.z;store.set('zeit',zeit);draw();zeitWahl();$('zeitP').hidden=true;}));
   on('brettB',()=>{show('pBrett');zeitWahl();});
   document.querySelectorAll('[data-brett]').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');brett=b.dataset.brett;store.set('brett',brett);draw();zeitWahl();if(b.closest('#pBrett'))show('pMain');}));
   document.querySelectorAll('#wandel button').forEach(b=>b.addEventListener('click',()=>{sfx('ui');keineWahl(b.dataset.t);}));
@@ -245,7 +245,7 @@ function init(){
   on('drehB',()=>{dreh=!dreh;store.set('dreh',dreh);draw();if(!S.win){melde(dreh?'Brett dreht sich mit':'Brett bleibt stehen');if(!lock&&unten()!==blick)side(false);}});
   on('undo',()=>{if(!zurueck())return;let s=hist.pop();while((s.mode==='ai'||s.mode==='puz')&&s.turn!==me)s=hist.pop();begin(s,false,true);});
   on('again',neu);on('endB',neu);on('askJ',()=>zu(true));on('askN',()=>zu(false));document.querySelectorAll('#askF button').forEach(b=>b.addEventListener('click',()=>{sfx('ui');zu(b.dataset.f);}));
-  addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ask').hidden)zu(false);keineWahl();}});
+  addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ask').hidden)zu(false);keineWahl();$('zeitP').hidden=true;}});
   addEventListener('resize',pads);if(document.fonts)document.fonts.ready.then(pads);
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});
   addEventListener('gesturestart',e=>e.preventDefault()); // iPhone: Seite nicht mit zwei Fingern vergrößern

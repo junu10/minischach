@@ -1,5 +1,6 @@
 // Online-Modus: Züge laufen über öffentliche MQTT-Vermittlungsserver
 import {ARTEN} from './engine.js';
+export const ZEITEN=[1,3,5,10,15,30,60]; // Minuten für jeden
 export const GRUESSE=20; // so viele Reaktionen gibt es
 const BROKERS=[['wss://public.cloud.shiftr.io',{username:'public',password:'public'}],['wss://broker.hivemq.com:8884/mqtt',{}]];
 const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -14,7 +15,7 @@ export function validState(x){
   if(!Array.isArray(x.capW)||!Array.isArray(x.capB)||x.capW.length>16||x.capB.length>16||![...x.capW,...x.capB].every(p=>p&&ok(p)))return false;
   if(x.seen!==undefined&&!(Array.isArray(x.seen)&&x.seen.length<120&&x.seen.every(k=>typeof k==='string'&&k.length<16)))return false;
   if(![undefined,'w','b'].includes(x.hc)||![undefined,'kings','none','rep','long','zeit','matt','patt','wenig'].includes(x.why)||(x.z!==undefined&&!Number.isInteger(x.z)))return false;
-  if(![undefined,60,180,300].includes(x.zeit)||(x.ts!==undefined&&!Number.isFinite(x.ts)))return false;
+  if(x.zeit!==undefined&&!ZEITEN.includes(x.zeit/60)||(x.ts!==undefined&&!Number.isFinite(x.ts)))return false;
   if(x.t!==undefined&&!(x.t&&['w','b'].every(c=>Number.isFinite(x.t[c])&&x.t[c]>=0&&x.t[c]<1e6)))return false;
   const feld=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(n=>Number.isInteger(n)&&n>=0&&n<N);
   if(A.echt?!/^K?Q?k?q?$/.test(typeof x.cr==='string'?x.cr:'?')||!(x.ep===null||feld(x.ep,2)):x.cr!==undefined||x.ep!==undefined)return false;
