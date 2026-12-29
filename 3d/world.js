@@ -414,6 +414,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     const box=d=>{place(camera,P.az,P.el,d,P.x,P.y,P.z);camera.updateMatrixWorld();const r=[1e9,1e9,-1e9,-1e9];for(const[x,y,z]of pts)punkt(r,x,y,z);return r;};
     for(let i=0;i<22;i++){const d=(lo+hi)/2;q=box(d);if(q[2]-q[0]>x1-x0||q[3]-q[1]>y1-y0)lo=d;else hi=d;}q=box(hi);if(pose0)stellen(pose0);return{...P,s:gross(hi,P.fov),ox:(q[0]+q[2])/2-(x0+x1)/2,oy:(q[1]+q[3])/2-(y0+y1)/2};
   }
+  /* Rechteck der Uhr am Bildschirm, wenn sie bei x,z steht und um w gedreht ist. oy: Verschiebung des Bildes */
+  const ECK=[[1.72,1.25,-.66],[1.72,1.25,.12],[1.02,1.36,-.26],[1.72,.27,.80],[1.72,0,.80],[1.72,0,-.66]].flatMap(([x,y,z])=>[[x,y,z],[-x,y,z]]);
+  function uhrBox(x,z,w,oy){const r=[1e9,1e9,-1e9,-1e9],c=Math.cos(w),s=Math.sin(w);for(const[a,b,e]of ECK){const p=x+a,q=z+e;v3.set(p*c+q*s,TABLE+b,q*c-p*s).project(camera);const X=(v3.x+1)/2*W,Y=(1-v3.y)/2*H-oy;r[0]=Math.min(r[0],X);r[1]=Math.min(r[1],Y);r[2]=Math.max(r[2],X);r[3]=Math.max(r[3],Y);}return r;}
+  const verdeckt=(r,a)=>(pads.hin||[]).some(h=>r[0]<h[2]+a&&r[2]>h[0]-a&&r[1]<h[3]+a&&r[3]>h[1]-a);
   function fitCam(){
     const port=H>W;cam.fov=port?17:22;cam.home=VIEWS[view][port?0:1];camera.fov=cam.fov;camera.aspect=W/H;camera.clearViewOffset();camera.updateProjectionMatrix();
     const T=pads.t,B=pads.b,av=Math.max(.3,1-(T+B)/H);let lo=7,hi=140,y0,y1;
@@ -421,7 +425,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
       for(const x of[-HB-.23,HB+.23])for(const[y,z]of[[0,HB+.23],[0,-HB-.23],[1.4,-HB],[-.6,HB+1.3],[.1,-HB-1.2]]){v3.set(x,y,z).project(camera);mx=Math.max(mx,Math.abs(v3.x));y0=Math.min(y0,v3.y);y1=Math.max(y1,v3.y);}
       if(mx>.99||(y1-y0)/2>av)lo=d;else hi=d;}
     cam.fit=hi;const cy=(y0+y1)/2,want=(B-T)/H-(port?Math.max(0,av-(y1-y0)/2)*.5:0);cam.offY=(want-cy)*H/2;
-    cam.uhr=!port;cam.uz=-HB-2.6;if(port)for(const z of[-HB-2.6,-HB-2.45,-HB-2.3,-HB-2.15]){v3.set(0,TABLE+1.16,z-.5).project(camera);if((1-v3.y)/2*H-cam.offY>T-13){cam.uhr=true;cam.uz=z;break;}}wake(); // Uhr so weit zum Brett rücken, dass sie frei unter der Schrift steht, sonst weglassen
+    /* Platz für die Uhr: ganz auf dem Bildschirm und frei von Schrift und Knöpfen. Hochkant hinter dem Brett, notfalls rutscht das Brett ein Stück nach unten. Quer daneben. Findet sich keiner, bleibt nur die Zeit im Text */
+    const frei=(x,z)=>{const r=uhrBox(x,z,0,cam.offY);if(r[0]<4||r[2]>W-4||r[1]<4||r[3]>H-4||verdeckt(r,4))return false;cam.ux=x;cam.uz=z;return cam.uhr=true;};cam.uhr=false;
+    if(port){if(![2.6,2.45,2.3,2.15].some(z=>frei(0,-HB-z))){const r=uhrBox(0,-HB-2.15,0,cam.offY),o=cam.offY,runter=Math.max(0,...(pads.hin||[]).filter(h=>r[0]<h[2]+4&&r[2]>h[0]-4&&h[1]<H/2).map(h=>h[3]+5-r[1]));if(runter<H-B+2-((1-y0)/2*H-o)){cam.offY=o-runter;if(!frei(0,-HB-2.15))cam.offY=o;}}}
+    else if(pads.links)[[2.2,.9],[2.1,.9],[2,.9],[2,.4],[2,1.6]].some(([x,z])=>frei(-HB-x,HB-z));else[2.7,2.5,2.3,2.15,2].some(x=>frei(HB+x,0));wake();
   }
   /* Regie beim Königsschlag: eigene Kamerafahrt, danach geht es sanft zurück in die Spielansicht */
   const R={w:0,wT:0,p:null,t:0,laeuft:false};
@@ -435,7 +442,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     R.w=R.wT?1:Math.max(0,R.w-dt/.95);if(R.w>0){if(!R.laeuft&&R.wT){R.t+=dt;const q=R.p;P={...q,az:q.az+.17*Math.sin(R.t*.55)*Math.exp(-R.t*.16)*(1-sanft(clamp((R.t-9)/6,0,1)))};}else P=misch(P,R.p,sanft(R.w));}pose0=P;
     const wb=beben.a>0?beben.a*Math.max(7,H*.017):0,bt=beben.t;if(wb)P={...P,s:P.s+beben.a*.055}; // der Knall stößt auch die Kamera zurück
     stellen(P,wb*(.7*Math.sin(bt*61)+.4*Math.sin(bt*103+1)),wb*(.7*Math.cos(bt*53)+.4*Math.sin(bt*89)),wb?beben.a*.016*Math.sin(bt*47):0);
-    clock.g.visible=cam.uhr&&!(R.wT&&spot.aT>0);const pt=H>W;clock.g.position.set(pt?0:pads.links?-HB-2.2:HB+2.7,TABLE,pt?cam.uz:pads.links?HB-.9:0);
+    clock.g.position.set(cam.ux,TABLE,cam.uz);{const da=cam.uhr&&!(R.wT&&spot.aT>0)&&!(R.w<=0&&verdeckt(uhrBox(cam.ux,cam.uz,rigA,0),clock.g.visible?0:3));if(da!==clock.g.visible){clock.g.visible=da;bild=0;}} // geneigt oder herangezoomt kann sie unter die Schrift geraten: dann ausblenden
     const nv=[camera.position.x,camera.position.y,camera.position.z,camera.rotation.x,camera.rotation.y,camera.rotation.z,camera.fov,vo.x*.01,vo.y*.01];still=pv.length?Math.max(...nv.map((v,i)=>Math.abs(v-pv[i]))):1;pv=nv;
   }
   function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;rigA=base;}wake();}
@@ -581,7 +588,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
 
   return{zeigen,kamera:()=>pose0,uhrSeite(b){clock.seite(!!b);wake();},setTurn(s,reset,seit){if(reset)clock.t={w:0,b:0};clock.on=s;clock.seit=s&&seit||0;clock.basis=s?clock.t[s]:0;clock.sec=-1;wake();},setZeit(l,t){clock.lim=l||0;clock.t=t?{...t}:{w:0,b:0};clock.sec=-1;wake();},zeiten(){clock.lauf();return{...clock.t};},setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,dim,dimT,regie:R.w,slow:slow.v,rest:!!rest,restN}),
-    setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){pads=p;fitCam();},
+    setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){pads=p;fitCam();},setHin(h){pads.hin=h;wake();},uhrR:()=>clock.g.visible?uhrBox(cam.ux,cam.uz,rigA,0):null, // hin: Rechtecke von Schrift und Knöpfen, unter denen die Uhr nicht stehen soll
+    
     setMenu(on){menu=on;if(on)regieAus();else resetView();fitCam();if(!on){cam.az=cam.azT;cam.el=cam.elT=cam.home;cam.zoom=1;}},
     screen(r,c){camera.updateMatrixWorld();v3.set(X(c),0,Z(r)).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},stelle(r,c,t){const p=at(r,c);camera.updateMatrixWorld();v3.set(0,HEIGHT[p.type]*t,0).applyMatrix4(p.m.matrix).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*H];},was:(r,c)=>{const p=at(r,c);return p?p.ch:null;},wrack:()=>wrack,programme:()=>renderer.info.programs.map(p=>p.name+'|'+p.cacheKey.slice(-160)),info:()=>({level,dpr:dprNow,bild,tiefe:post&&[post.okM,post.okS],calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,obj:scene.children.length,teile:teile.length,draht:draehte.length,wellen:wogen.length,wrack:wrack.length,regie:R.w,schnitt:[...pieces,...trophies].filter(p=>p.schnitt).length,netz:pieces.filter(p=>p.n).length,abl:trophies.length,uhr:cam.uhr})};
 }

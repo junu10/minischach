@@ -32,7 +32,7 @@ const NAME={w:'Weiß',b:'Schwarz'},BRETT={5:'5×5',6:'6×6','6l':'6×6 Läufer',
 const melde=(t,ms=2400)=>{hinweis=Date.now()+ms-20;$('sub').textContent=t;$('sub').className='';clearTimeout(vt);vt=setTimeout(draw,ms);}; // kurzer Hinweis unter der Überschrift
 const mmss=s=>{s=Math.max(0,Math.ceil(s));return(s/60|0)+':'+String(s%60).padStart(2,'0');};
 /* Zeile unter der Überschrift, wenn mit Zeit gespielt wird */
-function uhrzeit(){const on=S.mode==='net';if(!S.zeit||S.win||Date.now()<hinweis||on&&!netzUhr())return;const t=world.zeiten(),r=c=>S.zeit-t[c];$('sub').innerHTML='<span class="zeiten">'+(S.mode!=='two'&&me==='b'?['b','w']:['w','b']).map(c=>'<span class="'+c+(c===S.turn?' an':'')+(c===S.turn&&r(c)<=10.5&&(S.mode==='two'||c===me)?' eilt':'')+'">'+(S.mode==='two'?NAME[c]:c===me?'Du':!on?'Computer':!netInfo.up?'Verbinde …':!netInfo.peer?'Gegner weg':'Gegner')+' <b>'+mmss(r(c))+'</b></span>').join('')+'</span>';$('sub').className='';}
+function uhrzeit(){const on=S.mode==='net';if(!S.zeit||S.win||Date.now()<hinweis||on&&!netzUhr())return;const t=world.zeiten(),r=c=>S.zeit-t[c];$('sub').innerHTML='<span class="zeiten">'+(S.mode!=='two'&&me==='b'?['b','w']:['w','b']).map(c=>'<span class="'+c+(c===S.turn?' an':'')+(c===S.turn&&r(c)<=10.5&&(S.mode==='two'||c===me)?' eilt':'')+'">'+'<i>'+(S.mode==='two'?NAME[c]:c===me?'Du':!on?'Computer':!netInfo.up?'Warte …':!netInfo.peer?'Offline':'Gegner')+'</i><b>'+mmss(r(c))+'</b></span>').join('')+'</span>';$('sub').className='';}
 /* c hat keine Zeit mehr. Im normalen Schach reicht dem Gegner ein König allein nicht zum Gewinnen */
 function schluss(c,t){const g=c==='w'?'b':'w',allein=echt(S)&&S.b.flat().filter(p=>p&&isW(p)===(g==='w')).length===1;gid++;lock=false;zu(null);keineWahl();S={...S,t,win:allein?'draw':g,why:'zeit'};sel=null;moves=[];marks();world.setTurn(null);save();end(!inMenu);}
 function ablauf(c){if(S.mode==='net'||S.win||!S.zeit||S.turn!==c||faehrt||inMenu)return;schluss(c,world.zeiten());}
@@ -57,7 +57,7 @@ function draw(){
   else if(S.mode==='puz'){t='Rätsel '+(S.puz+1);s='Schlage den König in '+(S.rest>1?S.rest+' Zügen':'1 Zug');}
   else t=NAME[S.turn]+' ist am Zug';
   if(!S.win&&echt(S)&&(S.mode==='two'||S.turn===me)&&schach(S.b,S.turn))t=S.mode==='two'?NAME[S.turn]+' steht im Schach':'Du stehst im Schach';
-  st.textContent=t;st.className=cls;if(Date.now()>=hinweis){sub.textContent=s;sub.className='';uhrzeit();}
+  st.textContent=t;st.className=cls;passend();sub.style.minHeight=S.zeit?'32px':'';if(Date.now()>=hinweis){sub.textContent=s;sub.className='';uhrzeit();}
   $('undo').disabled=!zurueck();$('tip').hidden=S.mode!=='ai'&&S.mode!=='puz';$('grB').hidden=S.mode!=='net';if(S.mode!=='net')$('grP').hidden=true;$('again').lastChild.textContent=S.mode==='puz'?'Nächstes':'Neu';
   $('zeitB').lastElementChild.textContent=zeit?zeit+' min':'Zeit aus';$('zeitB').setAttribute('aria-pressed',!!zeit);$('zeitB').setAttribute('aria-label',zeit?'Zeit: '+zeit+' Minuten für jeden':'Ohne Zeit');
   {const b=$('drehB');b.hidden=S.mode!=='two';b.setAttribute('aria-pressed',dreh);b.querySelector('use').setAttribute('href','#iDreh'+(dreh?'':'Aus'));}
@@ -70,7 +70,10 @@ function draw(){
 const marks=()=>world.mark(sel,moves,S.last,S.b);
 function save(){if(S.mode!=='net'&&S.mode!=='puz'&&!q.has('finale'))store.set('game',S.win?null:{S,level});}
 const quer=matchMedia('(orientation:landscape) and (max-height:560px)');
-function pads(){const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q});}
+const hin=()=>['mid','sfxH','musH','bar'].map(i=>$(i).getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left,r.top,r.right,r.bottom]);
+function pads(){passend();const q=quer.matches;world.setPads({t:q?10:$('top').offsetHeight+6||84,b:q?10:$('bar').offsetHeight+6||72,links:q,hin:hin()});}
+/* Die Überschrift bleibt einzeilig: Ist sie zu lang, wird sie kleiner */
+function passend(){const st=$('status'),m=$('mid').clientWidth;st.style.fontSize='';const w=st.offsetWidth;if(m&&w>m)st.style.fontSize=Math.max(13,Math.floor(parseFloat(getComputedStyle(st).fontSize)*m/w*10)/10)+'px';}
 /* Wer sitzt unten? Gegen den Computer und online die eigene Farbe, zu zweit am selben Gerät immer der Spieler am Zug – oder bei ausgeschaltetem „Drehen“ durchgehend Weiß */
 const unten=()=>S.mode==='two'?dreh&&S.turn==='b':me==='b';
 function side(snap){blick=unten();world.setSide(blick,snap);setFlip(blick);}
@@ -246,7 +249,7 @@ function init(){
   on('undo',()=>{if(!zurueck())return;let s=hist.pop();while((s.mode==='ai'||s.mode==='puz')&&s.turn!==me)s=hist.pop();begin(s,false,true);});
   on('again',neu);on('endB',neu);on('askJ',()=>zu(true));on('askN',()=>zu(false));document.querySelectorAll('#askF button').forEach(b=>b.addEventListener('click',()=>{sfx('ui');zu(b.dataset.f);}));
   addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ask').hidden)zu(false);keineWahl();$('zeitP').hidden=true;}});
-  addEventListener('resize',pads);if(document.fonts)document.fonts.ready.then(pads);
+  addEventListener('resize',pads);if(window.ResizeObserver)new ResizeObserver(()=>{if(!inMenu)world.setHin(hin());}).observe($('mid'));if(document.fonts)document.fonts.ready.then(pads);
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});
   addEventListener('gesturestart',e=>e.preventDefault()); // iPhone: Seite nicht mit zwei Fingern vergrößern
   const bg=()=>{const c=getComputedStyle(document.body).backgroundColor;world.setBg(c);const t=document.querySelector('meta[name=theme-color]');if(t)t.content=c;};bg();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',bg);
