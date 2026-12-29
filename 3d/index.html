@@ -42,7 +42,7 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 #top{display:grid;grid-template-columns:70px minmax(0,1fr) 70px;gap:4px;align-items:start;width:100%;max-width:560px;margin:0 auto;padding:calc(10px + var(--st)) 10px 0;text-align:center}
 #mid{padding-top:3px}
 /* Ton, Musik und Drehen direkt im Spiel: hell mit Rahmen = an, blass und durchgestrichen = aus */
-.tg{pointer-events:auto;flex-direction:column;gap:2px;min-height:56px;padding:5px 0 4px;font-size:12px;line-height:1.2;white-space:nowrap;background:color-mix(in srgb,var(--card) 82%,transparent)}
+.tg{pointer-events:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;flex-direction:column;gap:2px;min-height:56px;padding:5px 0 4px;font-size:12px;line-height:1.2;white-space:nowrap;background:color-mix(in srgb,var(--card) 82%,transparent)}
 .tg[aria-pressed=true],#drehB[aria-pressed=true]{color:var(--soft);box-shadow:inset 0 0 0 1.5px var(--soft)}
 .tg[aria-pressed=false],#drehB[aria-pressed=false]{color:#b9cdc4}
 #status{display:inline-block;white-space:nowrap;font-size:clamp(19px,5.6vw,30px);line-height:1.1;text-shadow:0 1px 8px rgba(0,30,26,.7)}
@@ -110,12 +110,12 @@ input{width:100%;padding:0 14px;box-shadow:none;text-transform:uppercase;letter-
 input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 .wa{background:#25d366;color:#04331a}
 /* Ende, Laden, Fehler */
-#end,#ask,#wandel,#zeitP{position:fixed;left:16px;right:16px;bottom:calc(88px + var(--sb));max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 18px 18px;text-align:center;background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rand),0 12px 34px rgba(0,25,21,.5);animation:up .45s cubic-bezier(.2,.9,.3,1) both}
+#end,#ask,#wandel,#zeitP,#musP{position:fixed;left:16px;right:16px;bottom:calc(88px + var(--sb));max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 18px 18px;text-align:center;background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rand),0 12px 34px rgba(0,25,21,.5);animation:up .45s cubic-bezier(.2,.9,.3,1) both}
 #end h2{font-size:clamp(34px,10vw,46px);color:var(--soft)}#ask h2{font-size:27px}
 #end p,#ask p{margin:-4px 0 2px;color:#d7e6dc}#endP:empty{display:none}
 #end button,#ask button{width:100%;min-height:54px}
 #ask{gap:10px;z-index:3;background:var(--card);box-shadow:inset 0 0 0 1px var(--rand),0 0 0 200vmax rgba(0,28,24,.5)}#ask .r{width:100%}#ask [data-f]{gap:8px;min-height:62px;font-size:18px}#ask [data-f] svg{width:30px;height:30px}
-#zeitP{z-index:3;padding:18px 14px 14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--rand),0 0 0 200vmax rgba(0,28,24,.5)}#zeitP h2{font-size:24px}#zeitP .stufen{width:100%;gap:4px;background:color-mix(in srgb,var(--bg) 60%,var(--card))}#zeitP .stufen button{width:auto;min-height:50px}
+#zeitP,#musP{z-index:3;padding:18px 14px 14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--rand),0 0 0 200vmax rgba(0,28,24,.5)}#zeitP h2,#musP h2{font-size:24px}#zeitP .stufen,#musP .stufen{width:100%;gap:4px;background:color-mix(in srgb,var(--bg) 60%,var(--card))}#zeitP .stufen button,#musP .stufen button{width:auto;min-height:50px}#musP .stufen{grid-template-columns:1fr 1fr}#musP .stufen button{font-size:16px}#musP p{margin:0;font-size:14.5px;color:var(--soft)}#musOk{width:100%}
 #wandel{gap:12px;padding:16px 12px 12px;background:var(--card)}#wandel h2{font-size:21px}#wandel .r{width:100%;gap:8px}#wandel button{flex-direction:column;padding:4px 2px 9px;font-size:14px;background:color-mix(in srgb,var(--soft) 12%,var(--card))}#wandel img{height:92px;width:auto}#wandel[data-f=w] .b,#wandel[data-f=b] .w{display:none}
 @keyframes up{from{transform:translateY(24px);opacity:0}}
 #fail,#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:var(--bg)}
@@ -139,7 +139,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 @media(orientation:portrait) and (max-width:340px){.zeiten>span{font-size:10px;gap:3px;padding:5px 3px}.zeiten b{font-size:13.5px}}
 @media(max-width:350px){#fb span{display:none}#fb{padding:0 9px}}
 /* Handy quer: Text, Ton und Musik links, Knöpfe rechts, damit das Brett die ganze Höhe bekommt */
-@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#ask,#wandel,#zeitP{bottom:14px;padding:16px 16px 14px}#wandel img{height:64px}#end h2{font-size:28px}}
+@media(orientation:landscape) and (max-height:560px){#hud{flex-direction:row}#top{width:200px;margin:0;grid-template-columns:70px 70px;align-content:start;gap:8px;padding:calc(14px + var(--st)) 0 0 calc(16px + env(safe-area-inset-left,0px));text-align:left}#mid{grid-column:1/-1;grid-row:1}#status{font-size:22px}#bar{width:auto;margin:0;padding:8px calc(12px + env(safe-area-inset-right,0px)) 8px 8px;grid-auto-flow:row;grid-template-columns:116px;align-content:center}#bar button{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;min-height:46px;font-size:14px}#end{right:auto;left:calc(16px + env(safe-area-inset-left,0px));bottom:14px;width:min(250px,30vw);padding:16px 14px 14px}#ask,#wandel,#zeitP,#musP{bottom:14px;padding:16px 16px 14px}#wandel img{height:64px}#end h2{font-size:28px}}
 @media(orientation:landscape) and (max-height:560px) and (min-width:700px){#top{width:226px}#mid{width:204px}.zeiten{gap:4px}.zeiten>span{font-size:11px;letter-spacing:-.01em;gap:4px;padding:4px 3px 5px}.zeiten b{font-size:15px}}
 @media(orientation:landscape) and (max-height:560px) and (max-width:699px){.zeiten{grid-template-columns:1fr}.zeiten>span{justify-content:space-between;padding:3px 9px 4px}}
 /* PC: Ton und Musik an der Seite, links neben dem Brett */
@@ -148,7 +148,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 @media(orientation:landscape) and (max-height:560px) and (max-width:740px){#grP{grid-template-columns:repeat(7,1fr)}#grP button{font-size:23px;min-height:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=37","./engine.js":"./engine.js?v=3","./profi.js":"./profi.js?v=2","./rechner.js":"./rechner.js?v=1","./denker.js":"./denker.js?v=1","./raetsel.js":"./raetsel.js?v=1","./net.js":"./net.js?v=7","./pieces.js":"./pieces.js?v=31","./linien.js":"./linien.js?v=30","./post.js":"./post.js?v=30","./assets.js":"./assets.js?v=24","./sound.js":"./sound.js?v=14","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=37","./engine.js":"./engine.js?v=3","./profi.js":"./profi.js?v=2","./rechner.js":"./rechner.js?v=1","./denker.js":"./denker.js?v=1","./raetsel.js":"./raetsel.js?v=1","./net.js":"./net.js?v=7","./pieces.js":"./pieces.js?v=31","./linien.js":"./linien.js?v=30","./post.js":"./post.js?v=30","./assets.js":"./assets.js?v=24","./sound.js":"./sound.js?v=15","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
@@ -234,7 +234,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <li><b>Rätsel</b> spielst du auf dem 6×6-Brett. Weiß zieht und muss den König in der angegebenen Zahl von Zügen schlagen. „Zurück“ setzt das Rätsel zurück, „Nächstes“ überspringt es.</li>
       <li><b>Kamera:</b> im Spiel mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
       <li><b>Zu zweit an einem Gerät:</b> Mit „Drehen“ stellst du ein, ob sich das Brett nach jedem Zug zu dem dreht, der dran ist.</li>
-      <li><b>Ton und Musik</b> schaltest du direkt im Spiel ein und aus: am Handy oben, am PC links neben dem Brett.</li>
+      <li><b>Ton und Musik</b> schaltest du direkt im Spiel ein und aus: am Handy oben, am PC links neben dem Brett. Das Musikstück wählst du auf der Startseite unter „Musik“. Im Spiel hältst du dafür den Musik-Knopf gedrückt.</li>
       <li><b>Als App:</b> Wähle im Browser-Menü „Zum Startbildschirm“, dann startet das Spiel im Vollbild und läuft auch ohne Internet.</li>
     </ul>
     <small>Pferdekopf nach „Chess Set“ von Riley Queen, Poly Haven (CC0)</small>
@@ -249,6 +249,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
   <button id="askN"></button>
 </div>
 <div id="zeitP" hidden role="dialog" aria-labelledby="zeitT"><h2 id="zeitT">Zeit für jeden</h2><div class="stufen"><button data-z="0">Ohne</button><button data-z="1">1 min</button><button data-z="3">3 min</button><button data-z="5">5 min</button><button data-z="10">10 min</button><button data-z="15">15 min</button><button data-z="30">30 min</button><button data-z="60">60 min</button></div></div>
+<div id="musP" hidden role="dialog" aria-labelledby="musT"><h2 id="musT">Musik</h2><div class="stufen"><button data-m="">Aus</button><button data-m="neonstadt">Neonstadt</button><button data-m="frost">Frost und Glut</button><button data-m="klassiker">Klassiker</button></div><p id="musF" role="status" hidden>Das Stück lässt sich gerade nicht laden. Bist du online?</p><button class="go" id="musOk">Fertig</button></div>
 <div id="wandel" hidden role="dialog" aria-labelledby="wandelT"><h2 id="wandelT">Was wird aus dem Bauern?</h2><div class="r"><button data-t="Q"><img class="w" src="start/wahl_w_q.webp?v=1" alt="" loading="lazy"><img class="b" src="start/wahl_b_q.webp?v=1" alt="" loading="lazy">Dame</button><button data-t="R"><img class="w" src="start/wahl_w_r.webp?v=1" alt="" loading="lazy"><img class="b" src="start/wahl_b_r.webp?v=1" alt="" loading="lazy">Turm</button><button data-t="B"><img class="w" src="start/wahl_w_b.webp?v=1" alt="" loading="lazy"><img class="b" src="start/wahl_b_b.webp?v=1" alt="" loading="lazy">Läufer</button><button data-t="N"><img class="w" src="start/wahl_w_n.webp?v=1" alt="" loading="lazy"><img class="b" src="start/wahl_b_n.webp?v=1" alt="" loading="lazy">Springer</button></div></div>
 <div id="fail" hidden><h2 id="failH">3D geht hier nicht</h2><p id="failT">Dein Browser unterstützt die 3D-Grafik nicht. Öffne den Link am besten in Chrome, Safari oder Edge.</p></div>
 <div id="load" hidden><p>Brett wird aufgebaut …</p><div><span id="bal"></span></div></div>
@@ -268,7 +269,7 @@ zeige();return{zeig(f,v){const n=name(f,v);farbe=f;if(n!==soll){soll=n;zeige();}
 (()=>{const $=i=>document.getElementById(i);try{const g=JSON.parse(localStorage.getItem('ms3d-game')),l=JSON.parse(localStorage.getItem('ms3d-level'))||'mid';if(g||localStorage.getItem('ms3d-net')){$('resume').hidden=false;$('pMain').classList.add('has');}$('lv-'+l)?.setAttribute('aria-pressed',true);}catch(e){}
 window.wartend=null;$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(window.wartend===false||!b)return;window.wartend=b.id;if(['go','resume','mTwo','mNet','mPuz'].includes(b.id))$('load').hidden=false;},true);})();
 </script>
-<script type="module" src="main.js?v=49"></script>
+<script type="module" src="main.js?v=50"></script>
 <script>
 /* Offline: Alles, was die Seite geladen hat, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['../',...['','5_','6l_','8_'].flatMap(v=>['start/brett_'+v+'w.webp?v=1','start/brett_'+v+'b.webp?v=1']),...['5','6','6l','8'].map(v=>'start/klein_'+v+'.webp?v=1'),...'qrbn'.split('').flatMap(k=>['start/wahl_w_'+k+'.webp?v=1','start/wahl_b_'+k+'.webp?v=1']),'../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/unbounded-latin-700-normal.woff2','profi.js?v=2','engine.js?v=3','rechner.js?v=1','denker.js?v=1','ai-worker.js?v=5','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));

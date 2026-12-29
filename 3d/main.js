@@ -90,7 +90,7 @@ let blendT=0;
 function blende(an){const m=$('menu');clearTimeout(blendT);if(an){if(m.hidden){m.hidden=false;m.offsetWidth;}m.classList.remove('weg');}else{m.classList.add('weg');blendT=setTimeout(()=>{m.hidden=true;},420);}} // Die Startseite blendet über dem Brett ein und aus
 function show(p){ // p: null = Brett, sonst Menüseite
   const aus=p==='pMain'&&playing&&(S.win||S.mode==='puz')&&S.mode!=='net';if(aus){gid++;ducken(false);playing=lock=false;S=fresh(S.mode==='puz'?'ai':S.mode,brett);hist=[];sel=null;moves=[];} // zu Ende gespielt: Die Startseite zeigt wieder die Grundstellung
-  zu(null);keineWahl();inMenu=!!p;$('hud').hidden=!!p;blende(!!p);for(const i of['pMain','pNet','pBrett','pRules'])$(i).hidden=i!==p;
+  zu(null);keineWahl();$('zeitP').hidden=$('musP').hidden=true;inMenu=!!p;$('hud').hidden=!!p;blende(!!p);for(const i of['pMain','pNet','pBrett','pRules'])$(i).hidden=i!==p;
   if(p)$('end').hidden=true;else if(S.win&&playing)$('end').hidden=false;
   draw();pads();world.setMenu(!!p);if(aus){world.setBoard(S,false);marks();}if(!p)side(true);
 }
@@ -132,7 +132,7 @@ let gewaehlt=null;
 function keineWahl(t=null){$('wandel').hidden=true;const f=gewaehlt;gewaehlt=null;if(f)f(t);}
 const figurWahl=()=>new Promise(ok=>{keineWahl();$('wandel').dataset.f=S.turn;$('wandel').hidden=false;gewaehlt=ok;});
 async function tap({sq,pc,sd=1,pd=1}){
-  unlock();if(!$('ask').hidden){if(!eingang)zu(false);return;}if(gewaehlt){keineWahl();return;}if(!$('grP').hidden){$('grP').hidden=true;return;}if(lock||S.win||inMenu)return;
+  unlock();if(!$('ask').hidden){if(!eingang)zu(false);return;}if(gewaehlt){keineWahl();return;}for(const i of['grP','musP'])if(!$(i).hidden){$(i).hidden=true;return;}if(lock||S.win||inMenu)return;
   if((S.mode==='ai'||S.mode==='puz')&&S.turn!==me)return;
   if(S.mode==='net'&&(!net||!net.ready()||S.turn!==me))return;
   const mv=a=>a&&moves.find(m=>m[2]===a[0]&&m[3]===a[1]),own=a=>a&&S.b[a[0]][a[1]]&&(S.turn==='w')===isW(S.b[a[0]][a[1]]);
@@ -227,7 +227,19 @@ function init(){
   document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>{sfx('ui');show('pMain');}));
   on('mTwo',async()=>{if(!await darf())return;leaveNet();hist=[];begin(neuZwei());});
   on('mPuz',async()=>{if(S.mode==='net'&&laeuft()&&!await darf())return;leaveNet();raetsel(store.get('raetsel')||0);});
-  on('zeitB',()=>{zeitWahl();$('zeitP').hidden=false;});addEventListener('click',e=>{const z=$('zeitP');if(!z.hidden&&!z.contains(e.target)){z.hidden=true;e.preventDefault();e.stopPropagation();}},true); // daneben tippen schließt nur
+  on('zeitB',()=>{zeitWahl();$('zeitP').hidden=false;});
+  let gehalten=false; // Der Musik-Knopf wurde lange gedrückt: Das Loslassen danach zählt nicht als Tippen
+  addEventListener('click',e=>{const weg=()=>{e.preventDefault();e.stopPropagation();};if(gehalten){gehalten=false;weg();return;}for(const i of['zeitP','musP']){const z=$(i);if(!z.hidden&&!z.contains(e.target)){z.hidden=true;weg();return;}}},true); // daneben tippen schließt nur
+  /* Musik: Auf der Startseite öffnet der Knopf die Auswahl. Im Spiel schaltet er direkt um, gedrückt halten (am PC auch Rechtsklick) öffnet die Auswahl */
+  const musWahl=()=>document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===(audio.music?audio.stueck:''))),
+    musAuf=()=>{$('musF').hidden=true;musWahl();$('musP').hidden=false;if(!inMenu)store.set('musHalt',9);};
+  on('musB',musAuf);on('musOk',()=>{$('musP').hidden=true;});
+  on('musH',()=>{setMusic(!audio.music);draw();const n=store.get('musHalt')||0;if(audio.music&&n<3){store.set('musHalt',n+1);melde('Lange drücken: anderes Stück',2600);}});
+  document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{unlock();sfx('ui');$('musF').hidden=true;setMusic(!!b.dataset.m,b.dataset.m||audio.stueck);draw();musWahl();}));
+  audio.fehler=()=>{draw();musWahl();$('musF').hidden=false;if(!inMenu)melde('Musik lässt sich gerade nicht laden');};
+  {const b=$('musH');let t=0;const los=()=>{clearTimeout(t);if(gehalten)setTimeout(()=>{gehalten=false;},250);};
+    b.addEventListener('pointerdown',e=>{clearTimeout(t);if(!e.button)t=setTimeout(()=>{gehalten=true;unlock();sfx('ui');musAuf();},480);});for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,los);
+    b.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(t);if($('musP').hidden)musAuf();});}
   on('grB',()=>{$('grP').hidden=!$('grP').hidden;});for(const[e,n]of GRUSS){const b=document.createElement('button');b.textContent=e;b.setAttribute('aria-label',n);$('grP').append(b);}
   document.querySelectorAll('#grP button').forEach((b,i)=>b.addEventListener('click',()=>{$('grP').hidden=true;if(!net||!net.ready()||Date.now()-grussT<1200)return;grussT=Date.now();net.gruss(i);zeigGruss(i,true);}));
   on('mNet',()=>netPage(!!(net&&net.code&&S.mode==='net')&&(getNet(),true)));
@@ -242,13 +254,13 @@ function init(){
   on('copy',async()=>{const l=link(net.code);try{await navigator.clipboard.writeText(l);$('copy').textContent='Kopiert';}catch(e){$('nText').textContent=l;}setTimeout(()=>$('copy').textContent='Link kopieren',2000);});
   on('resume',()=>{if(playing){show(null);marks();return;}const n=store.get('net'),g=store.get('game');if(g&&g.S){level=g.level||level;hist=[];begin(g.S,false);}else if(n)join(n.code,n.host);});
   on('rulesB',()=>show('pRules'));
-  for(const i of['sfxB','sfxH'])on(i,()=>{setSfx(!audio.on);draw();});for(const i of['musB','musH'])on(i,()=>{setMusic(!audio.music);draw();});
+  for(const i of['sfxB','sfxH'])on(i,()=>{setSfx(!audio.on);draw();});
   on('menuBtn',()=>show('pMain'));on('view',()=>{const v=world.nextView();side(false);melde('Ansicht: '+['Schräg','Von oben','Flach'][v],1600);});
   on('tip',tipp);
   on('drehB',()=>{dreh=!dreh;store.set('dreh',dreh);draw();if(!S.win){melde(dreh?'Brett dreht sich mit':'Brett bleibt stehen');if(!lock&&unten()!==blick)side(false);}});
   on('undo',()=>{if(!zurueck())return;let s=hist.pop();while((s.mode==='ai'||s.mode==='puz')&&s.turn!==me)s=hist.pop();begin(s,false,true);});
   on('again',neu);on('endB',neu);on('askJ',()=>zu(true));on('askN',()=>zu(false));document.querySelectorAll('#askF button').forEach(b=>b.addEventListener('click',()=>{sfx('ui');zu(b.dataset.f);}));
-  addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ask').hidden)zu(false);keineWahl();$('zeitP').hidden=true;}});
+  addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ask').hidden)zu(false);keineWahl();$('zeitP').hidden=$('musP').hidden=true;}});
   addEventListener('resize',pads);if(window.ResizeObserver)new ResizeObserver(()=>{if(!inMenu)world.setHin(hin());}).observe($('mid'));if(document.fonts)document.fonts.ready.then(pads);
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});
   addEventListener('gesturestart',e=>e.preventDefault()); // iPhone: Seite nicht mit zwei Fingern vergrößern

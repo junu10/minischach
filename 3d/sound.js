@@ -1,7 +1,10 @@
 // Klang: Effekte mit Stereo-Position, Hintergrundgrollen, Musik
 const FILES=['zug1','zug2','zug3','schlag','schnitt','klack','klick','select','ui','dunkel','riss','knall','regen','stein1','stein2','stein3','promote','join','win','lose','ambient'];
-const A={on:true,music:false,ctx:null,buf:{},el:null,amb:null};
-try{const p=JSON.parse(localStorage.getItem('ms3d-audio')||'{}');if(typeof p.on==='boolean')A.on=p.on;}catch(e){}
+/* Musik zur Auswahl. Beim Öffnen der Seite ist sie immer aus, gemerkt wird nur das gewählte Stück. Die Stücke entstehen in tools/musik, tools/music3d.py und tools/synthpop2.py */
+export const STUECKE={neonstadt:'musik/neonstadt.mp3?v=1',frost:'music.mp3?v=13',klassiker:'musik/klassiker.mp3?v=1'};
+const A={on:true,music:false,stueck:'frost',ctx:null,buf:{},el:null,amb:null,fehler:null};
+try{const p=JSON.parse(localStorage.getItem('ms3d-audio')||'{}');if(typeof p.on==='boolean')A.on=p.on;if(Object.keys(STUECKE).includes(p.stueck))A.stueck=p.stueck;}catch(e){}
+const merke=()=>{try{localStorage.setItem('ms3d-audio',JSON.stringify({on:A.on,stueck:A.stueck}));}catch(e){}};
 export const audio=A;
 export function unlock(){
   if(!A.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;A.ctx=new C();
@@ -26,7 +29,7 @@ export function sfx(name,{x=0,v=1,r=1,direkt=false}={}){
     return d=>{try{g.gain.setTargetAtTime(0,c.currentTime,d/4);s.stop(c.currentTime+d*1.5);}catch(e){}}; // zum vorzeitigen Ausblenden
   }catch(e){}
 }
-export function setSfx(on){A.on=on;try{localStorage.setItem('ms3d-audio',JSON.stringify({on}));}catch(e){}if(on)unlock();if(A.alle)A.alle.gain.setTargetAtTime(on?1:0,A.ctx.currentTime,.03);ambient();} // auch laufende Klänge verstummen sofort
+export function setSfx(on){A.on=on;merke();if(on)unlock();if(A.alle)A.alle.gain.setTargetAtTime(on?1:0,A.ctx.currentTime,.03);ambient();} // auch laufende Klänge verstummen sofort
 /* Lautstärke der Musik. Auf dem iPhone lässt sich ein Audio-Element nicht regeln, dort läuft die Musik über einen eigenen Regler */
 const LAUT=.75,LEISE=.13;
 function pegel(dauer){
@@ -36,8 +39,10 @@ function pegel(dauer){
 }
 /* Beim Königsschlag tritt die Musik zurück und kommt danach langsam wieder */
 export function ducken(an){if(!!A.duck===an)return;A.duck=an;pegel(an?.4:2.4);}
-export function setMusic(on){
-  A.music=on;if(!A.el){A.el=new Audio('audio/music.mp3?v=13');A.el.loop=true;A.el.volume=.5;
+/* on: an oder aus. stueck: auf dieses Stück wechseln. Lässt es sich nicht laden, geht die Musik aus und A.fehler wird gerufen */
+export function setMusic(on,stueck=A.stueck){
+  const neu=stueck!==A.stueck||A.kaputt;if(neu){A.stueck=stueck;A.kaputt=false;merke();if(A.el)A.el.src='audio/'+STUECKE[stueck];}
+  A.music=on;if(!A.el){if(!on)return;A.el=new Audio('audio/'+STUECKE[stueck]);A.el.loop=true;A.el.volume=.5;A.el.onerror=()=>{A.kaputt=true;if(A.music){A.music=false;if(A.fehler)A.fehler();}};
     if(A.el.volume!==.5&&A.ctx)try{const q=A.ctx.createMediaElementSource(A.el);A.regler=A.ctx.createGain();A.regler.gain.value=LAUT;q.connect(A.regler);A.regler.connect(A.ctx.destination);}catch(e){}
     A.el.volume=A.duck?LEISE:LAUT;}
   if(on){const p=A.el.play();if(p&&p.catch)p.catch(()=>{});}else A.el.pause();
