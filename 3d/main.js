@@ -59,6 +59,7 @@ function draw(){
   else if(S.mode==='puz'){t='Rätsel '+(S.puz+1);s='Schlage den König in '+(S.rest>1?S.rest+' Zügen':'1 Zug');}
   else t=NAME[S.turn]+' ist am Zug';
   if(!S.win&&echt(S)&&(S.mode==='two'||S.turn===me)&&schach(S.b,S.turn))t=S.mode==='two'?NAME[S.turn]+' steht im Schach':'Du stehst im Schach';
+  if(S.win&&S.mode==='net')$('endB').textContent=netInfo.v2?'Revanche, Farben tauschen':'Neues Spiel'; // ob der Gegner die neue Fassung hat, weiß man nach dem Neuladen erst etwas später
   st.textContent=t;st.className=cls;passend();sub.style.minHeight=S.zeit?'32px':'';if(Date.now()>=hinweis){sub.textContent=s;sub.className='';uhrzeit();}
   $('undo').hidden=S.mode==='net';$('undo').disabled=!zurueck();{const b=$('remB');b.hidden=S.mode==='puz';b.disabled=!bietbar();if(angebot===null)b.removeAttribute('aria-pressed');else b.setAttribute('aria-pressed',true);}
   $('tip').hidden=S.mode!=='ai'&&S.mode!=='puz';$('grB').hidden=S.mode!=='net';if(S.mode!=='net')$('grP').hidden=true;$('again').lastChild.textContent=S.mode==='puz'?'Nächstes':'Neu';
