@@ -73,7 +73,11 @@ def _svf(x,f,q,art):
 def fahrt(x,f,q=.8,art=0,zweimal=False): # Filter, dessen Frequenz sich über das Stück bewegt
     f=np.clip(np.broadcast_to(np.asarray(f,float),len(x)),25,16000).copy();q=np.broadcast_to(np.asarray(q,float),len(x)).copy();y=_svf(x,f,q,art);return _svf(y,f,np.full(len(x),.7),art) if zweimal else y
 def warm(x,d=1.5):return np.tanh(x*d)/np.tanh(d)
-def warm4(x,d=1.5,schief=0.):y=resample_poly(x,4,1,axis=0);y=np.tanh(y*d+schief)-np.tanh(schief);return resample_poly(y,1,4,axis=0)[:len(x)]/np.tanh(d)
+def warm4(x,d=1.5,schief=0.): # vierfach überabgetastet, stückweise, damit der Speicher reicht
+    n=len(x);B=1<<19;o=np.empty((n,)+x.shape[1:])
+    for i in range(0,n,B):
+        a=max(0,i-256);b=min(n,i+B+256);e=min(n,i+B);y=resample_poly(x[a:b],4,1,axis=0);y=resample_poly(np.tanh(y*d+schief)-np.tanh(schief),1,4,axis=0);o[i:e]=y[i-a:e-a]
+    return o/np.tanh(d)
 def breit(x,g):m=x.mean(1,keepdims=True);return m+(x-m)*g
 def tiefmono(x,f=140):t=lp(x,f,2);return x-t+t.mean(1,keepdims=True)
 
@@ -81,12 +85,13 @@ class Stueck:
     def __init__(s,bpm,takte,swing=.5):s.bpm=bpm;s.bt=60/bpm;s.s16=s.bt/4;s.takte=takte;s.swing=swing;s.n=int(round(takte*4*s.bt*SR));s.L=s.n+int(SR*7);s.sp={};s.kicks=[]
     def T(s,takt,schritt=0.):k=schritt+(((s.swing-.5)*2) if abs(schritt%2-1)<1e-6 else 0);return (takt*16+k)*s.s16     # Schritte sind Sechzehntel, jeder zweite kommt mit Swing etwas später
     def leg(s,spur,x,t,g=1.,p=0.):
-        b=s.sp.setdefault(spur,np.zeros((s.L,2)));i=int(round(t*SR));x=st(x);v=0
+        b=s.sp[spur] if spur in s.sp else s.sp.setdefault(spur,np.zeros((s.L,2),np.float32));i=int(round(t*SR));x=st(x);v=0
         if i<0:v=-i;i=0
         j=min(s.L,i+len(x)-v)
         if j>i:b[i:j,0]+=x[v:v+j-i,0]*g*np.sqrt(1-max(0,p));b[i:j,1]+=x[v:v+j-i,1]*g*np.sqrt(1+min(0,p))
     def kick(s,spur,x,t,g=1.):s.leg(spur,x,t,g);s.kicks.append((t,g))
     def __getitem__(s,k):return s.sp[k]
+    def nimm(s,k):return s.sp.pop(k).astype(float)   # Spur holen und den Speicher freigeben
     def ducken(s,tiefe=.6,lang=.16,halt=.02):  # Bei jedem Kick weichen die anderen Spuren kurz zurück
         g=np.ones(s.L)
         for k,v in s.kicks:
@@ -137,6 +142,8 @@ def pruefe(name,s,T,O,ziel=-14.9):
     y,X=endmischung(s,T,ziel,name=name,**O);h=laut(handy(y));g=-.5*(h-laut(y)+7.6);y=begrenzen(y*db(g),db(-1.5));print('Handy %.1f, angepasst um %.1f dB'%(h,g));sichern(y,name+'.wav');print(name,'%.0f s'%(s.n/SR),werte(y))
     F='-11 -9 -6 -9 -9 -11 -14 -12 -16 -19 -18 -21 -23 -22 -25 -28 -29 -30 -30 -31 -34 -38 -45 -52 -59 -68';print('%-9s'%'Hz',' '.join('%4g'%b for b in BD));print('%-9s'%'(Frost)',' '.join('%4s'%v for v in F.split()))
     for n,x in(('ganz',y),*X.items()):print('%-9s'%n,' '.join('%4.0f'%v for v in baender(x)))
+    hl={k:laut(handy(x)) for k,x in X.items()};mx=max(hl.values());print('Auf dem Handy:',' '.join('%s %.0f'%(k,v-mx) for k,v in hl.items()))
+    b=lp(y.mean(1),160);q=np.array([[np.sqrt((b[int((k+u)*SR):int((k+w)*SR)]**2).mean()) for u,w in((.005,.10),(.17,.40*60/s.bpm+.17))] for k,_ in s.kicks if k+.5<s.n/SR]);print('Kick über dem Rest im Bass: %.1f dB'%(20*np.log10(np.median(q[:,0]/q[:,1]))))
     print('Lautheit je 8 Takte:',' '.join('%.1f'%laut(y[int(i*s.n*8/s.takte):int((i+1)*s.n*8/s.takte)]) for i in range(s.takte//8)));return y
 def sog(x,sek_,ir,oben=1400):   # Rückwärts-Hall: schwillt an und endet genau auf dem nächsten Schlag
     n=int(sek_*SR);y=np.vstack([st(x),np.zeros((n,2))]);h=hall(y,ir)[:n][::-1];t=np.linspace(0,1,n)[:,None];h=lp(h,oben)*t**1.6;m=int(.012*SR);h[-m:]*=np.linspace(1,0,m)[:,None];return h/np.abs(h).max()

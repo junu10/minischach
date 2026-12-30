@@ -16,7 +16,7 @@ let world,zeit=ZEITEN.includes(store.get('zeit'))?store.get('zeit'):0,hinweis=0,
 
 /* ---------- Computergegner im Hintergrund, damit nichts ruckelt ---------- */
 let worker=null,wid=0;const waitW=new Map();
-try{worker=new Worker(new URL('ai-worker.js?v=5',import.meta.url),{type:'module'});
+try{worker=new Worker(new URL('ai-worker.js?v=6',import.meta.url),{type:'module'});
   worker.onmessage=e=>{const f=waitW.get(e.data.id);waitW.delete(e.data.id);f&&f(e.data.m);};
   worker.onerror=()=>{worker=null;for(const f of waitW.values())f(null);waitW.clear();};}catch(e){worker=null;}
 const denke=(S,level)=>new Promise(ok=>{const hier=()=>ok(rechnen(S,level,.28));if(!worker)return hier();const id=++wid;waitW.set(id,m=>m?ok(m):hier());worker.postMessage({id,S,level});}); // ohne Hintergrundrechner denkt er kürzer
@@ -28,13 +28,15 @@ async function tipp(){
 }
 
 /* ---------- Anzeige ---------- */
-const NAME={w:'Weiß',b:'Schwarz'},BRETT={5:'5×5',6:'6×6','6l':'6×6 Läufer',8:'8×8'},GRUND={rep:'Dreimal dieselbe Stellung',long:'50 Züge ohne Schlagen',kings:'Nur noch die Könige übrig',none:'Kein Zug mehr möglich',zeit:'Zeit abgelaufen',matt:'Schachmatt',patt:'Patt: kein Zug möglich, aber kein Schach',wenig:'Zu wenige Figuren zum Mattsetzen'},STUFE={easy:'Leicht',mid:'Mittel',hard:'Schwer',pro:'Profi'};
+const NAME={w:'Weiß',b:'Schwarz'},BRETT={5:'5×5',6:'6×6','6l':'6×6 Läufer',8:'8×8'},GRUND={rep:'Dreimal dieselbe Stellung',long:'50 Züge ohne Schlagen',kings:'Nur noch die Könige übrig',none:'Kein Zug mehr möglich',zeit:'Zeit abgelaufen',matt:'Schachmatt',patt:'Patt: kein Zug möglich, aber kein Schach',wenig:'Zu wenige Figuren zum Mattsetzen',remis:'Remis vereinbart'},STUFE={easy:'Leicht',mid:'Mittel',hard:'Schwer',pro:'Profi'};
 const melde=(t,ms=2400)=>{hinweis=Date.now()+ms-20;$('sub').textContent=t;$('sub').className='';clearTimeout(vt);vt=setTimeout(draw,ms);}; // kurzer Hinweis unter der Überschrift
 const mmss=s=>{s=Math.max(0,Math.ceil(s));return(s/60|0)+':'+String(s%60).padStart(2,'0');};
 /* Zeile unter der Überschrift, wenn mit Zeit gespielt wird */
 function uhrzeit(){const on=S.mode==='net';if(!S.zeit||S.win||Date.now()<hinweis||on&&!netzUhr())return;const t=world.zeiten(),r=c=>S.zeit-t[c];$('sub').innerHTML='<span class="zeiten">'+(S.mode!=='two'&&me==='b'?['b','w']:['w','b']).map(c=>'<span class="'+c+(c===S.turn?' an':'')+(c===S.turn&&r(c)<=10.5&&(S.mode==='two'||c===me)?' eilt':'')+'">'+'<i>'+(S.mode==='two'?NAME[c]:c===me?'Du':!on?'Computer':!netInfo.up?'Warte …':!netInfo.peer?'Offline':'Gegner')+'</i><b>'+mmss(r(c))+'</b></span>').join('')+'</span>';$('sub').className='';}
+/* Die Partie endet ohne Zug: Zeit abgelaufen oder Remis vereinbart */
+function beende(x){gid++;lock=false;zu(null);keineWahl();S={...S,...x};sel=null;moves=[];marks();world.setTurn(null);save();}
 /* c hat keine Zeit mehr. Im normalen Schach reicht dem Gegner ein König allein nicht zum Gewinnen */
-function schluss(c,t){const g=c==='w'?'b':'w',allein=echt(S)&&S.b.flat().filter(p=>p&&isW(p)===(g==='w')).length===1;gid++;lock=false;zu(null);keineWahl();S={...S,t,win:allein?'draw':g,why:'zeit'};sel=null;moves=[];marks();world.setTurn(null);save();end(!inMenu);}
+function schluss(c,t){const g=c==='w'?'b':'w',allein=echt(S)&&S.b.flat().filter(p=>p&&isW(p)===(g==='w')).length===1;beende({t,win:allein?'draw':g,why:'zeit'});end(!inMenu);}
 function ablauf(c){if(S.mode==='net'||S.win||!S.zeit||S.turn!==c||faehrt||inMenu)return;schluss(c,world.zeiten());}
 /* Online mit Zeit: Die Uhr läuft nach der echten Uhrzeit weiter, auch im Menü oder wenn die Seite im Hintergrund ist. Los geht es, wenn beide einmal gezogen haben.
    Die eigene Zeit überwacht jeder selbst. Meldet sich der Gegner nicht mehr, gilt sein Ablauf nach einer kurzen Zugabe, wenn die Verbindung sicher steht */
@@ -58,7 +60,8 @@ function draw(){
   else t=NAME[S.turn]+' ist am Zug';
   if(!S.win&&echt(S)&&(S.mode==='two'||S.turn===me)&&schach(S.b,S.turn))t=S.mode==='two'?NAME[S.turn]+' steht im Schach':'Du stehst im Schach';
   st.textContent=t;st.className=cls;passend();sub.style.minHeight=S.zeit?'32px':'';if(Date.now()>=hinweis){sub.textContent=s;sub.className='';uhrzeit();}
-  $('undo').disabled=!zurueck();$('tip').hidden=S.mode!=='ai'&&S.mode!=='puz';$('grB').hidden=S.mode!=='net';if(S.mode!=='net')$('grP').hidden=true;$('again').lastChild.textContent=S.mode==='puz'?'Nächstes':'Neu';
+  $('undo').hidden=S.mode==='net';$('undo').disabled=!zurueck();{const b=$('remB');b.hidden=S.mode==='puz';b.disabled=!bietbar();if(angebot===null)b.removeAttribute('aria-pressed');else b.setAttribute('aria-pressed',true);}
+  $('tip').hidden=S.mode!=='ai'&&S.mode!=='puz';$('grB').hidden=S.mode!=='net';if(S.mode!=='net')$('grP').hidden=true;$('again').lastChild.textContent=S.mode==='puz'?'Nächstes':'Neu';
   $('zeitB').lastElementChild.textContent=zeit?zeit+' min':'Zeit aus';$('zeitB').setAttribute('aria-pressed',!!zeit);$('zeitB').setAttribute('aria-label',zeit?'Zeit: '+zeit+' Minuten für jeden':'Ohne Zeit');
   {const b=$('drehB');b.hidden=S.mode!=='two';b.setAttribute('aria-pressed',dreh);b.querySelector('use').setAttribute('href','#iDreh'+(dreh?'':'Aus'));}
   $('again').disabled=S.mode==='net'&&!(net&&net.ready()&&S.last);
@@ -81,7 +84,7 @@ function side(snap){blick=unten();world.setSide(blick,snap);setFlip(blick);}
 /* ---------- Ablauf ---------- */
 const mitZeit=S=>zeit?{...S,zeit:zeit*60}:S,neuAi=()=>mitZeit({...fresh('ai',brett),me:farbe}),neuZwei=()=>mitZeit(fresh('two',brett)),rolle=n=>net.isHost===(n.hc!=='b')?'w':'b'; // hc: Farbe dessen, der das Online-Spiel erstellt hat
 function begin(state,intro=true,sanft=false){
-  gid++;faehrt=false;ducken(false);zu(null);keineWahl();S=state;me=S.mode==='net'?rolle(S):S.me==='b'?'b':'w';sel=null;moves=[];lock=false;queue=[];playing=true;$('end').hidden=true;
+  gid++;faehrt=false;ducken(false);zu(null);keineWahl();S=state;me=S.mode==='net'?rolle(S):S.me==='b'?'b':'w';sel=null;moves=[];lock=false;queue=[];playing=true;angebot=null;sperre=0;$('end').hidden=true;
   world.setBoard(S,intro,sanft);world.uhrSeite(S.mode!=='two'&&me==='b');world.setTurn(S.win?null:S.turn,true);world.setZeit(S.zeit,S.t);if(S.mode==='net')stelleUhr();show(null);side(true);marks();draw();save();
   if(S.win)end(false);else ai(intro);
 }
@@ -96,9 +99,11 @@ function show(p){ // p: null = Brett, sonst Menüseite
 }
 async function play(m,remote){ // remote: der Stand, den der Gegner geschickt hat
   if(!remote&&netzUhr()&&world.zeiten()[me]>=S.zeit){netzAblauf();return;}
+  if(!remote&&eingang==='r')zu(false); // wer weiterzieht, lehnt das Remis ab
   const g=gid,p=S.b[m[0]][m[1]],{cap,turm,feld}=apply(S.b,m),n=next(S,m),ch=n.b[m[2]][m[3]];
   if(S.mode==='puz'&&S.turn==='b')n.rest=kuerzeste(n.b,S.rest-1);
   const alt=S;if(S.mode!=='net')hist.push(S);if(S.zeit){n.t=world.zeiten();if(S.mode==='net'){const e=me==='w'?'b':'w';if(remote){n.t={...S.t||{w:0,b:0},[e]:remote.t?remote.t[e]:n.t[e]};n.ts=remote.ts;}else n.ts=Date.now();for(const c in n.t)n.t[c]=Math.round(n.t[c]*100)/100;world.setZeit(S.zeit,n.t);world.setTurn(null);}}S=n;sel=null;moves=[];lock=true;
+  if(angebot!==null&&S.z>=angebot)angebot=null;
   if(S.mode==='net'&&!remote)net.send(S);
   save();draw();
   const brain=S.mode==='ai'&&S.turn!==me&&!S.win?denke(S,level):null;
@@ -132,7 +137,7 @@ let gewaehlt=null;
 function keineWahl(t=null){$('wandel').hidden=true;const f=gewaehlt;gewaehlt=null;if(f)f(t);}
 const figurWahl=()=>new Promise(ok=>{keineWahl();$('wandel').dataset.f=S.turn;$('wandel').hidden=false;gewaehlt=ok;});
 async function tap({sq,pc,sd=1,pd=1}){
-  unlock();if(!$('ask').hidden){if(!eingang)zu(false);return;}if(gewaehlt){keineWahl();return;}for(const i of['grP','musP'])if(!$(i).hidden){$(i).hidden=true;return;}if(lock||S.win||inMenu)return;
+  unlock();if(!$('ask').hidden){if(!eingang)zu(false);if(eingang!=='r')return;}if(gewaehlt){keineWahl();return;}for(const i of['grP','musP'])if(!$(i).hidden){$(i).hidden=true;return;}if(lock||S.win||inMenu)return;
   if((S.mode==='ai'||S.mode==='puz')&&S.turn!==me)return;
   if(S.mode==='net'&&(!net||!net.ready()||S.turn!==me))return;
   const mv=a=>a&&moves.find(m=>m[2]===a[0]&&m[3]===a[1]),own=a=>a&&S.b[a[0]][a[1]]&&(S.turn==='w')===isW(S.b[a[0]][a[1]]);
@@ -148,11 +153,11 @@ async function tap({sq,pc,sd=1,pd=1}){
 }
 
 /* ---------- Rückfrage, bevor eine laufende Partie weg ist ---------- */
-let antwort=null,eingang=false,gefragt=0; // eingang: Der Gegner fragt; gefragt: Zeitpunkt der eigenen Frage
+let antwort=null,eingang=false,gefragt=0; // eingang: Der Gegner fragt (f = neue Partie, r = Remis); gefragt: Zeitpunkt der eigenen Frage
 function zu(v){$('ask').hidden=true;const f=antwort;antwort=null;eingang=false;if(f)f(v);}
 /* Antwort: true | 'w' | 'b' = ja (mit Farbe), false = nein, null = von selbst geschlossen */
-function frage(t,p,{ja='Neu anfangen',nein='Weiterspielen',farben=false}={}){
-  zu(null);$('askT').textContent=t;$('askP').textContent=p;$('askF').hidden=!farben;$('askJ').hidden=farben;$('askJ').textContent=ja;$('askN').textContent=nein;$('ask').hidden=false;return new Promise(ok=>{antwort=ok;});
+function frage(t,p,{ja='Neu anfangen',nein='Weiterspielen',farben=false,schmal=false}={}){ // schmal: nur eine Leiste über den Knöpfen, das Brett bleibt frei
+  zu(null);$('grP').hidden=true;$('ask').classList.toggle('schmal',schmal);$('askT').textContent=t;$('askP').textContent=p;$('askF').hidden=!farben;$('askJ').hidden=farben;$('askJ').textContent=ja;$('askN').textContent=nein;$('ask').hidden=false;return new Promise(ok=>{antwort=ok;});
 }
 const WEG='Die laufende Partie ist dann weg.';
 async function neu(){
@@ -171,6 +176,28 @@ async function neu(){
 }
 /* Online: nächste Partie mit getauschten Farben. Hat der Gegner noch die alte Fassung, bleiben sie gleich */
 function revanche(){if(!net||!net.ready())return;gefragt=0;const hc=S.hc==='b'?'b':'w',n={...fresh('net',art(S)),...(S.zeit?{zeit:S.zeit}:{}),hc:netInfo.v2?(hc==='w'?'b':'w'):hc};net.send(n);hist=[];begin(n);}
+/* ---------- Remis anbieten ----------
+   Online entscheidet der Gegner, zu zweit fragt das Gerät nach, der Computer schaut sich die Stellung an */
+let angebot=null,sperre=0; // angebot: Online steht das eigene Angebot, bis die Partie bei diesem Zug ist. sperre: Nach einer Ablehnung geht es erst ab diesem Zug wieder
+const bietbar=()=>S.mode!=='puz'&&laeuft()&&(S.z===undefined||S.z>1)&&(S.mode!=='net'||!!(net&&net.ready())),abgelehnt=t=>{angebot=null;sperre=(S.z||0)+6;draw();melde(t,3200);};
+async function remis(){
+  if(!$('ask').hidden){if(!eingang)zu(false);return;}if(!bietbar())return;const g=gid,on=S.mode==='net',zwei=S.mode==='two';
+  if(on&&!netInfo.peer){melde('Dein Gegner ist gerade nicht da');return;}if(on&&!netInfo.v3){melde('Dein Gegner muss das Spiel erst neu laden',3200);return;}
+  if(angebot!==null){melde('Dein Gegner überlegt noch');return;}if(!zwei&&S.z<sperre){const n=Math.ceil((sperre-S.z)/2);melde('Remis geht wieder in '+n+(n>1?' Zügen':' Zug'));return;}
+  if(await frage(zwei?'Unentschieden?':'Remis anbieten?',zwei?'Ihr müsst beide einverstanden sein.':'Nimmt '+(on?'dein Gegner':'der Computer')+' an, endet die Partie unentschieden.',{ja:zwei?'Ja, unentschieden':'Remis anbieten'})!==true||g!==gid||S.win)return;
+  if(on){if(!net.ready())return;angebot=S.z+3;net.frag('r');draw();melde('Remis angeboten',3200);return;}
+  if(!zwei){
+    while(lock||S.turn!==me){await sleep(80);if(g!==gid||S.win)return;} // erst zieht der Computer noch fertig
+    lock=true;melde('Der Computer überlegt …',4000);const[a]=await Promise.all([denke(S,'remis'),sleep(900)]);if(g!==gid||S.win)return;lock=false;if(a!=='ja'){abgelehnt('Der Computer will weiterspielen');return;}
+  }
+  einigen();
+}
+/* Beide sind einverstanden. Läuft gerade noch ein Zug, darf er fertig werden */
+async function einigen(){
+  const g=gid;while(faehrt||queue.length){await sleep(50);if(g!==gid)return;}if(S.win)return;
+  const t=S.zeit?world.zeiten():null;if(t)for(const c in t)t[c]=Math.round(t[c]*100)/100;if(S.mode==='net'){geeinigt(t);net.send(S);}else{hist.push(S);geeinigt(t);}
+}
+async function geeinigt(t){beende({win:'draw',why:'remis',...(t?{t}:{})});angebot=null;hinweis=0;clearTimeout(vt);draw();const g=gid;if(!inMenu){world.einig();await sleep(1150);if(g!==gid)return;}end(!inMenu);}
 const waehle=f=>{farbe=f;store.set('farbe',f);draw();};
 /* Startseite: Was geht verloren, wenn man jetzt etwas Neues anfängt? */
 async function darf(){
@@ -194,9 +221,14 @@ function getNet(){
     onFrage(a){
       if(S.mode!=='net')return;
       if(a==='n'){gefragt=0;melde('Dein Gegner möchte weiterspielen',3200);return;}
+      if(a==='x'){if(angebot!==null&&!S.win)abgelehnt('Dein Gegner möchte weiterspielen');return;}
       if(!S.last||S.win)return;
+      if(a==='r'){
+        if(angebot!==null){if(net.isHost)einigen();return;} // beide bieten gleichzeitig an
+        sfx('join');const g=gid,f=frage('Dein Gegner bietet Remis an','Nimmst du an, endet die Partie unentschieden.',{ja:'Annehmen',schmal:!inMenu});eingang='r';f.then(v=>{if(g!==gid||S.win)return;if(v)einigen();else if(net)net.frag('x');});return;
+      }
       if(gefragt&&Date.now()-gefragt<60000){if(net.isHost)revanche();return;} // beide wollen neu anfangen
-      sfx('join');const g=gid,f=frage('Neue Partie?','Dein Gegner möchte neu anfangen.',{ja:'Einverstanden',nein:'Nein, weiterspielen'});eingang=true;f.then(v=>{if(g!==gid)return;if(v)revanche();else if(v===false&&net)net.frag('n');});
+      sfx('join');const g=gid,f=frage('Neue Partie?','Dein Gegner möchte neu anfangen.',{ja:'Einverstanden',nein:'Nein, weiterspielen'});eingang='f';f.then(v=>{if(g!==gid)return;if(v)revanche();else if(v===false&&net)net.frag('n');});
     },
     onGruss(i){if(S.mode==='net'&&!inMenu)zeigGruss(i);},
     onPeer(){sfx('join');if(inMenu&&!$('pNet').hidden&&S.mode==='net')show(null);},
@@ -209,6 +241,7 @@ function drain(){
   if(lock||!queue.length)return;const n=queue.shift(),m=n.last;
   if(m&&!S.win&&legal(S,m)&&JSON.stringify(next(S,m).b)===JSON.stringify(n.b)){play(m,n);return;}
   if(n.why==='zeit'&&!S.win&&n.turn===S.turn&&JSON.stringify(n.b)===JSON.stringify(S.b)){schluss(n.turn,n.t||S.t);if(queue.length)drain();return;}
+  if(n.why==='remis'&&!S.win){if(n.z<S.z){geeinigt(S.t);net.send(S);return;}if(JSON.stringify(n.b)===JSON.stringify(S.b)){geeinigt(n.t);return;}} // Ging der eigene Zug zur selben Zeit raus, gilt die Stellung danach. Der Gegner bekommt sie dann noch einmal
   if(JSON.stringify(n)!==JSON.stringify(S)){const rest=queue;begin(n,!n.last,true);queue=rest;}
   if(queue.length)drain();
 }
@@ -259,7 +292,7 @@ function init(){
   on('tip',tipp);
   on('drehB',()=>{dreh=!dreh;store.set('dreh',dreh);draw();if(!S.win){melde(dreh?'Brett dreht sich mit':'Brett bleibt stehen');if(!lock&&unten()!==blick)side(false);}});
   on('undo',()=>{if(!zurueck())return;let s=hist.pop();while((s.mode==='ai'||s.mode==='puz')&&s.turn!==me)s=hist.pop();begin(s,false,true);});
-  on('again',neu);on('endB',neu);on('askJ',()=>zu(true));on('askN',()=>zu(false));document.querySelectorAll('#askF button').forEach(b=>b.addEventListener('click',()=>{sfx('ui');zu(b.dataset.f);}));
+  on('again',neu);on('remB',remis);on('endB',neu);on('askJ',()=>zu(true));on('askN',()=>zu(false));document.querySelectorAll('#askF button').forEach(b=>b.addEventListener('click',()=>{sfx('ui');zu(b.dataset.f);}));
   addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ask').hidden)zu(false);keineWahl();$('zeitP').hidden=$('musP').hidden=true;}});
   addEventListener('resize',pads);if(window.ResizeObserver)new ResizeObserver(()=>{if(!inMenu)world.setHin(hin());}).observe($('mid'));if(document.fonts)document.fonts.ready.then(pads);
   addEventListener('pointerdown',()=>unlock(),{capture:true,once:true});

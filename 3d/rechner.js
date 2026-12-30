@@ -1,5 +1,5 @@
 // Computergegner für 5×5, 6×6 mit Läufern und normales Schach: rechnet schrittweise tiefer, merkt sich Stellungen und verfolgt Schlagfolgen bis zum Ende
-import {echt,isW} from './engine.js';
+import {echt,isW} from './engine.js?v=3';
 /* Brett als 12×12 Zahlen mit Rand: 0 leer, 1–6 = P N B R Q K für Weiß, negativ für Schwarz, 9 = Rand. Feld = (Reihe+2)*12 + Spalte+2.
    Zug: von | nach<<8 | neue Figur<<16 | Art<<19 (1 Doppelschritt, 2 en passant, 3 Rochade) */
 const NR={P:1,N:2,B:3,R:4,Q:5,K:6},BU='.PNBRQK',MATT=30000,OFF=[[],[],[10,14,23,25,-10,-14,-23,-25],[11,13,-11,-13],[1,-1,12,-12],[1,-1,12,-12,11,13,-11,-13],[1,-1,12,-12,11,13,-11,-13]];
@@ -107,6 +107,12 @@ export function rechne(S,stufe='mid',remis=[],ms=900,info){
     for(const z of W){let v;if(z.r)v=0;else{zieh(z.m);const o=z.bon;v=a===-MATT*2?-suche(-s,d-1,-MATT*2,MATT*2,1,true):-suche(-s,d-1,-(a-o)-1,-(a-o),1,true);if(a!==-MATT*2&&v>a-o&&!aus)v=-suche(-s,d-1,-MATT*2,-(a-o),1,true);zurueck(z.m);}if(aus)break;if(Math.abs(v)<MATT-200)v+=z.bon;z.v=v;if(v>a||!bz){a=v;bz=z;}}
     if(bz&&(!aus||bz!==W[0]||W[0].v>-MATT*2)){best=bz;}if(aus)break;tief=d;W.splice(W.indexOf(best),1);W.unshift(best);if(Math.abs(a)>MATT-200&&d>2)break;if(stufe==='pro'&&performance.now()-ab>ms*.62)break;}
   if(info)info({tief,knoten,ms:performance.now()-ab,v:best.v});return best.a;
+}
+/* Wert der Stellung für die Seite am Zug in Hundertstel Bauern, mit kurzer Vorausschau */
+export function stand(S,ms=400){
+  lade(S);sp=0;knoten=0;aus=false;ruhe=true;killer.fill(0);gut.fill(0);const s=S.turn==='w'?1:-1,ab=performance.now();let w=wert(s);
+  for(let d=1;d<31;d++){stopp=d>2?ab+ms:0;const v=suche(s,d,-MATT*2,MATT*2,0,false);if(aus)break;w=v;if(Math.abs(v)>MATT-200||performance.now()-ab>ms*.6)break;}
+  return w;
 }
 /* Nur für die Prüfung: Zahl der möglichen Zugfolgen */
 export function zaehle(S,d){lade(S);sp=0;const f=(s,d,ply)=>{if(!d)return 1;const l=new Int32Array(260),k=zuege(s,l,false);let c=0;for(let i=0;i<k;i++){const x=h1,y=h2,a=mg,b=eg;zieh(l[i]);if(!E||!bedroht(s>0?kw:kb,-s))c+=f(-s,d-1);zurueck(l[i]);if(h1!==x||h2!==y||a!==mg||b!==eg)throw Error('Zurücknehmen stimmt nicht');}return c;};return f(S.turn==='w'?1:-1,d);}
