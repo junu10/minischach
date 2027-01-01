@@ -47,7 +47,7 @@ export function createNet({onState,onStatus,onPeer,onFrage,onGruss}){
     const away=Date.now()-seen>90000;
     if(topic.endsWith('/state')){
       if(!Number.isInteger(d.seq)||!validState(d.S)||d.seq<seq||(d.seq===seq&&started&&rang(d.S)<=rang(last)))return;
-      seq=d.seq;const first=!started;started=true;last=d.S;if(d.from!==id)seen=Date.now();onState(d.S,first);status();return;
+      seq=d.seq;const first=!started; /* alt: Der Stand lag auf dem Server. Das heißt noch nicht, dass der Gegner gerade da ist */ started=true;last=d.S;if(d.from!==id&&!alt)seen=Date.now();onState(d.S,first);status();return;
     }
     if(d.from===id)return;seen=Date.now();if(d.v>1)v2=true;if(d.v>2)v3=true;
     if(topic.endsWith('/neu')){if(started&&['f','n','r','x'].includes(d.a)&&!frT.includes(d.from+d.ts)){frT=(d.from+d.ts+' '+frT).slice(0,200);onFrage(d.a);}return;} // kommt über beide Server an, zählt aber nur einmal
@@ -75,5 +75,5 @@ export function createNet({onState,onStatus,onPeer,onFrage,onGruss}){
     setTimeout(()=>{if(g===gen&&first)status('Server nicht erreichbar. Ich versuche es weiter …');},12000);
   }
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')clients.forEach(c=>{if(!c.connected)c.reconnect();});});
-  return{host:S=>{const c=newCode();connect(c,true,S);return c;},join:(c,asHost=false)=>connect(c,asHost,null),send,frag,gruss,lebt,versatz:()=>vers,stop,ready:()=>started&&up(),get code(){return code;},get isHost(){return host;}};
+  return{host:S=>{const c=newCode();connect(c,true,S);return c;},join:(c,asHost=false)=>connect(c,asHost,null),send,frag,gruss,lebt,melden:()=>status(),versatz:()=>vers,stop,ready:()=>started&&up(),get code(){return code;},get isHost(){return host;}};
 }

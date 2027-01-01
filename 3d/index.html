@@ -47,6 +47,19 @@ button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid va
 .tg[aria-pressed=false],#drehB[aria-pressed=false]{color:#b9cdc4}
 #status{display:inline-block;white-space:nowrap;font-size:clamp(19px,5.6vw,30px);line-height:1.1;text-shadow:0 1px 8px rgba(0,30,26,.7)}
 #sub{font-size:14px;color:var(--soft);min-height:20px;text-shadow:0 1px 6px rgba(0,30,26,.7)}
+/* 2D-Ansicht: flaches Holzbrett mit Symbolen. --g: Seitenlänge, --n: Felder, --st: Höhe der geschlagenen Figuren */
+#zwei{position:fixed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}#zwei.quer{flex-direction:row;gap:4px}
+.brett2{position:relative;flex:none;width:var(--g);height:var(--g);border-radius:4px;box-shadow:0 0 0 3px #6b4a2b,0 0 0 4px #c89c6c,0 12px 28px rgba(0,20,16,.45)}
+.f2,.p2{position:absolute;left:0;top:0;width:calc(100%/var(--n));height:calc(100%/var(--n))}
+.f2{font:600 calc(var(--g)*.026 + 1px)/1 Inter,system-ui,sans-serif}.f2.h{background:#f0d9b5 url(start/holz_hell.webp?v=1);color:#8a5f3c}.f2.d{background:#b58863 url(start/holz_dunkel.webp?v=1);color:#f5e3c6}
+.f2::before,.f2::after{box-sizing:border-box}.f2::before{content:attr(data-z);position:absolute;left:5%;top:5%}.f2::after{content:attr(data-b);position:absolute;right:6%;bottom:5%}
+.f2.last{box-shadow:inset 0 0 0 100vmax rgba(255,214,20,.36)}.f2.sel{box-shadow:inset 0 0 0 100vmax rgba(230,238,60,.58)}
+.f2.zug{background-image:radial-gradient(circle,rgba(0,50,42,.62) 17%,transparent 18%),url(start/holz_hell.webp?v=1)}.f2.zug.d{background-image:radial-gradient(circle,rgba(0,40,34,.66) 17%,transparent 18%),url(start/holz_dunkel.webp?v=1)}
+.f2.zug{background-position:center!important}.f2.hit{z-index:1}.f2.hit::before{content:'';left:3%;top:3%;width:94%;height:94%;border-radius:50%;border:calc(var(--g)/var(--n)*.075) solid #e2402c;background:none}
+.p2{z-index:2;pointer-events:none}.p2 svg{display:block;width:100%;height:100%;padding:3.5%;overflow:visible;transform-origin:50% 88%;transition:transform .14s ease-out;filter:drop-shadow(0 calc(var(--g)*.003) calc(var(--g)*.003) rgba(30,15,5,.35))}.p2.hoch svg{transform:translateY(-4%) scale(1.09)}.p2.vorn{z-index:4}.p2.tot svg{transform:rotate(90deg) translate(6%,-4%)}.dreht .p2{transition:transform .48s cubic-bezier(.4,0,.2,1)}
+.p2 path,.weg2 path{stroke-width:1.7}.brett2 .w path,.weg2 .w path{fill:#fff;stroke:#18211f}.brett2 .b path,.weg2 .b path{fill:#262e31;stroke:#0c1112}.brett2 .l,.weg2 .l{fill:none!important;stroke-width:1.5}.brett2 .b .l,.weg2 .b .l{stroke:#e6ede8}
+.weg2{width:var(--g);height:var(--st);flex:none;display:flex;justify-content:flex-start}.weg2 svg{width:auto;height:100%;aspect-ratio:1;margin-right:calc(var(--st)*-.34)}.weg2 .b path{stroke:#9fb5ac}.weg2 .b .l{stroke:#cfdcd6}
+.quer .weg2{width:var(--st);height:var(--g);flex-direction:column}.quer .weg2 svg{width:100%;height:auto;margin:0 0 calc(var(--st)*-.3)}.quer .weg2:last-child{justify-content:flex-end}
 /* Menü */
 /* Startseite: liegt deckend über dem Spiel. Regeln und Online stehen auf Konstruktionspapier */
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;transition:opacity .38s ease;background:repeating-linear-gradient(rgba(230,245,200,.09) 0 1px,transparent 1px 90px),repeating-linear-gradient(90deg,rgba(230,245,200,.09) 0 1px,transparent 1px 90px),repeating-linear-gradient(rgba(230,245,200,.04) 0 1px,transparent 1px 18px),repeating-linear-gradient(90deg,rgba(230,245,200,.04) 0 1px,transparent 1px 18px),var(--bg)}
@@ -155,10 +168,11 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
 @media(orientation:landscape) and (max-height:560px) and (max-width:740px){#grP{grid-template-columns:repeat(7,1fr)}#grP button{font-size:23px;min-height:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=38","./engine.js":"./engine.js?v=3","./profi.js":"./profi.js?v=2","./rechner.js":"./rechner.js?v=2","./denker.js":"./denker.js?v=2","./raetsel.js":"./raetsel.js?v=1","./net.js":"./net.js?v=8","./pieces.js":"./pieces.js?v=31","./linien.js":"./linien.js?v=30","./post.js":"./post.js?v=30","./assets.js":"./assets.js?v=24","./sound.js":"./sound.js?v=17","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./world.js":"./world.js?v=39","./engine.js":"./engine.js?v=3","./profi.js":"./profi.js?v=2","./rechner.js":"./rechner.js?v=2","./denker.js":"./denker.js?v=2","./raetsel.js":"./raetsel.js?v=1","./net.js":"./net.js?v=9","./zwei.js":"./zwei.js?v=1","./pieces.js":"./pieces.js?v=31","./linien.js":"./linien.js?v=30","./post.js":"./post.js?v=30","./assets.js":"./assets.js?v=24","./sound.js":"./sound.js?v=17","./physik.js":"./physik.js?v=14","./bruch.js":"./bruch.js?v=14"}}</script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-label="3D-Schachbrett. Figur antippen, dann Zielfeld antippen."></canvas></div>
+<div id="zwei" hidden aria-label="Schachbrett von oben. Figur antippen, dann Zielfeld antippen."></div>
 <svg hidden aria-hidden="true"><defs>
 <symbol id="iTon" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500H4zM15.500 8.500a5 5 0 0 1 0 7M18 6a8.500 8.500 0 0 1 0 12"/></symbol>
 <symbol id="iTonAus" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500H4zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
@@ -228,6 +242,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
     <div id="nWait" hidden>
       <p id="nText"></p><div id="code"></div>
       <div id="inv"><div class="r"><a class="btn wa" id="wa" target="_blank" rel="noopener">Per WhatsApp einladen</a></div><div class="r"><button id="copy">Link kopieren</button><button id="enter">Zum Brett</button></div></div>
+      <div class="r"><button id="neuNet">Neues Online-Spiel</button></div>
     </div>
     <div class="r"><button data-back>Zurück zum Menü</button></div>
   </section>
@@ -241,7 +256,8 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#5c6b66}
       <li><b>Remis anbieten:</b> Mit „Remis“ schlägst du ein Unentschieden vor. Dein Gegner kann annehmen oder einfach weiterziehen. Der Computer nimmt an, wenn er schlechter steht oder eine lange Partie ausgeglichen ist. Sagt der andere nein, kannst du nach drei Zügen wieder fragen.</li>
       <li><b>Mit Zeit spielen:</b> Tippe auf der Startseite auf „Zeit“ und wähle 1 bis 60 Minuten für jeden. Wessen Zeit abläuft, der verliert. Steht dort „aus“, zeigt die Uhr nur die Bedenkzeit. Online wählt Brett und Zeit, wer das Spiel erstellt. Dort startet die Uhr, wenn beide einmal gezogen haben, und läuft auch weiter, wenn jemand die Seite verlässt.</li>
       <li><b>Rätsel</b> spielst du auf dem 6×6-Brett. Weiß zieht und muss den König in der angegebenen Zahl von Zügen schlagen. „Zurück“ setzt das Rätsel zurück, „Nächstes“ überspringt es.</li>
-      <li><b>Kamera:</b> im Spiel mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad. Der Knopf „Kamera“ wechselt zwischen schräg, von oben und flach.</li>
+      <li><b>Kamera:</b> im Spiel mit einem Finger drehen, mit zwei Fingern zoomen, am PC mit Maus und Mausrad. Der Knopf „Kamera“ wechselt zwischen schräg, von oben, flach und 2D mit Schachsymbolen.</li>
+      <li><b>Online:</b> Unter „Online“ findest du Code und Link deines Spiels jederzeit wieder und kannst die Einladung nochmal schicken. „Neues Online-Spiel“ verlässt das alte und macht einen neuen Link.</li>
       <li><b>Zu zweit an einem Gerät:</b> Mit „Drehen“ stellst du ein, ob sich das Brett nach jedem Zug zu dem dreht, der dran ist.</li>
       <li><b>Ton und Musik</b> schaltest du direkt im Spiel ein und aus: am Handy oben, am PC links neben dem Brett. Das Musikstück wählst du auf der Startseite unter „Musik“. Im Spiel hältst du dafür den Musik-Knopf gedrückt.</li>
       <li><b>Als App:</b> Wähle im Browser-Menü „Zum Startbildschirm“, dann startet das Spiel im Vollbild und läuft auch ohne Internet.</li>
@@ -278,7 +294,7 @@ zeige();return{zeig(f,v){const n=name(f,v);farbe=f;if(n!==soll){soll=n;zeige();}
 (()=>{const $=i=>document.getElementById(i);try{const g=JSON.parse(localStorage.getItem('ms3d-game')),l=JSON.parse(localStorage.getItem('ms3d-level'))||'mid';if(g||localStorage.getItem('ms3d-net')){$('resume').hidden=false;$('pMain').classList.add('has');}$('lv-'+l)?.setAttribute('aria-pressed',true);}catch(e){}
 window.wartend=null;$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(window.wartend===false||!b)return;window.wartend=b.id;if(['go','resume','mTwo','mNet','mPuz'].includes(b.id))$('load').hidden=false;},true);})();
 </script>
-<script type="module" src="main.js?v=53"></script>
+<script type="module" src="main.js?v=54"></script>
 <script>
 /* Offline: Alles, was die Seite geladen hat, bleibt gespeichert. Mit Internet wird immer zuerst nach der neuen Fassung gesehen (siehe sw.js) */
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search.includes('sw')))addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage([location.pathname,...performance.getEntriesByType('resource').map(e=>e.name),...['../',...['','5_','6l_','8_'].flatMap(v=>['start/brett_'+v+'w.webp?v=1','start/brett_'+v+'b.webp?v=1']),...['5','6','6l','8'].map(v=>'start/klein_'+v+'.webp?v=1'),...'qrbn'.split('').flatMap(k=>['start/wahl_w_'+k+'.webp?v=1','start/wahl_b_'+k+'.webp?v=1']),'../fonts/inter-latin-400-normal.woff2','../fonts/inter-latin-600-normal.woff2','../fonts/inter-tight-latin-700-normal.woff2','../fonts/unbounded-latin-700-normal.woff2','profi.js?v=2','engine.js?v=3','rechner.js?v=2','denker.js?v=2','ai-worker.js?v=6','manifest.webmanifest',...'zug1,zug2,zug3,schlag,schnitt,klack,klick,select,ui,dunkel,riss,knall,regen,stein1,stein2,stein3,promote,join,win,lose,ambient'.split(',').map(n=>'audio/'+n+'.mp3?v=13')].map(u=>new URL(u,location.href).href)]),4000)).catch(()=>{}));

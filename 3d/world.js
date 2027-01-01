@@ -448,8 +448,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     const nv=[camera.position.x,camera.position.y,camera.position.z,camera.rotation.x,camera.rotation.y,camera.rotation.z,camera.fov,vo.x*.01,vo.y*.01];still=pv.length?Math.max(...nv.map((v,i)=>Math.abs(v-pv[i]))):1;pv=nv;
   }
   function setSide(b,snap){const base=b?Math.PI:0;cam.azT=base+Math.round((cam.az-base)/TAU)*TAU;cam.side=base;if(snap){cam.az=cam.azT;rigA=base;}wake();}
-  function nextView(){const off=R.wT||Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=(view+1)%3; // Schräg, Von oben, Flach
-    try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();return view;}
+  function nextView(){const off=R.wT||Math.abs(cam.elT-cam.home)>.04||Math.abs(cam.zoomT-1)>.04||Math.abs(cam.azT-cam.az)>.04||Math.abs(((cam.az-cam.side)%TAU))>.06;if(!off){view=(view+1)%3; // Schräg, Von oben, Flach, danach käme die 2D-Ansicht. Rückgabe -1: nur wieder gerade gestellt
+    try{localStorage.setItem('ms3d-view',view);}catch(e){}fitCam();}resetView();return off?-1:view;}
+  let flach=false;function ruhen(b){if(flach===b)return;flach=b;canvas.style.visibility=b?'hidden':'';if(b)regieAus();else{view=0;try{localStorage.setItem('ms3d-view',0);}catch(e){}fitCam();resetView();cam.az=cam.azT;cam.el=cam.elT;cam.zoom=1;bild=0;wake();}} // 2D-Ansicht: Das 3D-Brett ruht, nur die Uhr läuft weiter
   function resetView(){regieAus();setSide(cam.side>1);cam.elT=cam.home;cam.zoomT=1;}
 
   /* ---------- Bedienung: Tippen, Drehen, Zoomen ---------- */
@@ -552,6 +553,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     if(rest&&(!g||groesse(rest)+g<mp*1.2)){L.push(...ausschnitt(rest,false,1));if(!g)restN++;}post.zeige(werte(),L);
   }
   function step(dt){
+    if(flach){tickClock(Math.min(dt,.05));return;}
     dt=Math.min(dt,.05);slow.v+=(slow.z-slow.v)*(1-Math.exp(-dt*slow.r));
     const g=dt*slow.v;uTime.value+=g;tickClock(dt);
     for(const t of tweens.slice()){if(!tweens.includes(t))continue;t.t+=t.echt?dt:g;const q=Math.min(1,t.t/t.d);t.f(q);if(q>=1){tweens.splice(tweens.indexOf(t),1);t.res();}}
@@ -571,7 +573,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function uhrBild(){uhrNeu=false;clock.k0=clock.but.w.position.y+'|'+clock.sec;if(clock.g.visible)post.zeige(werte(),ausschnitt(uhrR(),true,6,false));} // nur die Ziffern der Uhr neu zeichnen
   let lastT=0,run=true,ab=0,lahm=0;const fr=[];
   function loop(now){
-    if(!run)return;requestAnimationFrame(loop);const raw=(now-lastT)/1000;lastT=now;if(raw<=0||menu)return;
+    if(!run)return;requestAnimationFrame(loop);const raw=(now-lastT)/1000;lastT=now;if(raw<=0||menu)return;if(flach){tickClock(raw>.25?.016:raw);return;}
     if(need<=0){tickClock(raw>.25?.016:raw);if(need<=0){fr.length=0;if(post){if(bild<QUAL[level].n)standbild(raw);else if(rest){if(restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else rest=null;}else if(uhrNeu)uhrBild();}return;}} // steht alles still, ruht auch die Grafik – das schont den Akku
     need--;step(raw>.25?.016:raw);malen();
     // Tempo messen (mittlerer Wert, einzelne Ruckler zählen nicht) und bei Bedarf sparsamer zeichnen
@@ -589,7 +591,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
     updateCam(0);oblique();clock.g.visible=true;clock.g.position.set(0,TABLE,0);render();bru.vorwaermen(false);q.forEach(p=>scene.remove(p.m,p.b));scene.remove(g5,g1.m,g2.m,g3.m,g4.m);draehte.length=0;raeumen();mark(null);} // die Muster bleiben erhalten, damit die Programme nicht verworfen werden
   if(!opt.manual)requestAnimationFrame(t=>{lastT=t;loop(t);});else run=false;
 
-  return{zeigen,einig,kamera:()=>pose0,uhrSeite(b){clock.seite(!!b);wake();},setTurn(s,reset,seit){if(reset)clock.t={w:0,b:0};clock.on=s;clock.seit=s&&seit||0;clock.basis=s?clock.t[s]:0;clock.sec=-1;wake();},setZeit(l,t){clock.lim=l||0;clock.t=t?{...t}:{w:0,b:0};clock.sec=-1;wake();},zeiten(){clock.lauf();return{...clock.t};},setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,dim,dimT,regie:R.w,slow:slow.v,rest:!!rest,restN}),
+  return{zeigen,einig,ruhen,kamera:()=>pose0,uhrSeite(b){clock.seite(!!b);wake();},setTurn(s,reset,seit){if(reset)clock.t={w:0,b:0};clock.on=s;clock.seit=s&&seit||0;clock.basis=s?clock.t[s]:0;clock.sec=-1;wake();},setZeit(l,t){clock.lim=l||0;clock.t=t?{...t}:{w:0,b:0};clock.sec=-1;wake();},zeiten(){clock.lauf();return{...clock.t};},setBoard,animateMove,mark,setSide,resetView,nextView,step,render,resize,cam,scene,THREE,fertig(){bild=0;rest=null;bew=[];while(post&&bild<QUAL[level].n)standbild(0);if(!post)render();},tick(dt){need--;step(dt);if(need>0)malen();else if(post&&bild<QUAL[level].n)standbild(0);else if(rest&&restN<QUAL[level].n){restN++;post.zeige(werte(),ausschnitt(rest,false,1));}else if(uhrNeu&&post)uhrBild();return{bild,need,teil:!!rest,rest};},busy:()=>tweens.length>0,idle:()=>need<=0,grund:()=>({need,tw:tweens.length,still,dim,dimT,regie:R.w,slow:slow.v,rest:!!rest,restN}),
     setBg(c){uBg.value.set(c);bild=0;wake();},setPads(p){pads=p;fitCam();},setHin(h){pads.hin=h;wake();},uhrR:()=>clock.g.visible?uhrBox(cam.ux,cam.uz,rigA,0):null, // hin: Rechtecke von Schrift und Knöpfen, unter denen die Uhr nicht stehen soll
     
     setMenu(on){menu=on;if(on)regieAus();else resetView();fitCam();if(!on){cam.az=cam.azT;cam.el=cam.elT=cam.home;cam.zoom=1;}},
