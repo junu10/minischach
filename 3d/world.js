@@ -377,7 +377,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uD*.24,1.-smoothstep(.15,.62,min(q.x,q.y))
   function spur(p,bahn){const alt=[p.x,p.y,p.z];for(let i=0;i<6;i++){const t=i/6;pose(p,...bahn(t));nachbild(p,.25+.5*t,.16+.26*t);}pose(p,...alt);}
   /* Überblick nach dem Einschlag: flach genug, dass umgefallene Figuren echt wirken, mit Platz für die Tafel am Ende */
   function totale(az0){const heim=cam.azT,az=heim+.20*Math.sign(Math.sin(az0-heim)||1),q=pads.links,pts=[];for(const x of[-HB-.3,HB+.3])for(const[y,z]of[[-.4,HB+.3],[-.4,-HB-.3],[1.3,.4-HB]])pts.push([x,y,z]);
-    return passt({az,el:.60,fov:24,x:0,y:0,z:0},pts,q?W*.24:8,q?10:pads.t+4,q?W-150:W-8,q?H-10:H-Math.max(pads.b+168,H*.27));}
+    return passt({az,el:.60,fov:24,x:0,y:0,z:0},pts,q?W*.24:8,q?10:pads.t+4,q?W-150:W-8,q?H-10:H-Math.max(pads.b+206,H*.27));}
   /* Partie vorbei: Die Sieger hüpfen der Reihe nach vor Freude */
   async function ende(sieger){
     R.laeuft=false;R.t=0;if(!calm)pieces.filter(p=>p.ice===sieger).sort(nah(0,0)).forEach((p,i)=>wait(.05+i*.07).then(()=>tween(.36,t=>{p.y=1.9*t*(1-t);})).then(()=>{p.y=0;sfx('zug',{v:.30,r:1.1});}));await wait(.45);

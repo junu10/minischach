@@ -88,10 +88,12 @@ function side(snap){blick=unten();world.setSide(blick,snap);zwei.side(blick,snap
 
 /* ---------- Ablauf ---------- */
 const mitZeit=S=>zeit?{...S,zeit:zeit*60}:S,neuAi=()=>mitZeit({...fresh('ai',brett),me:farbe}),neuZwei=()=>mitZeit(fresh('two',brett)),rolle=n=>net.isHost===(n.hc!=='b')?'w':'b'; // hc: Farbe dessen, der das Online-Spiel erstellt hat
+let endBild=null;
 function begin(state,intro=true,sanft=false){
   gid++;faehrt=false;ducken(false);zu(null);keineWahl();S=state;me=S.mode==='net'?rolle(S):S.me==='b'?'b':'w';sel=null;moves=[];lock=false;queue=[];playing=true;angebot=null;sperre=0;$('end').hidden=true;
   world.setBoard(S,intro&&!zwei.an,sanft&&!zwei.an);if(zwei.an)zwei.setBoard(S);world.uhrSeite(S.mode!=='two'&&me==='b');world.setTurn(S.win?null:S.turn,true);world.setZeit(S.zeit,S.t);if(S.mode==='net')stelleUhr();show(null);side(true);marks();draw();save();
   if(S.win)end(false);else ai(intro);
+  if(!endBild)endBild=['w','b','draw'].map(n=>{const i=new Image();i.src='start/ende_'+n+'.webp?v=1';return i;}); // damit das Bild am Ende sofort da ist
 }
 const offen=S=>!S.win&&(S.z===undefined||S.mode==='net'?!!S.last:S.z>(S.me==='b'?1:0)),laeuft=()=>playing&&offen(S); // offen: angefangen und noch nicht zu Ende. Der erste Zug des Computers allein zählt nicht
 let blendT=0;
@@ -135,7 +137,10 @@ async function ai(intro){if(S.mode!=='ai'||S.turn===me||S.win)return;const g=gid
 function end(sound){
   const mine=S.mode==='two'?S.win:me,w=S.win;if(S.mode==='net')zaehle();if(S.mode==='puz'&&w==='w')store.set('raetsel',(S.puz+1)%RAETSEL.length);
   if(sound){sfx(w==='draw'?'join':w===mine?'win':'lose');const g=gid;setTimeout(()=>{if(g===gid)ducken(false);},4200);} // erst wenn der Schlussklang ausläuft, kommt die Musik zurück
-  $('endT').textContent=w==='draw'?'Unentschieden':NAME[w]+' gewinnt';$('endP').textContent=S.mode==='puz'?'Rätsel '+(S.puz+1)+' von '+RAETSEL.length:GRUND[S.why]&&GRUND[S.why]+(S.mode==='net'?' · Stand '+stand.ich+':'+stand.er:'')||(S.mode==='net'?'Stand '+stand.ich+':'+stand.er:'');if(S.mode==='puz')$('endT').textContent='Gelöst!';$('endB').textContent=S.mode==='puz'?'Nächstes Rätsel':S.mode==='net'?'Revanche, Farben tauschen':'Neues Spiel';if(S.mode==='net'&&!netInfo.v2)$('endB').textContent='Neues Spiel';$('end').className=w;$('end').hidden=inMenu;draw();
+  const n=Math.ceil((S.z||0)/2),P=S.mode==='puz';$('endI').src='start/ende_'+w+'.webp?v=1';
+  $('endT').textContent=P?'Gelöst!':w==='draw'?'Remis':S.mode==='two'?NAME[w]+' gewinnt':w===me?'Gewonnen!':'Verloren';
+  $('endP').textContent=P?'Rätsel '+(S.puz+1)+' von '+RAETSEL.length:(GRUND[S.why]||'König geschlagen')+(w!=='draw'&&n?' nach '+n+(n>1?' Zügen':' Zug'):'')+(S.mode==='net'?'\nStand '+stand.ich+':'+stand.er:S.mode==='ai'?'\nStufe '+STUFE[level]:'');
+  $('endB').textContent=S.mode==='puz'?'Nächstes Rätsel':S.mode==='net'?'Revanche, Farben tauschen':'Neues Spiel';if(S.mode==='net'&&!netInfo.v2)$('endB').textContent='Neues Spiel';$('end').className=w;$('end').hidden=inMenu;draw();
 }
 /* Bauer am Ziel im normalen Schach: Welche Figur soll er werden? Antwort null = doch nicht */
 let gewaehlt=null;
